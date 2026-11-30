@@ -1,130 +1,95 @@
-# Quick Run of TUIRoom Electron Demo
+# TUIRoomKit Electron 接入示例（tui-room-kit-vue3-access）
 
-English | [简体中文](README.zh.md)
+基于 `@tencentcloud/roomkit-electron-vue3`（tui-room-kit-vue3）+ `tuikit-atomicx-vue3-electron`（WASM 引擎）的 Electron 多人会议 demo，演示完整接入流程：
 
-This document mainly introduces how to quickly run through the TUIRoomKit Electron sample project, experience multi-person audio and video interaction, more detailed TUIRoomKit Electron component access process, please click on the Tencent Cloud official website documentation!：[TUIRoomKit component Electron access instructions](https://cloud.tencent.com/document/product/647/84238)...
+**登录（userID）→ 首页（创建/加入/预约/会外邀请）→ 会议页（ConferenceView）**
 
+## 环境要求
 
-## Directory structure
+- Node.js ≥ 18
+- Windows 10+ / macOS 11+（trtc-electron-sdk 平台要求）
+- 腾讯云 SDKAppID 与 SecretKey（[控制台](https://console.cloud.tencent.com/trtc) 创建应用后获取），填入 `src/renderer/src/config/basic-info-config.ts`；登录页只需输入 userID，UserSig 由本地签发（**仅调试**）
+  - 该文件由 `basic-info-config.example.ts` 复制而来，**已被 .gitignore 排除**（内含私钥，禁止提交）；`npm run dev` / `npm run build` 会在其缺失时自动从模板生成
 
+## 快速开始
+
+```bash
+# 1. 构建引擎（仅需一次，产物在 atomic_engine/.../vue3-electron/dist）
+cd ../../../atomic_engine/src/atomic/web/vue3-electron && npm install && npm run build
+
+# 2. 安装 demo 依赖（kit 与引擎经 file: 协议源码联调）
+cd ../../../../atomic_uikit/electron/room/tui-room-kit-vue3-access && npm install
+
+# 3. 准备应用凭据（npm run dev / build 也会在文件缺失时自动从模板生成）
+cp src/renderer/src/config/basic-info-config.example.ts src/renderer/src/config/basic-info-config.ts
+# 编辑 basic-info-config.ts，填入 SDKAPPID 与 SDKSECRETKEY
+
+# 4. 启动开发模式
+npm run dev
 ```
-.
-├── dist                      After the build, the packages directory is used to generate the
-|   ├── main
-|   ├── preload
-|   └── renderer
-|
-├── scripts
-|   ├── build.mjs             Project Development Scripts npm run build
-|   └── watch.mjs             Project development scripts npm run dev
-|
-├── packages
-|   ├── main                  Master process source code
-|   |   |── vite.config.ts
-|   |   └── index.ts
-|   ├── preload               Preloaded script source code
-|   |   ├── vite.config.ts
-|   |   ├── index.ts
-|   |   ├── loading.ts
-|   |   └── utils.ts
-|   └── renderer              Rendering process source code
-|       ├── auto-imports.d.ts
-|       ├── components.d.ts
-|       ├── tsconfig.json
-|       ├── index.html
-|       ├── src
-│       |   ├── App.vue   // Sample Project Main Page
-│       |   ├── TUIRoom   // TUIRoom UI component source files
-│       |   ├── assets    // Public resources
-│       |   ├── config    // TUIRoom Configuration File
-│       |   ├── env.d.ts
-│       |   ├── main.ts   // Sample Project Entry File
-│       |   ├── router    // Sample Project Routing Configuration
-│       |   └── views     // Sample Project Routing Page
-|       └── vite.config.ts
+
+打包安装包：
+
+```bash
+npm run pack:win   # Windows NSIS 安装包 -> release/TUIRoomKitAccess-<version>-Setup-x64.exe
+npm run pack:mac   # macOS DMG（一次产出 arm64 与 x64 两个包）
+                   #   release/TUIRoomKitAccess-<version>-arm64.dmg
+                   #   release/TUIRoomKitAccess-<version>-x64.dmg
+                   # scripts/pack-mac.sh 分两轮打包，每轮：
+                   #   1) 把 build/Release/<arch>/trtc_electron_sdk.node 换到 Release 根目录
+                   #   2) 把 build/mac-framework/<arch>/ 拷到包的 Contents/Frameworks
+                   #      （.node 通过 @rpath 到那里加载 TXLiteAVSDK_TRTC_Mac.framework）
+                   # 结束后自动恢复开发用二进制并清理临时目录
 ```
-### Step 1. Create a TRTC application
-1. Enter the [Application Management](https://www.tencentcloud.com/account/login) interface of the Tencent Cloud Live Audio/Video Console, select Create Application, enter the application name,click **Create Application**.
-2. Find your application in the application list and Click **Application Info**.
-    <img src="https://cloudcache.intl.tencent-cloud.com/cms/backend-cms/a12607f338b311ed8088525400463ef7.png" width="900">
-		
-3. Follow the steps below to get the application’s `SDKAppID` and key.
-    <img src="https://cloudcache.intl.tencent-cloud.com/cms/backend-cms/a0eb96e038b311ed8088525400463ef7.png" width="900">
 
->! This component uses two basic PaaS services of Tencent Cloud: [TRTC](https://intl.cloud.tencent.com/document/product/647/35078) and [IM](https://intl.cloud.tencent.com/document/product/1047). When you activate TRTC, IM will be activated automatically. For information about the billing of IM, see [Pricing](https://intl.cloud.tencent.com/document/product/1047/34350).
+## 接入指引
 
-### Step 2: Download the source code and configure the project
-1. Clone or download the repository source code directly，**Welcome Star**，Thanks~~
-2. Find and open ` Electron/example/vue3/packages/renderer/src/config/basic-info-config.js` file。
-3. Configure `basic-info-config.js` Relevant parameters in the document：
-	<img src="https://qcloudimg.tencent-cloud.cn/raw/36fc2cb8a3cc8a90a02d1ab0d9e4ffb7.png" width="900">
-	- SDKAPPID：The default is 0. Please set it to the SDKAppID recorded in step one.
-	- SDKSECRETKEY：The default is ‘’, please set it to the key information recorded in step one.
+| 步骤 | 代码位置 | 说明 |
+| ---- | -------- | ---- |
+| 登录 | `src/renderer/src/views/LoginView.vue` | 输入 userID 并勾选协议后，用 `config/basic-info-config.ts` 里的 SecretKey 本地签发 UserSig（`genTestUserSig`，**仅调试**），再 `useLoginState().login()` |
+| 首页 | `src/renderer/src/views/HomeView.vue` | 创建/加入跳转会议页；预约用 kit 的 `ScheduledListPC` + `SchedulePanel` 组件装配；会外邀请由 demo 自实现（kit 不内置该 UI） |
+| 会议 | `src/renderer/src/views/ConferencePage.vue` | `RoomKit.getInstance(credentials)` 后 `createAndJoin` / `join`，`container.appendTo` 指定挂载节点；监听 `exited` 事件返回首页 |
 
-### Step 3: Run the example
+kit 公开 API（`@tencentcloud/roomkit-electron-vue3`）：`RoomKit`、`ConferenceView`、`ScheduledListPC`、`SchedulePanel`、`SettingsDialogPC`、`LanguageButton`、`ThemeButton`、`RoomKitProvider`、`genTestUserSig`、`i18n` 等，详见 `../../roomkit/vue3/README` 与公开导出面（`roomkit/index.ts`）。
 
-1. Installation of dependencies
+## 工程要点
 
-   ```bash
-   cd TUIRoomKit/Electron/example/vue3
-   
-   npm install --legacy-peer-deps
-   ```
+- **开发期源码依赖**：`electron.vite.config.ts` 把 `@tencentcloud/roomkit-electron-vue3` 别名到 `../../roomkit/vue3/roomkit/index.ts` 源码，改 kit 即时生效；预约/邀请直接复用 RoomKit 包根和原生 Engine 根 API。引擎包通过 npm `file:` 依赖消费其 `dist` 产物；若 Windows junction 在目录重命名后失效，删除 `node_modules` 中的失效链接并用 `New-Item -ItemType Junction` 重建即可。
+- **单 vue 实例**：别名强制 kit 源码与 demo 共用 demo 的 `vue`，避免响应式上下文分裂。
+- **原生模块加载**：`trtc-electron-sdk` 是 native `.node` 模块，不进 renderer bundle —— 经 `src/renderer/src/shims/trtc-electron-sdk.ts` 垫片在运行时 Node `require` 加载（渲染进程 `nodeIntegration: true`）。打包时 `asarUnpack` 释放 `.node` 产物。
+- **macOS 设备权限**：主进程 `src/main/media-access.ts` 在 `app.whenReady()` 后查询并申请麦克风/摄像头权限（`systemPreferences.getMediaAccessStatus` / `askForMediaAccess`）；被拒绝时弹窗并可一键跳到系统设置对应面板。权限文案随系统语言切换（Info.plist 英文兜底 + `Resources/<lang>.lproj/InfoPlist.strings` 中文）。`build/entitlements.mac.plist` 为将来 Mac 签名/公证准备（Hardened Runtime 例外 + 设备权限）。
+- **WASM 引擎**：`tuikit-atomicx-vue3-electron` 随 renderer 打包（wasm 已内嵌进 glue 单文件，无额外资源拷贝）。注意 embind 初始化依赖 `new Function`，CSP `script-src` 必须同时含 `'unsafe-eval'` 与 `'wasm-unsafe-eval'`，否则引擎初始化静默失败、所有 API 报 `Pipeline not initialized`。
 
-    > **Note**
-    >
-    > If the dependency installation process is slow or there is a network timeout error, such as ‘ERR_SOCKET_TIMEOUT’ or ‘Error: Socket timeout’, you can set the nearest npm library mirror and the Electron download mirrors, in mainland China, you can create a .npmrc file in the root directory of your project, and add the following mirror settings to the file.
-    > ```
-    > registry=https://registry.npmmirror.com
-    > ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
-    > ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/
-    > ```
+## 安全说明（重要）
 
-2. Development environment to run the sample project
+本 demo 为降低接入门槛，渲染进程直接使用：
 
-   ```bash
-   npm run dev
-   ```
+```js
+webPreferences: { nodeIntegration: true, contextIsolation: false }
+```
 
+这让渲染进程页面拥有完整 Node.js 能力。**生产应用不要这样做**：
 
-3. Build the installer, run
-   - Builds an installer that matches the CPU type of the current machine. Suitable for Windows and Mac operating systems.
+1. 关闭 `nodeIntegration`、保持 `contextIsolation: true`；
+2. 在 `src/preload/index.ts` 用 `contextBridge` 暴露最小 API（如 `require('trtc-electron-sdk')` 的受控包装）；
+3. `index.html` 收紧 CSP（当前为兼容 wasm/远程资源已放宽松）。
 
-   ```bash
-   npm run build                 // Build mac single-architecture packages, windows packages 
-   npm run build:mac-universal   // Building mac dual-architecture packages
-   ```
-   > Note: The built installer is located in the release directory. By default, you can only build Mac installers using Mac computers, and Windows installers using Windows computers.
+另外：**SecretKey 本地生成 UserSig 仅限调试**；生产环境 UserSig 必须由业务服务端签发。
 
+### 外部链接策略
 
-### Step 4: Sample Experience
+登录页的《隐私保护指引》《用户协议》不再在 Electron 新窗口内加载，统一由主进程 `src/main/external-links.ts` 与 `registerExternalLinkGuard()` 处理：
 
-After running the sample project in the development environment, you can experience TUIRoomKit features directly.
+- `setWindowOpenHandler` 覆盖 `target="_blank"` / `window.open`，`will-navigate` 覆盖当前窗口导航；两者都拒绝在应用窗口内加载外部页面。
+- `http/https` 公网链接交给 `shell.openExternal()` 在系统浏览器打开；`file:` / `javascript:` / `data:`、未知协议以及本机与内网地址（`localhost`、私网段、内网段）一律拒绝。
+- 设备权限弹窗使用的系统设置 deep link（`x-apple.systempreferences:` / `ms-settings:`）按平台精确白名单保留，仍由系统打开对应面板。
+- 应用自身页面（开发期 dev server origin、打包后 `file:`）保持站内导航，不影响路由、刷新与 HMR。
 
-Note: Because TUIRoomKit introduces element-plus component on-demand, it will lead to slower response when the development environment routing page is loaded for the first time, wait for element-plus to finish loading on-demand and then you can use it normally. element-plus on-demand will not affect the loading of the packaged page after it is loaded.
+> 这属于纵深防御，不是沙箱加固：渲染进程仍开启 `nodeIntegration`，若已被注入任意 JS 仍可绕过主进程守卫。彻底加固见上面 1~3 条。
 
-Tips: To experience the full functionality of TUIRoomKit, at least two users with different userIds are required. You will need to configure the TUIRoomKit sample project and run the code on both devices as described in step two:
+## 测试与类型检查
 
-**Host（userId：anchor）**
-- Step 1: On the home page, click the [Create Room] button;
-- Step 2: Enter the TUIRoom room;
-
-| Step 1 | Step 2 |
-|---------|---------|
-| <img src="https://qcloudimg.tencent-cloud.cn/raw/caf8a9f6d5322ef5b07420bef0ff9f42.png" width="320"/> | <img src="https://qcloudimg.tencent-cloud.cn/raw/c3982208a81f5b0f774c5bfadc6e7b99.png" width="320"/> |
-
-**Member（userId：audience）**
-
-- Step 1: On the home page, enter the Room Id created by the host and click the [Join Room] button;
-- Step 2: Join the room;
-
-| Step 1 | Step 2 |
-|---------|---------|
-| <img src="https://qcloudimg.tencent-cloud.cn/raw/6e0db32e8497c00221018a80bd7ceaab.png" width="320"/> | <img src="https://qcloudimg.tencent-cloud.cn/raw/c3982208a81f5b0f774c5bfadc6e7b99.png" width="320"/> |
-
-## Other
-
-- Welcome to join our Telegram Group to communicate with our professional engineers! We are more than happy to hear from you~
-Click to join: [https://t.me/+EPk6TMZEZMM5OGY1](https://t.me/+EPk6TMZEZMM5OGY1)   
-Or scan the QR code   
-  <img src="https://qcloudimg.tencent-cloud.cn/raw/79cbfd13877704ff6e17f30de09002dd.jpg" width="300px">    
+```bash
+npm test        # vitest：外链分类纯函数单测 + 主进程静态契约
+npm run typecheck
+```

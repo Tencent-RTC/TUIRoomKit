@@ -1,0 +1,44 @@
+{
+  "name": "@tencentcloud/roomkit-electron-react-sample",
+  "version": "7.0.0-beta.2",
+  "private": true,
+  "description": "TUIRoomKit React (Electron) access demo: login -> home -> conference",
+  "author": "Tencent Cloud",
+  "license": "MIT",
+  "main": "out/main/index.js",
+  "scripts": {
+    "predev": "node scripts/clear-vite-cache.mjs && node scripts/ensure-basic-config.mjs",
+    "prebuild": "node scripts/ensure-basic-config.mjs",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "node scripts/ensure-basic-config.mjs && tsc --noEmit",
+    "pretest": "node scripts/ensure-basic-config.mjs",
+    "test": "vitest run",
+    "pack:win": "npm run build && electron-builder --win nsis",
+    "pack:mac": "npm run build && bash scripts/pack-mac.sh"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.26.0",
+    "trtc-electron-sdk": "^13.6.803-alpha.0"
+  },
+  "devDependencies": {
+    "@tencentcloud/roomkit-electron-react": "~7.0.0-beta.2",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.0.1",
+    "@types/node": "^20.19.43",
+    "@types/react": "^18.2.15",
+    "@types/react-dom": "^18.2.7",
+    "@vitejs/plugin-react": "^4.6.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^24.13.3",
+    "electron-vite": "^2.3.0",
+    "jsdom": "^26.1.0",
+    "sass": "^1.72.0",
+    "tuikit-atomicx-react-electron": "~7.0.0-beta.2",
+    "typescript": "^5.5.4",
+    "vitest": "^3.2.7"
+  }
+}
