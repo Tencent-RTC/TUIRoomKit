@@ -1,0 +1,52 @@
+appId: com.tencentcloud.tuiroomkit.access
+productName: TUIRoomKit-Vue3
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+  # trtc-electron-sdk 的 macOS 框架（build/mac-framework/<arch>，约 70MB/架构）不进 app，
+  # 由 scripts/pack-mac.sh 按架构拷到 Contents/Frameworks（.node 的 @rpath 会去那里找），
+  # 避免 app 里塞两份架构的框架。
+  - "!node_modules/trtc-electron-sdk/build/mac-framework/**"
+# trtc-electron-sdk 为原生 .node 模块：打进包内但脱离 asar，
+# 运行时由渲染进程 Node require 加载（nodeIntegration）。
+asarUnpack:
+  - node_modules/trtc-electron-sdk/build/Release/**
+# 本地扬声器测试音频（native startSpeakerDeviceTest 仅接受文件系统路径）：
+# 打包到 resources 根目录，运行时经 process.resourcesPath 解析（kit features/Device/speakerTestAudio.ts）。
+extraResources:
+  - from: node_modules/@tencentcloud/roomkit-electron-react/roomkit/assets/TestSpeaker.mp3
+    to: TestSpeaker.mp3
+win:
+  target: nsis
+  # Artifact names must stay space-free: the default "${productName} Setup ${version}"
+  # is rejected by the BlueKing archive plugin ("The file name has a space").
+  artifactName: ${productName}-${version}-Setup-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: TUIRoomKit Vue3
+mac:
+  category: public.app-category.business
+  # One arch per electron-builder run: scripts/pack-mac.sh swaps the matching
+  # trtc-electron-sdk native binary before each pass (arm64, then x64).
+  target: dmg
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  # trtc_electron_sdk.node links @rpath/TXLiteAVSDK_TRTC_Mac.framework, which resolves to
+  # Contents/Frameworks. scripts/pack-mac.sh stages build/mac-framework/<arch> into
+  # build/mac-framework/current before each pass.
+  extraFiles:
+    - from: node_modules/trtc-electron-sdk/build/mac-framework/current
+      to: Frameworks
+    # Localized usage descriptions: macOS reads Resources/<lang>.lproj/InfoPlist.strings
+    # and falls back to extendInfo below when the system language is not covered.
+    - from: packaging/lproj
+      to: Resources
+  # English fallback for the media permission prompts.
+  extendInfo:
+    NSMicrophoneUsageDescription: Used for voice calls in meetings.
+    NSCameraUsageDescription: Used for video in meetings.
+  # Applied once the build is signed with a Developer ID; ignored for ad-hoc signing.
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist

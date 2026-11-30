@@ -1,0 +1,2 @@
+NSMicrophoneUsageDescription = "Used for voice calls in meetings.";
+NSCameraUsageDescription = "Used for video in meetings.";

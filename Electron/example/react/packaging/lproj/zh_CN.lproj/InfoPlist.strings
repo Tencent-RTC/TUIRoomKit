@@ -1,0 +1,2 @@
+NSMicrophoneUsageDescription = "用于会议中的语音通话。";
+NSCameraUsageDescription = "用于会议中的视频画面。";
