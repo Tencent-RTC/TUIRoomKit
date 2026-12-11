@@ -1,94 +1,125 @@
-import { useEffect, useRef, useState } from 'react';
-import { useRoomState } from 'tuikit-atomicx-react/room';
-import { resolveShareLink } from '../../../base';
-import { t } from '../../../i18n';
-import { copyTextToClipboard } from '../../../utils/clipboard';
+import { useEffect, useState } from 'react';
+import { useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
+import { resolveShareLink, t, useCopyFeedback } from '../../../base';
+import { formatCopyFields } from '../../../utils/clipboard';
 
-/** Copy bounce-back for field rows; the invitation button asks for a longer hold. */
-export const COPY_RESET_MS = 1800;
+/** The invitation button holds its copied state longer than the field rows. */
+const INVITATION_COPY_RESET_MS = 2000;
 
 /** Room ID with the 3-3-3 digit spacing both info cards print. */
 export function formatRoomId(roomId: string): string {
   return roomId.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
 }
 
-/** Room identity the info surfaces read: id, display name, and share link. */
-export function useRoomIdentity(roomName: string | undefined, inviteUrl: string | undefined) {
-  const { currentRoom } = useRoomState();
-  const roomId = currentRoom?.roomId ?? '';
-  const displayRoomName = currentRoom?.roomName || roomName || '';
-  let shareLink = '';
-  if (inviteUrl) {
-    shareLink = inviteUrl;
-  } else if (roomId) {
-    shareLink = resolveShareLink(roomId) ?? window.location.href;
-  }
-  return { roomId, displayRoomName, shareLink };
-}
-
-/** Room clock; classrooms can count from their booked start instead of creation. */
-export function useRoomElapsed(scheduled = false): string {
-  const { currentRoom } = useRoomState();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const clock = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => clearInterval(clock);
-  }, []);
-  const scheduledStart = scheduled && currentRoom?.scheduledStartTime
-    ? currentRoom.scheduledStartTime * 1000
-    : 0;
-  const start = scheduledStart || currentRoom?.createTime;
-  const seconds = start ? Math.max(0, Math.floor((now - start) / 1000)) : 0;
+/** hh:mm:ss past one hour, mm:ss below it. */
+function formatElapsed(elapsedMs: number): string {
+  const seconds = Math.max(0, Math.floor(elapsedMs / 1000));
   const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
   if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
-  // Scheduled classrooms stay blank until the booked start, even after early entry.
-  return scheduledStart > now ? '' : parts.map(value => String(value).padStart(2, '0')).join(':');
+  return parts.map(value => String(value).padStart(2, '0')).join(':');
+}
+
+/** Current time, refreshed every second for the chip timers. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tickTimer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => clearInterval(tickTimer);
+  }, []);
+  return now;
 }
 
 /**
- * Copy state machine for the info cards: per-key copied flags with a
- * bounce-back timer, a shared error line, and a reset on room change.
- * The card decides what a key copies; this owns the feedback.
+ * Room identity the info surfaces read: id, display name, and share link.
+ * `roomName` is the H5 fallback shown before the room record carries one.
  */
-export function useRoomInfoCopy(roomId: string) {
-  const [copiedKeys, setCopiedKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const [copyError, setCopyError] = useState('');
-  const resetTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>()).current;
+export function useRoomIdentity(roomName?: string) {
+  const { currentRoom } = useRoomState();
+  const roomId = currentRoom?.roomId ?? '';
+  const displayRoomName = currentRoom?.roomName || roomName || '';
+  const shareLink = roomId ? resolveShareLink(roomId) ?? window.location.href : '';
+  return { roomId, displayRoomName, shareLink };
+}
 
-  async function copy(key: string, text: string, resetMs = COPY_RESET_MS) {
-    if (!text) return;
-    try {
-      await copyTextToClipboard(text);
-    } catch {
-      setCopyError(t('RoomInfo.CopyFailed'));
-      return;
-    }
-    setCopyError('');
-    setCopiedKeys(previous => new Set(previous).add(key));
-    clearTimeout(resetTimers.get(key));
-    resetTimers.set(key, setTimeout(() => {
-      setCopiedKeys((previous) => {
-        const next = new Set(previous);
-        next.delete(key);
-        return next;
-      });
-      resetTimers.delete(key);
-    }, resetMs));
+/** Meeting timer counting from the room's create time. */
+export function useRoomElapsed(): string {
+  const { currentRoom } = useRoomState();
+  const now = useNow();
+  const createTime = currentRoom?.createTime;
+  return formatElapsed(createTime ? now - createTime : 0);
+}
+
+/**
+ * Class timer for education rooms, shared by the PC and Mobile chips.
+ * The booked start time is the source of truth: the room's create time only
+ * records when the teacher walked in. `currentRoom` carries the booked
+ * seconds for scheduled classes; ad-hoc rooms have none. A class entered
+ * early shows no timer until the booked time arrives; ad-hoc classes keep
+ * the create-time clock.
+ */
+export function useEduClassTimer(): string {
+  const { currentRoom } = useRoomState();
+  const now = useNow();
+  const scheduledStartMs = (currentRoom?.scheduledStartTime ?? 0) * 1000;
+  if (scheduledStartMs && now < scheduledStartMs) {
+    return '';
+  }
+  const classStartMs = scheduledStartMs || currentRoom?.createTime;
+  return classStartMs ? formatElapsed(now - classStartMs) : '00:00';
+}
+
+/**
+ * Meeting info shared by the PC card and the H5 sheet: host, the copyable
+ * fields (room id / password / link), and the invitation copy.
+ * `value` is the PC display form; `raw` is what gets copied.
+ */
+export function useMeetingInfo(roomName?: string) {
+  const { currentRoom } = useRoomState();
+  const { loginUserInfo } = useLoginState();
+  const { roomId, displayRoomName, shareLink } = useRoomIdentity(roomName);
+  const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
+
+  const owner = currentRoom?.roomOwner;
+  const ownerDisplayName = owner?.userName || owner?.userId || '—';
+  const ownerName = owner?.userId && owner.userId === loginUserInfo?.userId
+    ? `${ownerDisplayName}${t('RoomInfo.Me')}`
+    : ownerDisplayName;
+
+  const password = currentRoom?.password ?? '';
+  const fields = [
+    { key: 'id', label: t('Invitation.RoomId'), value: formatRoomId(roomId), raw: roomId },
+    ...(password
+      ? [{ key: 'password', label: t('Invitation.Password'), value: password, raw: password }]
+      : []),
+    ...(shareLink
+      ? [{
+        key: 'link',
+        label: t('Invitation.Link'),
+        value: shareLink.replace(/^https?:\/\//, ''),
+        raw: shareLink,
+      }]
+      : []),
+  ];
+
+  function copyInvitation() {
+    const invitationText = formatCopyFields([
+      { label: t('Invitation.RoomName'), value: displayRoomName },
+      ...fields.map(field => ({ label: field.label, value: field.raw })),
+    ]);
+    return copy('invitation', invitationText, INVITATION_COPY_RESET_MS);
   }
 
-  /** Clears pending timers and copied flags; also clears the error line. */
-  function reset() {
-    resetTimers.forEach(clearTimeout);
-    resetTimers.clear();
-    setCopiedKeys(new Set());
-    setCopyError('');
-  }
-
-  // Runs on room change and on unmount.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => reset, [roomId]);
-
-  return { copiedKeys, copyError, copy, reset };
+  return {
+    roomId,
+    displayRoomName,
+    owner,
+    ownerName,
+    fields,
+    copiedKeys,
+    isCopyFailed,
+    copyField: copy,
+    copyInvitation,
+  };
 }

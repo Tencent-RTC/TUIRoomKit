@@ -13,9 +13,11 @@
 }
 
 .rk-list-scroller {
+  display: flex;
   flex: 0 0 auto;
-  min-height: 0;
+  flex-direction: column;
   width: 100%;
+  min-height: 0;
 }
 
 .rk-list-fill {
@@ -97,6 +99,20 @@
   border-top: 0;
 }
 
+.rk-list-stack .rk-list-scroller {
+  gap: var(--rk-list-gap, 0);
+}
+
+.rk-list-stack .rk-list-window {
+  gap: var(--rk-list-gap, 0);
+}
+
+.rk-list-max-height {
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
 .rk-list-jump {
   position: absolute;
   right: 16px;
@@ -109,10 +125,15 @@
   height: 28px;
   padding: 0;
   color: var(--rk-text-secondary);
+  appearance: none;
   cursor: pointer;
   background: var(--rk-bg-surface);
   border: 1px solid var(--rk-border);
   border-radius: 50%;
+
+  svg {
+    fill: none;
+  }
 }
 
 .rk-list-jump:active {

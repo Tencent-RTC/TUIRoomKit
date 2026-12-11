@@ -67,7 +67,6 @@ export function CaptionSettingsMobile(props: CaptionSettingsMobileProps) {
               <button
                 className="caption-settings-back"
                 type="button"
-                aria-label={t('AITools.Back')}
                 onClick={() => setPickerType(undefined)}
               >
                 <IconArrowRight size={16} />
@@ -83,22 +82,20 @@ export function CaptionSettingsMobile(props: CaptionSettingsMobileProps) {
       <div className="caption-settings-mobile">
         {pickerType
           ? (
-            <div className="caption-settings-langs">
-              {pickerOptions.map(option => (
-                <button
-                  key={option.value}
-                  className={[
-                    'caption-settings-lang',
-                    option.value === pickerValue ? 'is-selected' : '',
-                  ].filter(Boolean).join(' ')}
-                  type="button"
-                  onClick={() => applyPickedLanguage(option.value)}
-                >
-                  <span>{option.label}</span>
-                  {option.value === pickerValue ? <IconCheck size={16} /> : null}
-                </button>
-              ))}
-            </div>
+            pickerOptions.map(option => (
+              <button
+                key={option.value}
+                className={[
+                  'caption-settings-lang',
+                  option.value === pickerValue ? 'is-selected' : '',
+                ].filter(Boolean).join(' ')}
+                type="button"
+                onClick={() => applyPickedLanguage(option.value)}
+              >
+                <span>{option.label}</span>
+                {option.value === pickerValue ? <IconCheck size={16} /> : null}
+              </button>
+            ))
           )
           : (
             <>
@@ -109,7 +106,7 @@ export function CaptionSettingsMobile(props: CaptionSettingsMobileProps) {
                     <TUISwitch
                       modelValue={captionsOn}
                       disabled={!asrOn}
-                      size="lg"
+                      size="h5"
                       onChange={toggleCaptions}
                     />
                   </div>
@@ -137,7 +134,7 @@ export function CaptionSettingsMobile(props: CaptionSettingsMobileProps) {
                   : (
                     <TUISwitch
                       modelValue={showTrans}
-                      size="lg"
+                      size="h5"
                       onUpdateModelValue={setShowTrans}
                     />
                   )}

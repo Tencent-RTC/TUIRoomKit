@@ -1,0 +1,323 @@
+.education-participant-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.education-participant-overlay.has-speaking-halo {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--rk-success) 32%, transparent),
+    0 0 18px color-mix(in srgb, var(--rk-success) 28%, transparent),
+    0 0 36px color-mix(in srgb, var(--rk-success) 16%, transparent);
+}
+
+.education-participant-overlay.is-mobile.has-speaking-halo {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--rk-success) 32%, transparent),
+    0 0 18px color-mix(in srgb, var(--rk-success) 28%, transparent);
+}
+
+/* Same frame as the avatar: covers the player, which paints its own black a frame later. */
+.education-participant-overlay-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--rk-bg-camera-off);
+  border-radius: inherit;
+}
+
+.education-participant-overlay-face {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  transform: translate(-50%, -50%);
+}
+
+.education-participant-overlay-board {
+  --education-participant-board-icon: 13px;
+
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  color: #fff;
+  background: rgba(59, 130, 246, 0.92);
+  border-radius: 6px;
+}
+
+.education-participant-overlay-board svg {
+  width: var(--education-participant-board-icon);
+  height: var(--education-participant-board-icon);
+}
+
+.education-participant-overlay-net {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 6;
+  display: inline-flex;
+  color: var(--rk-danger);
+}
+
+.education-participant-overlay:has(.education-participant-overlay-board) .education-participant-overlay-net {
+  left: 29px;
+}
+
+.education-participant-overlay-trophy {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 4;
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  padding: 2px 4px;
+  font-size: var(--rk-fs-xs);
+  color: var(--rk-warning);
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 8px;
+}
+
+.education-participant-overlay-trophy b {
+  font-weight: 500;
+}
+
+.education-participant-overlay-meta {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  max-width: calc(100% - 12px);
+  font-size: 11px;
+  font-weight: 500;
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+.education-participant-overlay-mic {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.education-participant-overlay-mic .rk-icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.education-participant-overlay-mic .rk-icon svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+
+/* Same viewBox as IconMic, so the rect is the capsule hole (x 5.5-10.5, y 2-10.5)
+   and cannot drift off the outline at any icon size.
+   Clipped from the top of the icon; scaling the rect would flatten its round bottom. */
+.education-participant-overlay-mic-core {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: clip-path 0.2s ease-out;
+}
+
+.education-participant-overlay-mic-core rect {
+  fill: var(--rk-success);
+}
+
+.education-participant-overlay-name {
+  overflow: hidden;
+
+  /* Whole pixels: a fractional line box rounds the text a pixel off the icon's center. */
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.education-participant-overlay-tag {
+  flex: none;
+  padding: 0 6px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--rk-brand);
+  background: color-mix(in srgb, var(--rk-brand) 18%, transparent);
+  border-radius: 4px;
+}
+
+.education-participant-overlay.is-mobile {
+  .education-participant-overlay-board {
+    --education-participant-board-icon: 11px;
+
+    top: 4px;
+    left: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+  }
+
+  &:has(.education-participant-overlay-board) .education-participant-overlay-net {
+    left: 24px;
+  }
+
+  .education-participant-overlay-meta {
+    bottom: 5px;
+    left: 5px;
+    gap: 3px;
+    max-width: calc(100% - 10px);
+  }
+
+  .education-participant-overlay-mic {
+    width: 12px;
+    height: 12px;
+  }
+
+  .education-participant-overlay-name {
+    line-height: 14px;
+  }
+
+  .education-participant-overlay-tag {
+    padding: 0 4px;
+    line-height: 14px;
+  }
+}
+
+.education-participant-overlay-actions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.46);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.education-participant-overlay-actions > * {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.12);
+  border: 0;
+  border-radius: 6px;
+}
+
+:hover > .education-participant-overlay .education-participant-overlay-actions,
+:has(:focus-visible) > .education-participant-overlay .education-participant-overlay-actions {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+:hover > .education-participant-overlay:has(.education-participant-overlay-actions) .education-participant-overlay-meta,
+:has(:focus-visible) > .education-participant-overlay:has(.education-participant-overlay-actions) .education-participant-overlay-meta {
+  opacity: 0;
+}
+
+/* Only the board button keeps its highlight while on; the others light up on hover. */
+.education-participant-overlay-actions > :hover,
+.education-participant-overlay-actions > .is-board.is-on {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.education-participant-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 12px;
+  overflow: hidden;
+}
+
+.education-participant-placeholder-figure {
+  display: block;
+  width: auto;
+  max-width: 88%;
+  height: clamp(32px, 48cqh, 58px);
+}
+
+.education-participant-placeholder-label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(10px, 13cqmin, 14px);
+  font-weight: 500;
+  color: var(--rk-text-secondary);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (min-height: 120px) {
+  .education-participant-placeholder:not(.is-mobile) {
+    gap: 8px;
+  }
+
+  .education-participant-placeholder:not(.is-mobile) .education-participant-placeholder-figure {
+    height: clamp(64px, 46cqh, 108px);
+  }
+}
+
+@container (max-height: 52px) {
+  .education-participant-placeholder:not(.is-mobile) .education-participant-placeholder-label {
+    display: none;
+  }
+
+  .education-participant-placeholder:not(.is-mobile) .education-participant-placeholder-figure {
+    height: clamp(22px, 64cqh, 30px);
+  }
+}
+
+.education-participant-placeholder.is-mobile {
+  padding: 0 8px;
+
+  .education-participant-placeholder-figure {
+    height: clamp(32px, 36cqw, 58px);
+  }
+
+  .education-participant-placeholder-label {
+    font-size: clamp(10px, 7cqw, 12px);
+  }
+}
+
+@container (min-width: 160px) {
+  .education-participant-placeholder.is-mobile {
+    gap: 8px;
+  }
+
+  .education-participant-placeholder.is-mobile .education-participant-placeholder-figure {
+    height: clamp(64px, 34.5cqw, 108px);
+  }
+}

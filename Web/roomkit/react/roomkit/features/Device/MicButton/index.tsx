@@ -34,12 +34,12 @@ export function MicButton(props: MicButtonProps) {
     muteMicrophone,
     unmuteMicrophone,
   } = useRoomParticipantState();
-  const { handleDeviceError } = useDeviceFault();
+  const { handleDeviceError, microphoneFault } = useDeviceFault();
 
   const [isProcessing, setIsProcessing] = useState(false);
   const isProcessingRef = useRef(false);
   const microphoneOn = microphoneStatus === DeviceStatus.On;
-  const hasDeviceError = microphoneLastError !== DeviceError.NoError;
+  const hasDeviceError = microphoneLastError !== DeviceError.NoError || !!microphoneFault;
   const isPrivileged = localParticipant?.role === RoomParticipantRole.Owner
     || localParticipant?.role === RoomParticipantRole.Admin;
 

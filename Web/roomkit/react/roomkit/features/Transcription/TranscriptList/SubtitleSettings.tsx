@@ -1,19 +1,9 @@
-import type { MouseEvent, PointerEvent } from 'react';
 import { IconArrowRight, IconCheck, TUISwitch } from '../../../base';
 import { useI18n } from '../../../i18n';
 import { useSubtitleSettings } from './useSubtitleSettings';
 import './SubtitleSettings.scss';
 
-export interface SubtitleSettingsProps {
-  placement?: 'top' | 'bottom';
-  host?: 'dock' | 'panel';
-}
-
-export function SubtitleSettings(props: SubtitleSettingsProps) {
-  const {
-    placement = 'top',
-    host = 'dock',
-  } = props;
+export function SubtitleSettings() {
   const { t } = useI18n();
   const {
     isTransNone,
@@ -38,26 +28,12 @@ export function SubtitleSettings(props: SubtitleSettingsProps) {
     ? t('AITools.SourceLanguage')
     : t('AITools.TargetLanguage');
 
-  function stopReactEvent(event: PointerEvent<HTMLDivElement> | MouseEvent<HTMLDivElement>) {
-    event.stopPropagation();
-    event.nativeEvent.stopPropagation();
-  }
-
-  const dockPlacement = host === 'dock' && placement === 'bottom' ? 'cap-settings-bottom' : '';
-  const dockPlacementTop = host === 'dock' && placement !== 'bottom' ? 'cap-settings-top' : '';
-
   return (
     <div
       className={[
         'cap-settings',
-        host === 'panel' ? 'cap-settings-panel' : '',
-        host === 'dock' ? 'cap-settings-icon' : '',
-        dockPlacement,
-        dockPlacementTop,
         pickerType ? 'cap-settings-picking' : '',
       ].filter(Boolean).join(' ')}
-      onPointerDown={stopReactEvent}
-      onClick={stopReactEvent}
     >
       {pickerType
         ? (
@@ -66,7 +42,6 @@ export function SubtitleSettings(props: SubtitleSettingsProps) {
               <button
                 className="cap-settings-back"
                 type="button"
-                aria-label={t('AITools.Back')}
                 onClick={() => setPickerType(undefined)}
               >
                 <IconArrowRight className="cap-settings-back-icon" size={16} />

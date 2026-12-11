@@ -23,6 +23,17 @@
   border-radius: var(--rk-radius-lg);
 }
 
+/* `.rk-root` lifts this over the theme `.rk-float` rules, including the education radius. */
+.rk-root .rk-float.rk-popover.rk-popover-unstyled {
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 /* Phone browsers clip a transformed child to an ancestor border-radius.
    The shell stays square; the rounded fill lives on the body. */
 .rk-root .rk-float.rk-popover.has-arrow {

@@ -4,7 +4,7 @@
   overscroll-behavior: contain;
   pointer-events: auto;
   background: var(--rk-bg-overlay);
-  backdrop-filter: blur(6px);
+  backdrop-filter: var(--rk-dialog-mask-blur, blur(6px));
 }
 
 .rk-dialog-mask-bare {
@@ -18,7 +18,8 @@
   flex-direction: column;
   max-width: calc(100% - 48px);
   max-height: min(calc(100% - 48px), calc(100vh - 48px));
-  padding: 24px 24px 20px;
+  padding: var(--rk-dialog-padding, 24px 24px 20px);
+  overflow: hidden;
   overscroll-behavior: contain;
   background: var(--rk-bg-surface);
   border: var(--rk-dialog-border, 1px solid var(--rk-border));
@@ -32,7 +33,7 @@
   gap: 12px;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  margin-bottom: var(--rk-dialog-header-gap, 6px);
 }
 
 .rk-dialog-title {
@@ -61,13 +62,15 @@
 }
 
 .rk-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
   font-size: var(--rk-fs-sm);
   font-weight: 400;
   line-height: 1.45;
   color: var(--rk-text-secondary);
+  scrollbar-width: none;
 
   &::-webkit-scrollbar {
     display: none;
@@ -77,7 +80,7 @@
 .rk-dialog-footer {
   display: flex;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: var(--rk-dialog-footer-gap, 16px);
 }
 
 .rk-dialog-footer .rk-btn {
@@ -137,14 +140,14 @@
 }
 
 .rk-dialog.is-h5:has(.rk-dialog-close) .rk-dialog-header,
-.rk-dialog.is-h5:has(textarea, select, input:not([type='checkbox']):not([type='radio'])) .rk-dialog-header {
+.rk-dialog.is-h5:has(textarea, select, input:not([type='checkbox'], [type='radio'])) .rk-dialog-header {
   justify-content: space-between;
 }
 
 .rk-dialog.is-h5:has(.rk-dialog-close) .rk-dialog-title,
 .rk-dialog.is-h5:has(.rk-dialog-close) .rk-dialog-body,
-.rk-dialog.is-h5:has(textarea, select, input:not([type='checkbox']):not([type='radio'])) .rk-dialog-title,
-.rk-dialog.is-h5:has(textarea, select, input:not([type='checkbox']):not([type='radio'])) .rk-dialog-body {
+.rk-dialog.is-h5:has(textarea, select, input:not([type='checkbox'], [type='radio'])) .rk-dialog-title,
+.rk-dialog.is-h5:has(textarea, select, input:not([type='checkbox'], [type='radio'])) .rk-dialog-body {
   text-align: start;
 }
 

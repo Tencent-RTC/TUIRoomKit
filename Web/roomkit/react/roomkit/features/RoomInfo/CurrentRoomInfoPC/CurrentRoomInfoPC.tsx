@@ -1,126 +1,42 @@
-import { useEffect, useRef, useState } from 'react';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
-import { IconCheck, IconChevron, IconClose, IconCopy, TUIPopover, resolveShareLink } from '../../../base';
+import { useEffect, useState } from 'react';
+import {
+  IconCheck,
+  IconChevron,
+  IconClose,
+  IconCopy,
+  TUIAvatar,
+  TUICopyButton,
+  TUIIconButton,
+  TUIPopover,
+} from '../../../base';
 import { useI18n } from '../../../i18n';
-import { copyTextToClipboard, formatCopyFields } from '../../../utils/clipboard';
+import { useMeetingInfo, useRoomElapsed } from './useRoomInfo';
 import './CurrentRoomInfoPC.scss';
 
 export interface CurrentRoomInfoPCProps {
   narrow?: boolean;
-  roomName?: string;
-  inviteUrl?: string;
 }
 
-const COPY_RESET_MS = 1800;
-const INVITE_COPY_RESET_MS = 2000;
-
 export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
-  const { narrow, roomName, inviteUrl } = props;
+  const { narrow } = props;
   const { t } = useI18n();
-  const { currentRoom } = useRoomState();
-  const { loginUserInfo } = useLoginState();
-
   const [isOpen, setIsOpen] = useState(false);
-  const [copiedKeys, setCopiedKeys] = useState<Set<string>>(new Set());
-  const [copyError, setCopyError] = useState('');
-  const [now, setNow] = useState(() => Date.now());
-  const resetTimersRef = useRef(new Map<string, number>()).current;
+  const {
+    roomId,
+    displayRoomName,
+    owner,
+    ownerName,
+    fields,
+    copiedKeys,
+    isCopyFailed,
+    copyField,
+    copyInvitation,
+  } = useMeetingInfo();
+  const elapsedTime = useRoomElapsed();
+  const isInvitationCopied = copiedKeys.has('invitation');
 
   useEffect(() => {
-    const clock = window.setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      window.clearInterval(clock);
-      resetTimersRef.forEach(window.clearTimeout);
-      resetTimersRef.clear();
-      setCopiedKeys(new Set());
-    };
-  }, [resetTimersRef]);
-
-  const roomId = currentRoom?.roomId ?? '';
-  const displayRoomName = currentRoom?.roomName || roomName || '';
-  const password = currentRoom?.password ?? '';
-  const owner = currentRoom?.roomOwner;
-  const ownerName = (() => {
-    const name = owner?.userName || owner?.userId || '—';
-    return owner?.userId && owner.userId === loginUserInfo?.userId
-      ? `${name}${t('RoomInfo.Me')}`
-      : name;
-  })();
-  const ownerInitial = (owner?.userName || owner?.userId || '').trim().slice(0, 1).toUpperCase() || '?';
-  const resolvedInviteUrl = (() => {
-    if (inviteUrl) return inviteUrl;
-    if (!roomId) return '';
-    return resolveShareLink(roomId) ?? window.location.href;
-  })();
-  const duration = (() => {
-    const start = currentRoom?.createTime;
-    const seconds = start ? Math.max(0, Math.floor((now - start) / 1000)) : 0;
-    const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
-    if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
-    return parts.map(value => String(value).padStart(2, '0')).join(':');
-  })();
-  const fields = [
-    {
-      key: 'id',
-      label: t('Invitation.RoomId'),
-      value: roomId.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3'),
-      raw: roomId,
-    },
-    ...(password
-      ? [{ key: 'password', label: t('Invitation.Password'), value: password, raw: password }]
-      : []),
-    ...(resolvedInviteUrl
-      ? [{
-        key: 'link',
-        label: t('Invitation.Link'),
-        value: resolvedInviteUrl.replace(/^https?:\/\//, ''),
-        raw: resolvedInviteUrl,
-      }]
-      : []),
-  ];
-  const invitationText = formatCopyFields([
-    { label: t('Invitation.RoomName'), value: displayRoomName },
-    ...fields.map(field => ({ label: field.label, value: field.raw })),
-  ]);
-
-  async function copy(key: string) {
-    const text = key === 'invitation'
-      ? invitationText
-      : fields.find(field => field.key === key)?.raw;
-    if (!text) return;
-    try {
-      await copyTextToClipboard(text);
-    } catch {
-      setCopyError(t('RoomInfo.CopyFailed'));
-      return;
-    }
-    setCopyError('');
-    setCopiedKeys(prev => new Set(prev).add(key));
-    window.clearTimeout(resetTimersRef.get(key));
-    resetTimersRef.set(key, window.setTimeout(() => {
-      setCopiedKeys((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-      resetTimersRef.delete(key);
-    }, key === 'invitation' ? INVITE_COPY_RESET_MS : COPY_RESET_MS));
-  }
-
-  const roomIdFirstRunRef = useRef(true);
-  useEffect(() => {
-    if (roomIdFirstRunRef.current) {
-      roomIdFirstRunRef.current = false;
-      return;
-    }
     setIsOpen(false);
-    setCopyError('');
-    resetTimersRef.forEach(clearTimeout);
-    resetTimersRef.clear();
-    setCopiedKeys(new Set());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
 
   return (
@@ -128,7 +44,7 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
       open={isOpen}
       placement="bottom-start"
       offset={6}
-      padded={false}
+      unstyled
       onUpdateOpen={setIsOpen}
       contentSlot={(
         <section
@@ -140,22 +56,18 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
             <h2 title={displayRoomName}>
               {displayRoomName}
             </h2>
-            <button
+            <TUIIconButton
               className="room-info-card-close"
-              type="button"
               aria-label={t('RoomInfo.Close')}
               onClick={() => setIsOpen(false)}
             >
               <IconClose size={12} />
-            </button>
+            </TUIIconButton>
           </header>
           <div className="room-info-card-body">
             <div className="room-info-card-fields">
               {fields.map(field => (
-                <div
-                  key={field.key}
-                  className="room-info-card-field"
-                >
+                <div key={field.key} className="room-info-card-field">
                   <span className="room-info-card-label">{field.label}</span>
                   <span
                     className={['room-info-card-value', field.key === 'link' ? 'link' : 'num'].join(' ')}
@@ -164,38 +76,21 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
                     {field.value || '—'}
                   </span>
                   {field.raw && (
-                    <button
-                      className={[
-                        'room-info-card-icon',
-                        copiedKeys.has(field.key) ? 'is-copied' : '',
-                      ].filter(Boolean).join(' ')}
-                      type="button"
+                    <TUICopyButton
+                      className="room-info-card-icon"
+                      copied={copiedKeys.has(field.key)}
                       aria-label={t('RoomInfo.Copy', { field: field.label })}
                       title={t('RoomInfo.Copy', { field: field.label })}
                       onClick={() => {
-                        void copy(field.key);
+                        void copyField(field.key, field.raw);
                       }}
-                    >
-                      {copiedKeys.has(field.key)
-                        ? (
-                          <IconCheck
-                            key={`check-${field.key}`}
-                            className="room-info-card-check"
-                            size={12}
-                          />
-                        )
-                        : <IconCopy key={`copy-${field.key}`} size={12} />}
-                    </button>
+                    />
                   )}
                 </div>
               ))}
             </div>
             <div className="room-info-card-host">
-              <span className="room-info-card-avatar">
-                {owner?.avatarUrl
-                  ? <img src={owner.avatarUrl} alt="" />
-                  : <span>{ownerInitial}</span>}
-              </span>
+              <TUIAvatar src={owner?.avatarUrl} alt={owner?.userName || owner?.userId} size={22} />
               <div className="room-info-card-host-info">
                 <div className="room-info-card-host-name" title={ownerName}>
                   {ownerName}
@@ -206,33 +101,23 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
               </div>
             </div>
             <button
-              className={['room-info-card-copy', copiedKeys.has('invitation') ? 'is-copied' : ''].filter(Boolean).join(' ')}
+              className={['room-info-card-copy', isInvitationCopied ? 'is-copied' : ''].filter(Boolean).join(' ')}
               type="button"
               disabled={!roomId}
               onClick={() => {
-                void copy('invitation');
+                void copyInvitation();
               }}
             >
-              {copiedKeys.has('invitation')
-                ? (
-                  <IconCheck
-                    key="check-invitation"
-                    className="room-info-card-check"
-                    size={12}
-                  />
-                )
+              {isInvitationCopied
+                ? <IconCheck key="check-invitation" className="room-info-card-check" size={12} />
                 : <IconCopy key="copy-invitation" size={12} />}
               <span className="room-info-card-button-label">
-                {t(
-                  copiedKeys.has('invitation')
-                    ? 'RoomInfo.Copied'
-                    : 'RoomInfo.Invitation',
-                )}
+                {t(isInvitationCopied ? 'RoomInfo.Copied' : 'RoomInfo.Invitation')}
               </span>
             </button>
-            {copyError && (
+            {isCopyFailed && (
               <p className="room-info-card-error" role="alert">
-                {copyError}
+                {t('RoomInfo.CopyFailed')}
               </p>
             )}
             <span className="room-info-card-announcement" role="status">
@@ -258,7 +143,7 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
           {displayRoomName}
         </span>
         <span className="current-room-info-time" title={t('RoomInfo.Duration')}>
-          {duration}
+          {elapsedTime}
         </span>
         <IconChevron className="current-room-info-caret" size={12} />
       </div>

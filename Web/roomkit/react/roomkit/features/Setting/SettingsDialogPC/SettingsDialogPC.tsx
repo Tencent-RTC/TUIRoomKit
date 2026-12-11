@@ -18,7 +18,6 @@ import VideoSettings from '../../Device/VideoSettings/index';
 import ShareSettings from '../../ScreenShare/ShareSettings/ShareSettings';
 import GeneralSettings from '../GeneralSettings/GeneralSettings';
 import type { SettingsItem } from '../GeneralSettings/GeneralSettings';
-import type { BackgroundPhoto } from '../../VideoEffect/VirtualBackgroundSettings/virtualBackground';
 import VideoEffectSettings from './VideoEffectSettings';
 import './SettingsDialogPC.scss';
 
@@ -45,8 +44,6 @@ export interface SettingsDialogPCProps {
   open: boolean;
   activeTab: SettingsTab;
   hiddenItems?: SettingsItem[];
-  /** Replaces the built-in virtual background photos on the video effect tab. */
-  virtualBackgroundImgList?: BackgroundPhoto[];
   onClose?: () => void;
   onSelect?: (tab: SettingsTab) => void;
 }
@@ -58,7 +55,6 @@ export function SettingsDialogPC(props: SettingsDialogPCProps) {
     open,
     activeTab,
     hiddenItems = [],
-    virtualBackgroundImgList,
     onClose,
     onSelect,
   } = props;
@@ -154,7 +150,7 @@ export function SettingsDialogPC(props: SettingsDialogPCProps) {
   if (currentTab.id === 'general') {
     tabBody = <GeneralSettings hiddenItems={hiddenItems} />;
   } else if (currentTab.id === 'videoEffect') {
-    tabBody = <VideoEffectSettings virtualBackgroundImgList={virtualBackgroundImgList} />;
+    tabBody = <VideoEffectSettings />;
   }
 
   return createPortal(

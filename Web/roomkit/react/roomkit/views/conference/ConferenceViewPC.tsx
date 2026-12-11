@@ -6,6 +6,7 @@ import {
   IconChat,
   IconAITranscription,
   IconPhone,
+  IconPipEmpty,
   RoomKitProvider,
   TUIAvatar,
   TUIButton,
@@ -26,7 +27,7 @@ import {
   CameraButton,
   CaptionButton,
   CaptionOverlay,
-  ChatButton,
+  ChatButtonPC,
   CloudRecordingButtonPC,
   CloudRecordingStatusPC,
   CurrentRoomInfoPC,
@@ -37,7 +38,7 @@ import {
   isPictureInPictureSupported,
   ParticipantButtonPC,
   ParticipantListPC,
-  RoomChatPC,
+  RoomChat,
   RoomViewPC,
   ScreenShareButton,
   SettingButtonPC,
@@ -104,7 +105,7 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
       return;
     }
     setPassword('');
-    setPasswordErrorKey(roomEntry.passwordChallenge === 'incorrect' ? 'RoomEntry.WrongPassword' : '');
+    setPasswordErrorKey(roomEntry.isPasswordIncorrect ? 'RoomEntry.WrongPassword' : '');
   }, [phase]);
 
   function onPasswordInput(value: string | number | null) {
@@ -144,6 +145,9 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
   const { fullscreen, toggle: toggleFullscreen } = useFullscreen(rootRef);
 
   const miniViewRef = useRef<MiniWindowExpose | null>(null);
+  // While the meeting plays in the system window, the stage gives way to a placeholder so the
+  // two never show the same picture side by side.
+  const [isStageInPip, setIsStageInPip] = useState(false);
   // Without Document PiP there is nowhere useful to minimize to, so the menu entry stays hidden.
   const [pipSupported] = useState(() => isPictureInPictureSupported());
 
@@ -181,7 +185,7 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
     return (
       <>
         {openedPanels.includes('chat') && (
-          <RoomChatPC
+          <RoomChat
             style={{ display: activeId === 'chat' ? undefined : 'none' }}
             isActive={activeId === 'chat'}
           />
@@ -225,24 +229,37 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
 
             <main className="conference-body">
               <section className={['conference-stage', size === 'wide' && openedPanels.length > 0 ? 'conference-stage-docked' : ''].filter(Boolean).join(' ')}>
-                <RoomViewPC
-                  layoutTemplate={layoutTemplate}
-                  stageStream={stageStream}
-                  hideOverlay={Boolean(ParticipantViewUI)}
-                  onStreamDoubleClick={handleStreamDoubleClick}
-                  participantViewUISlot={({ participant, streamType, tileRole }) => (
-                    <>
-                      <WhiteboardView participant={participant} streamType={streamType} />
-                      {ParticipantViewUI && <ParticipantViewUI participant={participant} streamType={streamType} />}
-                      {/* A thumbnail is too small to draw on; the room holds the stage while annotating. */}
-                      {tileRole === 'stage' && (
-                        <div className="conference-share-actions">
-                          {uiConfig.widgetVisible.AnnotationWidget !== false && <AnnotationButton participant={participant} streamType={streamType} />}
-                        </div>
-                      )}
-                    </>
-                  )}
-                />
+                {/* Unmounted, not hidden: a hidden stage still holds the share's view, and the SDK binds an annotation to the first one. */}
+                {!isStageInPip && (
+                  <RoomViewPC
+                    layoutTemplate={layoutTemplate}
+                    stageStream={stageStream}
+                    hideOverlay={Boolean(ParticipantViewUI)}
+                    onStreamDoubleClick={handleStreamDoubleClick}
+                    participantViewUISlot={({ participant, streamType, tileRole }) => (
+                      <>
+                        <WhiteboardView participant={participant} streamType={streamType} />
+                        {ParticipantViewUI && <ParticipantViewUI participant={participant} streamType={streamType} />}
+                        {/* A thumbnail is too small to draw on; the room holds the stage while annotating. */}
+                        {tileRole === 'stage' && (
+                          <div className="conference-share-actions">
+                            {uiConfig.widgetVisible.AnnotationWidget !== false && <AnnotationButton participant={participant} streamType={streamType} />}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  />
+                )}
+                {isStageInPip && (
+                  <div className="conference-pip-holder">
+                    <IconPipEmpty className="conference-pip-holder-art" />
+                    <div className="conference-pip-holder-title">{t('Room.PipHolderTitle')}</div>
+                    <div className="conference-pip-holder-desc">{t('Room.PipHolderDesc')}</div>
+                    <TUIButton className="conference-pip-holder-back" variant="ghost" onClick={() => miniViewRef.current?.restore()}>
+                      {t('Room.PipBringBack')}
+                    </TUIButton>
+                  </div>
+                )}
                 {isCaptionShown && (
                   <CaptionOverlay
                     transcriptOpen={openedPanels.includes('transcript')}
@@ -268,7 +285,7 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
                       />
                     )}
                     {uiConfig.widgetVisible.RoomChatWidget !== false && (
-                      <ChatButton
+                      <ChatButtonPC
                         active={openedPanels.includes('chat')}
                         isChatActive={activePanel === 'chat'}
                         onClick={() => sidePanelRef.current?.toggle('chat')}
@@ -354,7 +371,7 @@ export function ConferenceViewPC(props: ConferenceViewPCProps) {
               onClose={() => setSettingsOpen(false)}
             />
 
-            <MiniWindow ref={miniViewRef} />
+            <MiniWindow ref={miniViewRef} onPipChange={setIsStageInPip} />
           </>
         )}
 

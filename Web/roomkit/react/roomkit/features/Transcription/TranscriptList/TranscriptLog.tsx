@@ -7,24 +7,19 @@ import {
   getDisplayAvatar,
   getDisplayName,
   getRecordLines,
-  hasDisplayableText,
-  splitHighlightSegments,
   useCaptionParticipants,
 } from '../display';
+import TypingDots from './TypingDots';
 import type { CaptionDisplayMode } from '../constants';
-import type { HighlightSegment } from '../display';
 import './TranscriptLog.scss';
 
 interface RecordEntry {
   key: string;
   avatarUrl: string;
   speakerName: string;
-  nameSegments: HighlightSegment[];
   time: string;
   sourceText: string;
   translationText: string;
-  sourceSegments: HighlightSegment[];
-  translationSegments: HighlightSegment[];
   isLive: boolean;
 }
 
@@ -32,26 +27,12 @@ export interface TranscriptLogProps {
   targetLanguage?: string;
   captionMode?: CaptionDisplayMode;
   keyword?: string;
+  /** H5 sheet: tighter padding and name line, dark jump button. */
+  mobile?: boolean;
 }
 
 export interface TranscriptLogHandle {
-  copyText: () => string;
-  entryCount: () => number;
-}
-
-function HighlightedText(props: { segments: HighlightSegment[] }) {
-  return (
-    <>
-      {props.segments.map((segment, index) => (
-        <span
-          key={index}
-          className={segment.isMatch ? 'transcript-hit' : undefined}
-        >
-          {segment.text}
-        </span>
-      ))}
-    </>
-  );
+  getLogSnapshot: () => { text: string; count: number };
 }
 
 export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>(
@@ -60,6 +41,7 @@ export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>
       targetLanguage = '',
       captionMode = 'bilingual',
       keyword = '',
+      mobile = false,
     } = props;
     useCaptionParticipants();
     const { t } = useI18n();
@@ -70,11 +52,11 @@ export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>
       const entries: RecordEntry[] = [];
       realtimeMessageList
         .filter(message => (
-          hasDisplayableText(message.sourceText)
+          Boolean(message.sourceText)
           && typeof message.timestamp === 'number'
           && Number.isFinite(message.timestamp)
         ))
-        .sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0))
+        .sort((a, b) => a.timestamp - b.timestamp)
         .forEach((message, messageIndex) => {
           const speakerUserId = message.speakerUserId || 'unknown';
           const speakerName = getDisplayName(speakerUserId);
@@ -84,30 +66,22 @@ export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>
             targetLanguage,
             captionMode,
           );
-          const sourceText = source;
-          const translationText = translation;
-          if (!sourceText) {
+          if (!source) {
             return;
           }
 
-          const searchableTexts = [speakerName, sourceText, translationText];
-          if (keywordLabel && !searchableTexts.join('\n').toLowerCase().includes(keywordLabel.toLowerCase())) {
+          const searchableTexts = [speakerName, source, translation];
+          if (keyword && !searchableTexts.join('\n').toLowerCase().includes(keyword.toLowerCase())) {
             return;
           }
 
-          const timestamp = message.timestamp ?? 0;
           entries.push({
-            key: message.segmentId || `${speakerUserId}-${timestamp}-${messageIndex}`,
+            key: message.segmentId || `${speakerUserId}-${message.timestamp}-${messageIndex}`,
             avatarUrl: getDisplayAvatar(speakerUserId),
             speakerName,
-            nameSegments: splitHighlightSegments(speakerName, keywordLabel),
-            time: formatTimestampToTime(timestamp, 'HH:mm:ss'),
-            sourceText,
-            translationText,
-            sourceSegments: splitHighlightSegments(sourceText, keywordLabel),
-            translationSegments: translationText
-              ? splitHighlightSegments(translationText, keywordLabel)
-              : [],
+            time: formatTimestampToTime(message.timestamp, 'HH:mm:ss'),
+            sourceText: source,
+            translationText: translation,
             isLive,
           });
         });
@@ -118,19 +92,17 @@ export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>
     const isIdleEmpty = !keywordLabel && visibleGroups.length === 0;
 
     useImperativeHandle(ref, () => ({
-      copyText() {
-        return visibleGroups.map((entry) => {
+      getLogSnapshot() {
+        const text = visibleGroups.map((entry) => {
           const translation = entry.translationText ? `\n${entry.translationText}` : '';
           return `[${entry.time}] ${entry.speakerName}：${entry.sourceText}${translation}`;
         }).join('\n');
-      },
-      entryCount() {
-        return visibleGroups.length;
+        return { text, count: visibleGroups.length };
       },
     }), [visibleGroups]);
 
     return (
-      <div className="transcript-list">
+      <div className={['transcript-list', mobile ? 'transcript-list-mobile' : ''].filter(Boolean).join(' ')}>
         {isSearchEmpty && (
           <div className="transcript-empty is-middle">
             {t('AITools.SearchNoResult', { keyword: keywordLabel })}
@@ -174,45 +146,23 @@ export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>
                   <div className="transcript-entry-main">
                     <div className="transcript-entry-head">
                       <span className="transcript-entry-name">
-                        <HighlightedText segments={group.nameSegments} />
+                        {group.speakerName}
                       </span>
                       <span className="transcript-entry-time">{group.time}</span>
                     </div>
                     <div className="transcript-entry-bubble">
                       <div className="transcript-entry-text">
-                        {keyword
-                          ? <HighlightedText segments={group.sourceSegments} />
-                          : group.sourceText}
+                        {group.sourceText}
                         {group.isLive
-                          ? (
-                            <span
-                              className="transcript-typing"
-                              aria-label={t('AITools.Recognizing')}
-                            >
-                              <i />
-                              <i />
-                              <i />
-                            </span>
-                          )
+                          ? <TypingDots className="transcript-typing" />
                           : null}
                       </div>
                       {group.translationText
                         ? (
                           <div className="transcript-entry-trans">
-                            {keyword
-                              ? <HighlightedText segments={group.translationSegments} />
-                              : group.translationText}
+                            {group.translationText}
                             {group.isLive
-                              ? (
-                                <span
-                                  className="transcript-typing"
-                                  aria-hidden="true"
-                                >
-                                  <i />
-                                  <i />
-                                  <i />
-                                </span>
-                              )
+                              ? <TypingDots className="transcript-typing" />
                               : null}
                           </div>
                         )

@@ -33,15 +33,13 @@ export function RoomViewPC({
   className,
   style,
 }: RoomViewPCProps) {
-  const isSpeakerLayout = layoutTemplate === RoomLayoutTemplate.SidebarLayout
-    || layoutTemplate === RoomLayoutTemplate.CinemaLayout;
-
   const renderParticipantViewUI = (slotProps: TileSlotScope) => (
     <>
       {!hideOverlay && (
         <ParticipantViewOverlay
           participant={slotProps.participant}
           streamType={slotProps.streamType}
+          isStreamStopped={slotProps.isStreamStopped}
           hideActions={hideActions}
         />
       )}
@@ -49,30 +47,27 @@ export function RoomViewPC({
     </>
   );
 
-  let layout: ReactNode = null;
-  if (layoutTemplate === RoomLayoutTemplate.SingleLayout) {
-    layout = <SingleLayout stageStream={stageStream} participantViewUISlot={renderParticipantViewUI} />;
-  } else if (layoutTemplate === RoomLayoutTemplate.GridLayout) {
-    layout = (
-      <GridLayout
-        onStreamDoubleClick={streamInfo => onStreamDoubleClick?.(streamInfo)}
-        participantViewUISlot={renderParticipantViewUI}
-      />
-    );
-  } else if (isSpeakerLayout) {
-    layout = (
-      <SpeakerLayout
-        layoutTemplate={layoutTemplate}
-        stageStream={stageStream}
-        onStreamDoubleClick={streamInfo => onStreamDoubleClick?.(streamInfo)}
-        participantViewUISlot={renderParticipantViewUI}
-      />
-    );
+  function renderLayout() {
+    switch (layoutTemplate) {
+      case RoomLayoutTemplate.SingleLayout:
+        return <SingleLayout stageStream={stageStream} participantViewUISlot={renderParticipantViewUI} />;
+      case RoomLayoutTemplate.GridLayout:
+        return <GridLayout onStreamDoubleClick={onStreamDoubleClick} participantViewUISlot={renderParticipantViewUI} />;
+      default:
+        return (
+          <SpeakerLayout
+            layoutTemplate={layoutTemplate}
+            stageStream={stageStream}
+            onStreamDoubleClick={onStreamDoubleClick}
+            participantViewUISlot={renderParticipantViewUI}
+          />
+        );
+    }
   }
 
   return (
     <div className={['room-view', className].filter(Boolean).join(' ')} style={style}>
-      {layout}
+      {renderLayout()}
     </div>
   );
 }

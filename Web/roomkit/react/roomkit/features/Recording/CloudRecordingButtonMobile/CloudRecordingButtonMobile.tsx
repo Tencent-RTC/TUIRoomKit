@@ -76,14 +76,14 @@ export function CloudRecordingButtonMobile({ onClick }: CloudRecordingButtonMobi
     }
     onClick?.();
     const stop = isRecording;
-    const pending = TUIMessageBox.confirm(stop
-      ? {
+    const pending = stop
+      ? TUIMessageBox.danger({
         title: t('CloudRecording.StopTitle'),
         message: t('CloudRecording.StopContent'),
         confirmText: t('CloudRecording.StopConfirm'),
         cancelText: t('CloudRecording.Cancel'),
-      }
-      : {
+      })
+      : TUIMessageBox.confirm({
         title: t('CloudRecording.StartTitle'),
         message: t('CloudRecording.StartContent'),
         confirmText: t('CloudRecording.StartConfirm'),

@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from 'react';
 import {
   IconCapPanelMobile,
   IconCcMobile,
@@ -46,22 +45,6 @@ export function CaptionMenuMobile(props: CaptionMenuMobileProps) {
     }
   }
 
-  function toggleCaptions() {
-    run('caption');
-  }
-
-  function openTranscript() {
-    run('transcript');
-  }
-
-  function onActivateKey(event: KeyboardEvent<HTMLDivElement>, action: () => void) {
-    if (event.key !== 'Enter' && event.key !== ' ') {
-      return;
-    }
-    event.preventDefault();
-    action();
-  }
-
   return (
     <div className={['caption-menu-mobile', className ?? ''].filter(Boolean).join(' ')}>
       {showWaitHint
@@ -75,13 +58,12 @@ export function CaptionMenuMobile(props: CaptionMenuMobileProps) {
 
       {canManageASR
         ? (
-          <div
+          <button
             className={['caption-menu-row', asrOn ? 'is-on' : ''].filter(Boolean).join(' ')}
+            type="button"
             role="switch"
-            tabIndex={0}
             aria-checked={asrOn}
             onClick={onTranscriptionAction}
-            onKeyDown={event => onActivateKey(event, onTranscriptionAction)}
           >
             <span className="caption-menu-icon">
               <IconTranscribeMobile size={18} />
@@ -91,24 +73,19 @@ export function CaptionMenuMobile(props: CaptionMenuMobileProps) {
               <span className="caption-menu-desc">{t('AITools.H5RoomDesc')}</span>
             </span>
             <span className="caption-menu-switch" ref={markInert}>
-              <TUISwitch modelValue={asrOn} size="lg" />
+              <TUISwitch modelValue={asrOn} size="h5" />
             </span>
-          </div>
+          </button>
         )
         : null}
 
-      <div
-        className={[
-          'caption-menu-row',
-          isCaptionChecked ? 'is-on' : '',
-          captionDisabled ? 'is-disabled' : '',
-        ].filter(Boolean).join(' ')}
+      <button
+        className={['caption-menu-row', isCaptionChecked ? 'is-on' : ''].filter(Boolean).join(' ')}
+        type="button"
         role="switch"
-        tabIndex={captionDisabled ? -1 : 0}
         aria-checked={isCaptionChecked}
-        aria-disabled={captionDisabled}
-        onClick={toggleCaptions}
-        onKeyDown={event => onActivateKey(event, toggleCaptions)}
+        disabled={captionDisabled}
+        onClick={() => run('caption')}
       >
         <span className="caption-menu-icon">
           <IconCcMobile size={18} />
@@ -118,20 +95,15 @@ export function CaptionMenuMobile(props: CaptionMenuMobileProps) {
           <span className="caption-menu-desc">{t('AITools.H5LiveDesc')}</span>
         </span>
         <span className="caption-menu-switch" ref={markInert}>
-          <TUISwitch modelValue={isCaptionChecked} size="lg" />
+          <TUISwitch modelValue={isCaptionChecked} size="h5" />
         </span>
-      </div>
+      </button>
 
-      <div
-        className={[
-          'caption-menu-row',
-          transcriptDisabled ? 'is-disabled' : '',
-        ].filter(Boolean).join(' ')}
-        role="button"
-        tabIndex={transcriptDisabled ? -1 : 0}
-        aria-disabled={transcriptDisabled}
-        onClick={openTranscript}
-        onKeyDown={event => onActivateKey(event, openTranscript)}
+      <button
+        className="caption-menu-row"
+        type="button"
+        disabled={transcriptDisabled}
+        onClick={() => run('transcript')}
       >
         <span className="caption-menu-icon">
           <IconCapPanelMobile size={18} />
@@ -141,7 +113,7 @@ export function CaptionMenuMobile(props: CaptionMenuMobileProps) {
           <span className="caption-menu-desc">{t('AITools.H5ViewDesc')}</span>
         </span>
         <IconChevronRightMobile className="caption-menu-arrow" size={16} />
-      </div>
+      </button>
     </div>
   );
 }
