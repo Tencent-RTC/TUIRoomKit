@@ -110,3 +110,298 @@
     min-width: 0;
   }
 }
+
+.rk-date-picker.is-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rk-date-picker.is-card .rk-date-picker-card-head,
+.rk-date-picker.is-week .rk-date-picker-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rk-date-picker.is-card .rk-date-picker-card-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.rk-date-picker.is-card .rk-date-picker-card-nav,
+.rk-date-picker.is-week .rk-date-picker-card-nav {
+  display: flex;
+  gap: 6px;
+}
+
+.rk-date-picker.is-week {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.rk-date-picker.is-week .rk-date-picker-card-title {
+  font-size: var(--rk-fs-lg);
+  font-weight: 600;
+  color: var(--rk-text-primary);
+}
+
+.rk-date-picker.is-week .rk-date-picker-card-today,
+.rk-date-picker.is-week .rk-date-picker-card-arrow {
+  display: inline-grid;
+  place-items: center;
+  height: 30px;
+  font: inherit;
+  font-size: var(--rk-fs-md);
+  color: var(--rk-text-secondary);
+  cursor: pointer;
+  background: var(--rk-bg-hover);
+  border: 0;
+  border-radius: var(--rk-radius-sm);
+}
+
+.rk-date-picker.is-week .rk-date-picker-card-today {
+  padding: 0 10px;
+}
+
+.rk-date-picker.is-week .rk-date-picker-card-arrow {
+  width: 30px;
+}
+
+.rk-date-picker.is-card .rk-date-picker-card-today,
+.rk-date-picker.is-card .rk-date-picker-card-arrow {
+  display: inline-grid;
+  place-items: center;
+  height: 28px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--rk-text-secondary);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rk-text-primary) 9%, transparent);
+  border: 0;
+  border-radius: 8px;
+}
+
+.rk-date-picker.is-card .rk-date-picker-card-today {
+  padding: 0 10px;
+}
+
+.rk-date-picker.is-card .rk-date-picker-card-arrow {
+  width: 28px;
+}
+
+.rk-date-picker.is-week .rk-date-picker-card-today:disabled,
+.rk-date-picker.is-week .rk-date-picker-card-arrow:disabled {
+  cursor: default;
+}
+
+.rk-date-picker.is-week .rk-date-picker-card-arrow:disabled {
+  opacity: var(--rk-disabled-opacity);
+}
+
+.rk-date-picker.is-card .rk-date-picker-card-today:disabled,
+.rk-date-picker.is-card .rk-date-picker-card-arrow:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.rk-date-picker.is-week .rk-date-picker-card-today:hover:not(:disabled),
+.rk-date-picker.is-week .rk-date-picker-card-arrow:hover:not(:disabled) {
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-text-primary) 8%, var(--rk-bg-hover));
+}
+
+.rk-date-picker-chips {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rk-date-picker-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  height: 58px;
+  padding: 0;
+  font: inherit;
+  color: var(--rk-text-primary);
+  cursor: pointer;
+  background: var(--rk-bg-hover);
+  border: 0;
+  border-radius: 14px;
+}
+
+.rk-date-picker-chip:disabled {
+  cursor: default;
+  opacity: var(--rk-disabled-opacity);
+}
+
+.rk-date-picker-chip small {
+  overflow: hidden;
+  font-size: var(--rk-fs-sm);
+  line-height: 14px;
+  color: var(--rk-text-tertiary);
+  white-space: nowrap;
+}
+
+.rk-date-picker-chip b {
+  font-size: var(--rk-fs-lg);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.rk-date-picker-chip i {
+  width: 4px;
+  height: 4px;
+  background: var(--rk-brand);
+  border-radius: 50%;
+}
+
+.rk-date-picker-chip i.is-hidden {
+  visibility: hidden;
+}
+
+.rk-date-picker-chip.is-past b {
+  color: var(--rk-text-tertiary);
+}
+
+.rk-date-picker-chip.is-on {
+  color: var(--rk-brand);
+  background: color-mix(in srgb, var(--rk-brand) 10%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--rk-brand);
+}
+
+.rk-date-picker-chip.is-on small,
+.rk-date-picker-chip.is-on b {
+  color: var(--rk-brand);
+}
+
+.rk-date-picker-chip.is-today,
+.rk-date-picker-chip.is-today:hover {
+  background: var(--rk-brand);
+  box-shadow: none;
+}
+
+.rk-date-picker-chip.is-today small,
+.rk-date-picker-chip.is-today b {
+  color: color-mix(in srgb, var(--rk-brand) 12%, #000);
+}
+
+.rk-date-picker-chip.is-today i {
+  background: color-mix(in srgb, var(--rk-brand) 12%, #000);
+}
+
+.rk-date-picker.is-card .rk-date-picker-card-today:hover:not(:disabled),
+.rk-date-picker.is-card .rk-date-picker-card-arrow:hover:not(:disabled) {
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-text-primary) 13%, transparent);
+}
+
+/* IconChevron points down; the arrows run horizontally. */
+.rk-date-picker-card-arrow-icon {
+  transform: rotate(-90deg);
+}
+
+.rk-date-picker-card-arrow-icon.is-prev {
+  transform: rotate(90deg);
+}
+
+.rk-date-picker.is-card .rk-date-picker-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0 4px;
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px 4px;
+}
+
+.rk-date-picker.is-card .rk-date-picker-week span {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--rk-text-tertiary);
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  font: inherit;
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  color: var(--rk-text-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  opacity: 1;
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day b {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rk-text-primary) 5%, transparent);
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day.is-past {
+  color: var(--rk-text-tertiary);
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day.is-out {
+  color: color-mix(in srgb, var(--rk-text-primary) 22%, transparent);
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day.is-disabled {
+  pointer-events: none;
+  cursor: default;
+  opacity: 1;
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day.is-on {
+  color: var(--rk-brand);
+  background: color-mix(in srgb, var(--rk-brand) 10%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--rk-brand);
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day.is-today,
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day.is-today:hover {
+  color: color-mix(in srgb, var(--rk-brand) 12%, #000);
+  background: var(--rk-brand);
+  box-shadow: none;
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day.is-today b {
+  font-weight: 700;
+}
+
+.rk-date-picker-dot {
+  position: absolute;
+  bottom: 5px;
+  width: 4px;
+  height: 4px;
+  background: var(--rk-brand);
+  border-radius: 50%;
+}
+
+.rk-date-picker.is-card .rk-date-picker-grid .rk-date-picker-day.is-today .rk-date-picker-dot {
+  background: currentcolor;
+}
+

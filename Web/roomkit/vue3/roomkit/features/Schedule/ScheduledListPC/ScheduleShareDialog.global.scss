@@ -1,0 +1,29 @@
+.rk-dialog-mask .rk-dialog:has(.cal-share-card) {
+  padding: 22px 24px 20px;
+}
+.rk-dialog-mask .rk-dialog:has(.cal-share-card) .rk-dialog-header {
+  align-items: center;
+  margin-bottom: 18px;
+}
+.rk-dialog-mask .rk-dialog:has(.cal-share-card) .rk-dialog-title {
+  padding-right: 8px;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.rk-dialog-mask .rk-dialog:has(.cal-share-card) .rk-dialog-close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+}
+.rk-dialog-mask .rk-dialog:has(.cal-share-card) .rk-dialog-footer .rk-btn {
+  height: 44px;
+  border-radius: 999px;
+}
+.rk-dialog-mask .rk-dialog:has(.cal-share-card.is-detail) .rk-dialog-footer {
+  display: none;
+}

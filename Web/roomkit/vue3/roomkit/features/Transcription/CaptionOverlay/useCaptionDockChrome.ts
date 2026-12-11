@@ -17,6 +17,7 @@ export function useCaptionDockChrome(isOverlayHeld: Ref<boolean>) {
   const isStoppedHint = computed(
     () => !asrOn.value && isMemberStopped.value,
   );
+  /** Anything on screen the fade must not wipe out. */
   const hasVisibleContent = computed(
     () => enableHintVisible.value || hasCaptionMessages.value || isOverlayHeld.value || isStoppedHint.value,
   );
@@ -26,15 +27,17 @@ export function useCaptionDockChrome(isOverlayHeld: Ref<boolean>) {
 
   const { isIdle, wake } = useSubtitleIdle(
     computed(() => (asrOn.value || isStoppedHint.value) && capViewOpen.value && !isOverlayHeld.value),
-    hasVisibleContent,
   );
 
+  // Stopping does not toggle `active`, so re-arm here: the stopped card
+  // lingers this long after the stop before it fades.
   watch(isStoppedHint, (stopped) => {
     if (stopped) {
       wake();
     }
   });
 
+  // The stopped card has no close button; the idle fade is its only way out.
   watch(isIdle, (idle) => {
     if (!idle || !isStoppedHint.value) {
       return;
@@ -48,6 +51,7 @@ export function useCaptionDockChrome(isOverlayHeld: Ref<boolean>) {
 
   return {
     isStoppedHint,
+    hasVisibleContent,
     showDockActions,
     isIdle,
     wake,

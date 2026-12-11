@@ -3,6 +3,7 @@
     v-show="isPanelVisible"
     class="cap-panel"
     :class="{
+      'cap-panel-mobile': isMobile,
       'cap-panel-hint': isPlaceholderVisible,
       'cap-panel-empty': isEmptyPinned,
     }"
@@ -34,20 +35,9 @@
                 <span class="cap-speaker" :title="item.speakerName">
                   {{ item.speakerName }}
                 </span>
-                <span
-                  v-if="!item.isCompleted"
-                  class="cap-live"
-                  :aria-label="t('ASRTools.Recognizing')"
-                >
-                  <i />
-                  <i />
-                  <i />
-                </span>
+                <TypingDots v-if="!item.isCompleted" class="cap-live" />
               </div>
-              <div
-                class="cap-line cap-line-primary"
-                :style="{ maxHeight: `${item.maxLines * primaryLineHeight}px` }"
-              >
+              <div class="cap-line cap-line-primary">
                 <span class="cap-line-inner">
                   <CaptionStreamText
                     :text="item.source"
@@ -62,10 +52,7 @@
                 :aria-hidden="!isTranslationShown || !item.translation"
               >
                 <div class="cap-trans-clip">
-                  <div
-                    class="cap-line cap-line-secondary"
-                    :style="{ maxHeight: `${item.maxLines * secondaryLineHeight}px` }"
-                  >
+                  <div class="cap-line cap-line-secondary">
                     <span class="cap-line-inner">
                       <CaptionStreamText
                         :text="item.translation"
@@ -91,24 +78,19 @@ import {
   CAPTION_FONT_SIZE_PC,
   DEFAULT_CAPTION_FONT_SIZE,
   MAX_CAPTION_BUFFER_CHARS,
-  MAX_CAPTION_LINES,
   MAX_CONCURRENT_SPEAKERS,
   SPEAKER_ROW_TRANSITION_MS,
   SUBTITLE_CLEAR_DELAY_MS,
 } from '../constants';
 import { getDisplayAvatar, getDisplayName, getRecordLines, joinCaptionText } from '../display';
-import { useSubtitleViewState } from '../useSubtitleViewState';
 import CaptionStreamText from './CaptionStreamText.vue';
+import TypingDots from './TypingDots.vue';
+import { useSubtitleViewState } from '../useSubtitleViewState';
 import type { CaptionDisplayMode, CaptionFontSize } from '../constants';
 import type { RealtimeTranscriberEventInfoMap, TranscriberMessage } from 'tuikit-atomicx-vue3/room';
 
-const PRIMARY_LINE_HEIGHT_RATIO = 1.5;
-const SECONDARY_LINE_HEIGHT_RATIO = 1.45;
 const SECONDARY_SIZE_RATIO = 0.85;
-const SPEAKER_SIZE_RATIO = 0.7;
 const MIN_SECONDARY_FONT_SIZE = 12;
-const MIN_SPEAKER_FONT_SIZE = 11;
-const AVATAR_SIZE = 20;
 
 const props = withDefaults(defineProps<{
   targetLanguage?: string;
@@ -116,21 +98,21 @@ const props = withDefaults(defineProps<{
   fontSize?: CaptionFontSize;
   /** Keep the last captions on screen while settings are open. */
   pinned?: boolean;
-  /** Override the one-shot intro copy (host stopped transcription). */
-  placeholderKey?: string;
-  /** Keep the placeholder on screen even after the intro flag has cleared. */
-  forcePlaceholder?: boolean;
-  /** Speaker avatar. H5 uses a smaller mark; the dock stays at 20. */
-  avatarSize?: number;
+  /** Stopped-transcription card: always show the stopped placeholder. */
+  stopped?: boolean;
+  /** H5 card: light surface, tighter lines, smaller avatar. */
+  variant?: 'pc' | 'mobile';
 }>(), {
   targetLanguage: '',
   captionMode: 'bilingual',
   fontSize: DEFAULT_CAPTION_FONT_SIZE,
   pinned: false,
-  placeholderKey: 'ASRTools.SubtitlePlaceholder',
-  forcePlaceholder: false,
-  avatarSize: AVATAR_SIZE,
+  stopped: false,
+  variant: 'pc',
 });
+
+const isMobile = computed(() => props.variant === 'mobile');
+const avatarSize = computed(() => (isMobile.value ? 16 : 20));
 
 const { subscribeEvent, unsubscribeEvent } = useAITranscriberState();
 const { enableHintVisible, hasCaptionMessages } = useSubtitleViewState();
@@ -145,39 +127,26 @@ interface SpeakerCaption {
 let nextSpeakerSlot = 0;
 
 const speakerCaptions = ref<Record<string, SpeakerCaption>>({});
-const subtitleTimeout: { [key: string]: ReturnType<typeof setTimeout> } = {};
+const subtitleTimeout = new Map<string, ReturnType<typeof setTimeout>>();
 
 const primaryFontSize = computed(() => CAPTION_FONT_SIZE_PC[props.fontSize]);
-const primaryLineHeight = computed(() => Math.round(primaryFontSize.value * PRIMARY_LINE_HEIGHT_RATIO));
+const primaryLineHeight = computed(() => Math.round(primaryFontSize.value * (isMobile.value ? 1.45 : 1.5)));
 const secondaryFontSize = computed(() => Math.max(
   MIN_SECONDARY_FONT_SIZE,
   Math.round(primaryFontSize.value * SECONDARY_SIZE_RATIO),
 ));
-const secondaryLineHeight = computed(() => Math.round(secondaryFontSize.value * SECONDARY_LINE_HEIGHT_RATIO));
-const captionCssVars = computed(() => {
-  const speakerFontSize = Math.max(
-    MIN_SPEAKER_FONT_SIZE,
-    Math.round(primaryFontSize.value * SPEAKER_SIZE_RATIO),
-  );
-  return {
-    '--cap-primary-size': `${primaryFontSize.value}px`,
-    '--cap-primary-line': `${primaryLineHeight.value}px`,
-    '--cap-secondary-size': `${secondaryFontSize.value}px`,
-    '--cap-secondary-line': `${secondaryLineHeight.value}px`,
-    '--cap-speaker-size': `${speakerFontSize}px`,
-    '--cap-speaker-line': '18px',
-    '--cap-avatar-size': `${props.avatarSize}px`,
-    '--cap-row-duration': `${SPEAKER_ROW_TRANSITION_MS}ms`,
-  };
-});
+const secondaryLineHeight = computed(() => Math.round(secondaryFontSize.value * (isMobile.value ? 1.4 : 1.45)));
+const captionCssVars = computed(() => ({
+  '--cap-primary-size': `${primaryFontSize.value}px`,
+  '--cap-primary-line': `${primaryLineHeight.value}px`,
+  '--cap-secondary-size': `${secondaryFontSize.value}px`,
+  '--cap-secondary-line': `${secondaryLineHeight.value}px`,
+  '--cap-row-duration': `${SPEAKER_ROW_TRANSITION_MS}ms`,
+}));
 
 const clearSubtitleTimeouts = () => {
-  Object.values(subtitleTimeout).forEach((timeout) => {
-    clearTimeout(timeout);
-  });
-  Object.keys(subtitleTimeout).forEach((speakerUserId) => {
-    delete subtitleTimeout[speakerUserId];
-  });
+  subtitleTimeout.forEach(timeout => clearTimeout(timeout));
+  subtitleTimeout.clear();
 };
 
 const isTranslationShown = computed(() => props.captionMode === 'bilingual');
@@ -196,6 +165,7 @@ const getJoinedSourceLength = (messages: TranscriberMessage[]): number => (
   Array.from(joinSpeakerLines(messages).source).length
 );
 
+/** Keep the streaming DOM bounded; the overlay still clips to one line. */
 const trimSpeakerMessages = (messages: TranscriberMessage[]): TranscriberMessage[] => {
   const next = messages.slice();
   while (next.length > 1 && getJoinedSourceLength(next) > MAX_CAPTION_BUFFER_CHARS) {
@@ -205,13 +175,14 @@ const trimSpeakerMessages = (messages: TranscriberMessage[]): TranscriberMessage
 };
 
 const resetSubtitleTimeout = (speakerUserId: string, message: TranscriberMessage) => {
-  if (subtitleTimeout[speakerUserId]) {
-    clearTimeout(subtitleTimeout[speakerUserId]);
+  const existingTimer = subtitleTimeout.get(speakerUserId);
+  if (existingTimer) {
+    clearTimeout(existingTimer);
   }
   if (props.pinned) {
     return;
   }
-  subtitleTimeout[speakerUserId] = setTimeout(() => {
+  subtitleTimeout.set(speakerUserId, setTimeout(() => {
     const current = speakerCaptions.value[speakerUserId];
     const lastMessage = current?.messages[current.messages.length - 1];
     if (
@@ -222,8 +193,8 @@ const resetSubtitleTimeout = (speakerUserId: string, message: TranscriberMessage
       delete nextCaptions[speakerUserId];
       speakerCaptions.value = nextCaptions;
     }
-    delete subtitleTimeout[speakerUserId];
-  }, SUBTITLE_CLEAR_DELAY_MS);
+    subtitleTimeout.delete(speakerUserId);
+  }, SUBTITLE_CLEAR_DELAY_MS));
 };
 
 const onReceiveTranscriberMessageHandler = (
@@ -286,15 +257,14 @@ const displayMessages = computed(() => {
     .filter(item => visibleIds.has(item.speakerUserId))
     .sort((a, b) => a.slot - b.slot);
 
-  return visibleSpeakers.map(item => ({
-    ...item,
-    maxLines: MAX_CAPTION_LINES,
-  }));
+  return visibleSpeakers;
 });
 
-const placeholderText = computed(() => t(props.placeholderKey));
+const placeholderText = computed(
+  () => t(props.stopped ? 'ASRTools.SubtitleStoppedPlaceholder' : 'ASRTools.SubtitlePlaceholder'),
+);
 const isPlaceholderVisible = computed(
-  () => props.forcePlaceholder || (enableHintVisible.value && displayMessages.value.length === 0),
+  () => props.stopped || (enableHintVisible.value && displayMessages.value.length === 0),
 );
 const isEmptyPinned = computed(
   () => props.pinned && displayMessages.value.length === 0 && !isPlaceholderVisible.value,
@@ -333,6 +303,8 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as *;
+
 .cap-panel {
   box-sizing: border-box;
   display: flex;
@@ -345,7 +317,9 @@ onUnmounted(() => {
   border-radius: 14px;
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+
   --cap-action-reserve: 92px;
+  --cap-row-gap: 9px;
 }
 
 .cap-panel-hint {
@@ -369,15 +343,10 @@ onUnmounted(() => {
   line-height: var(--cap-primary-line);
 }
 
-.cap-list {
-  min-width: 0;
-}
-
 .cap-row-group {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  min-width: 0;
+  gap: var(--cap-row-gap);
 }
 
 .cap-row-shell {
@@ -388,24 +357,27 @@ onUnmounted(() => {
 }
 
 .cap-row-enter-active,
+.cap-row-leave-active,
+.cap-row-move {
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-duration: var(--cap-row-duration);
+}
+
+.cap-row-enter-active,
 .cap-row-leave-active {
-  transition:
-    grid-template-rows var(--cap-row-duration, 0.24s) cubic-bezier(0.16, 1, 0.3, 1),
-    opacity var(--cap-row-duration, 0.24s) cubic-bezier(0.16, 1, 0.3, 1),
-    transform var(--cap-row-duration, 0.24s) cubic-bezier(0.16, 1, 0.3, 1),
-    margin-bottom var(--cap-row-duration, 0.24s) cubic-bezier(0.16, 1, 0.3, 1);
+  transition-property: grid-template-rows, opacity, transform, margin-bottom;
 }
 
 .cap-row-enter-from,
 .cap-row-leave-to {
   grid-template-rows: 0fr;
-  margin-bottom: -9px;
+  margin-bottom: calc(-1 * var(--cap-row-gap));
   opacity: 0;
   transform: translateY(4px);
 }
 
 .cap-row-move {
-  transition: transform var(--cap-row-duration, 0.24s) cubic-bezier(0.16, 1, 0.3, 1);
+  transition-property: transform;
 }
 
 .cap-row {
@@ -431,65 +403,30 @@ onUnmounted(() => {
   gap: 6px;
   align-items: center;
   margin-bottom: 3px;
-  min-width: 0;
 }
 
 .cap-row-group > .cap-row-shell:first-child .cap-speaker-row {
-  padding-right: var(--cap-action-reserve, 0px);
+  padding-right: var(--cap-action-reserve, 0);
 }
 
 .cap-speaker {
-  min-width: 0;
-  overflow: hidden;
-  color: rgb(255 255 255 / 92%);
+  @include ellipsis;
+
   font-size: var(--rk-fs-sm);
   font-weight: 600;
   line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: rgb(255 255 255 / 92%);
 }
 
 .cap-live {
-  display: inline-flex;
-  flex: none;
-  gap: 3px;
-  align-items: center;
-}
-
-.cap-live i {
-  width: 3px;
-  height: 3px;
-  background: rgb(255 255 255 / 50%);
-  border-radius: 50%;
-  animation: cap-live-dot 1.4s ease-in-out infinite;
-}
-
-.cap-live i:nth-child(2) {
-  animation-delay: 0.18s;
-}
-
-.cap-live i:nth-child(3) {
-  animation-delay: 0.36s;
-}
-
-@keyframes cap-live-dot {
-  0%,
-  100% {
-    opacity: 0.28;
-    transform: translateY(0.75px);
-  }
-
-  50% {
-    opacity: 1;
-    transform: translateY(-0.75px);
-  }
+  color: rgb(255 255 255 / 50%);
 }
 
 .cap-trans {
   display: grid;
   grid-template-rows: 0fr;
   min-height: 0;
-  transition: grid-template-rows var(--cap-row-duration, 0.28s) ease;
+  transition: grid-template-rows var(--cap-row-duration) ease;
 }
 
 .cap-trans.is-open {
@@ -504,39 +441,84 @@ onUnmounted(() => {
 .cap-line {
   display: flex;
   align-items: flex-end;
-  min-width: 0;
   overflow: hidden;
 }
 
 .cap-line-inner {
   width: 100%;
   overflow-wrap: break-word;
-  word-break: normal;
-  line-break: auto;
   white-space: pre-wrap;
 }
 
 .cap-line-primary {
+  max-height: var(--cap-primary-line);
   font-size: var(--cap-primary-size);
   line-height: var(--cap-primary-line);
 }
 
 .cap-line-secondary {
+  max-height: var(--cap-secondary-line);
   margin-top: 3px;
-  color: rgb(255 255 255 / 62%);
   font-size: var(--cap-secondary-size);
   line-height: var(--cap-secondary-line);
+  color: rgb(255 255 255 / 62%);
   opacity: 0;
-  transition: opacity var(--cap-row-duration, 0.28s) ease;
+  transition: opacity var(--cap-row-duration) ease;
 }
 
 .cap-trans.is-open .cap-line-secondary {
   opacity: 1;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cap-live i {
-    animation: none;
+.cap-panel-mobile {
+  --cap-action-reserve: 28px;
+  --cap-row-gap: 7px;
+
+  padding: 10px 12px 11px;
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-bg-surface) 88%, transparent);
+  border: 1px solid var(--rk-border);
+  border-radius: 12px;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+
+  &.cap-panel-empty {
+    min-height: 0;
+  }
+
+  .cap-placeholder {
+    box-sizing: border-box;
+    padding-right: var(--cap-action-reserve);
+    padding-left: var(--cap-action-reserve);
+  }
+
+  .cap-placeholder-text {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .cap-row {
+    gap: 6px;
+  }
+
+  .cap-row-shell:nth-last-child(n + 3) {
+    display: none;
+  }
+
+  .cap-speaker {
+    font-size: var(--rk-fs-sm);
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--rk-text-secondary);
+  }
+
+  .cap-line-secondary {
+    color: var(--rk-text-tertiary);
+  }
+
+  .cap-live {
+    color: var(--rk-text-tertiary);
   }
 }
 </style>

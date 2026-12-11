@@ -4,11 +4,6 @@ import { TUIMessageBox, TUIToast, t } from '../../base';
 import { DEFAULT_SOURCE_LANGUAGE, DEFAULT_TARGET_LANGUAGE } from './constants';
 import { useSubtitleViewState } from './useSubtitleViewState';
 
-/**
- * Transcription messages already in flight when the owner stops transcription
- * must not flip the state back on. Within this window after an authoritative
- * "off" signal, message-based inference is ignored.
- */
 const MESSAGE_INFERENCE_GRACE_MS = 3000;
 
 const sourceLanguage = ref(DEFAULT_SOURCE_LANGUAGE);
@@ -39,22 +34,27 @@ const canManageASR = computed(() => (
 ));
 const isTransNone = computed(() => !targetLanguage.value);
 
-/**
- * Effective caption rendering mode. Falling back to `source-only` keeps
- * captions readable when translation is off.
- */
+const buildTranscriberConfig = (
+  source = sourceLanguage.value,
+  language = targetLanguage.value,
+) => ({
+  sourceLanguage: resolveSDKSourceLanguage(source),
+  translationLanguages: showTrans.value && language ? [language] : [],
+});
+
+const runTranscriberUpdate = async (config: ReturnType<typeof buildTranscriberConfig>) => {
+  isRestarting.value = true;
+  try {
+    await updateRealTimeTranscriber(config);
+  } finally {
+    isRestarting.value = false;
+  }
+};
+
 const captionDisplayMode = computed(() => (showTrans.value && !isTransNone.value ? 'bilingual' : 'source-only'));
 
-/**
- * A non-owner who already saw transcription this room. Hosts and members who
- * never saw it get no stopped overlay.
- */
 const isMemberStopped = computed(() => !canManageASR.value && asrEverOn.value);
 
-/**
- * Overlay while transcription is off: only members who were already watching
- * captions keep the dock, so they can see the stopped status line.
- */
 const isCaptionEmptyVisible = computed(() => (
   !asrOn.value
   && capViewOpen.value
@@ -78,12 +78,8 @@ const setASROn = (next: boolean) => {
     return;
   }
 
-  // A real state change re-presents the truth: a dismissed card must not hide
-  // the fact that transcription just started or stopped. Whether captions are
-  // shown stays each participant's own choice.
   emptyDismissed.value = false;
 
-  // Announce a fresh start to the room audience; the host started it themselves.
   if (next && !canManageASR.value) {
     TUIToast.info({ message: t('AITools.RecordStatusOn') });
   }
@@ -149,9 +145,6 @@ subscribeEvent(RealtimeTranscriberEvent.onRealtimeTranscriberStarted, () => {
   if (isRestarting.value) {
     return;
   }
-  // Every started event opens a NEW transcription session for members: the
-  // previous session's opt-in must not carry over, the member re-opens the
-  // caption window manually. The owner keeps their own window open.
   if (!canManageASR.value) {
     resetCaptionForNewSession();
   }
@@ -185,8 +178,6 @@ watch(() => currentRoom.value?.roomId, (roomId, previousRoomId) => {
     return;
   }
 
-  // Switching rooms must drop the previous room's ASR state. The first enter
-  // must not: the started event can arrive while enter is still writing roomId.
   if (previousRoomId) {
     resetASRState();
   }
@@ -230,10 +221,7 @@ const startASR = async (options?: { showCaptions?: boolean }) => {
   }
 
   try {
-    await startRealtimeTranscriber({
-      sourceLanguage: resolveSDKSourceLanguage(sourceLanguage.value),
-      translationLanguages: targetLanguage.value ? [targetLanguage.value] : [],
-    });
+    await startRealtimeTranscriber(buildTranscriberConfig());
     setASROn(true);
     if (options?.showCaptions) {
       presentCaptionHint();
@@ -245,38 +233,40 @@ const startASR = async (options?: { showCaptions?: boolean }) => {
   }
 };
 
-/**
- * Owner-only transcription config. Local caption preferences are written
- * straight to the view state and never pass through here.
- */
 const saveSettings = async (options: {
   sourceLanguage?: string;
   targetLanguage?: string;
 }) => {
-  const nextSourceLanguage = options.sourceLanguage ?? sourceLanguage.value;
-  const nextTargetLanguage = options.targetLanguage ?? targetLanguage.value;
-  const transcriberConfigChanged = (
-    nextSourceLanguage !== sourceLanguage.value
-    || nextTargetLanguage !== targetLanguage.value
-  );
+  sourceLanguage.value = options.sourceLanguage ?? sourceLanguage.value;
+  targetLanguage.value = options.targetLanguage ?? targetLanguage.value;
 
-  sourceLanguage.value = nextSourceLanguage;
-  targetLanguage.value = nextTargetLanguage;
-
-  if (!transcriberConfigChanged || !asrOn.value) {
+  if (!asrOn.value) {
     return;
   }
 
-  // Updating the transcriber restarts it and emits a stopped event. Without
-  // this guard the stopped handler would tear captions down on every language change.
-  isRestarting.value = true;
+  await runTranscriberUpdate(buildTranscriberConfig());
+};
+
+const setShowTrans = async (next: boolean) => {
+  if (showTrans.value === next) {
+    return;
+  }
+
+  const previous = showTrans.value;
+  showTrans.value = next;
+
+  if (!canManageASR.value || !asrOn.value || isStoppingASR.value) {
+    return;
+  }
+
   try {
-    await updateRealTimeTranscriber({
-      sourceLanguage: resolveSDKSourceLanguage(sourceLanguage.value),
-      translationLanguages: targetLanguage.value ? [targetLanguage.value] : [],
-    });
-  } finally {
-    isRestarting.value = false;
+    await runTranscriberUpdate(buildTranscriberConfig());
+  } catch (error) {
+    console.error('[useASRState] failed to update bilingual translation:', error);
+    if (showTrans.value === next) {
+      showTrans.value = previous;
+    }
+    TUIToast.error({ message: t('AITools.SaveSettingsFailed') });
   }
 };
 
@@ -290,10 +280,6 @@ const submitStartASR = async () => {
   await startASR({ showCaptions: showCaptionsOnStart.value }).catch(() => undefined);
 };
 
-const cancelStartASR = () => {
-  startConfirmVisible.value = false;
-};
-
 const confirmStopASR = () => {
   stopConfirmVisible.value = true;
 };
@@ -303,11 +289,6 @@ const submitStopASR = async () => {
   await stopASR();
 };
 
-const cancelStopASR = () => {
-  stopConfirmVisible.value = false;
-};
-
-/** Language changes restart the transcriber for the whole room. */
 const confirmSaveSettings = (options: {
   sourceLanguage?: string;
   targetLanguage?: string;
@@ -356,10 +337,9 @@ export function useASRState() {
     showCaptionsOnStart,
     confirmStartASR,
     submitStartASR,
-    cancelStartASR,
     confirmStopASR,
     submitStopASR,
-    cancelStopASR,
     confirmSaveSettings,
+    setShowTrans,
   };
 }

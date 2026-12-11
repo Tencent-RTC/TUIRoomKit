@@ -39,6 +39,21 @@
   height: 100%;
 }
 
+/* The share plays whole (fit), letterboxed on black like the share stage. */
+.mini-window-picture .is-screen {
+  background: #000;
+}
+
+/* The sharing badge one step smaller than on the stage, to suit the window. */
+.mini-window-picture .participant-view-overlay-share-badge {
+  height: 24px;
+  padding: 0 10px 0 8px;
+}
+
+.mini-window-picture .participant-view-overlay-share-badge .rk-icon {
+  --rk-icon-size: 14px;
+}
+
 .mini-window-controls {
   display: flex;
   flex: 0 0 auto;

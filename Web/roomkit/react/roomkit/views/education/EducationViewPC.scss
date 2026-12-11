@@ -6,6 +6,17 @@
   height: 100%;
 }
 
+/* The art itself lives in IconEduStageEmpty; this view only constrains its size. */
+.edu-stage-empty-art {
+  width: min(200px, 36%);
+  height: auto;
+
+  svg {
+    width: 100%;
+    height: auto;
+  }
+}
+
 .education-view {
   position: relative;
   display: flex;
@@ -75,6 +86,10 @@
   background: color-mix(in srgb, var(--rk-text-primary) 8%, transparent);
 }
 
+.education-topbar .participant-button-badge {
+  left: calc(50% + 6px);
+}
+
 .education-topbar .toolbar-button-main {
   min-width: 28px;
   padding: 0;
@@ -115,7 +130,8 @@
   background: color-mix(in srgb, var(--rk-brand) 14%, transparent);
 }
 
-.education-topbar .toolbar-button-active .toolbar-button-icon {
+.education-topbar .toolbar-button-active .toolbar-button-icon,
+.education-topbar .toolbar-button-active .participant-button-badge {
   color: var(--rk-brand);
 }
 
@@ -157,19 +173,17 @@
 
 .education-workspace.is-small {
   grid-template: 'strip' auto 'main' minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 0;
   padding-top: 0;
 }
 
 .education-stage-strip {
-  --strip-tile-width: 132px;
-
   box-sizing: border-box;
   display: flex;
   grid-area: strip;
   align-items: center;
   justify-content: center;
-  height: calc(var(--strip-tile-width) * 9 / 16 + 16px);
-  border-bottom: 1px solid var(--rk-border);
+  padding: 8px 0 10px;
 }
 
 .education-stage-strip-track {
@@ -177,21 +191,29 @@
   gap: 6px;
   align-items: center;
   justify-content: center;
-  height: 100%;
-  margin: 0 auto;
+  width: 100%;
 }
 
-.education-stage-strip .edu-tile {
-  width: var(--strip-tile-width);
+/* A camera tile wrapping RoomParticipantView. The video and the camera-off mask clip
+   themselves, so the tile does not, and the speaking halo can paint past its edge. */
+.education-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--rk-bg-camera-off);
+  border-radius: 10px;
+  container-type: size;
+}
+
+/* Seven tiles share the track width (six 6px gaps) instead of scrolling, capped at 176px. */
+.education-stage-strip .education-tile {
+  width: clamp(132px, calc((100% - 36px) / 7), 176px);
   height: auto;
   aspect-ratio: 16 / 9;
 }
 
-.education-stage-strip .edu-tile.is-speaking {
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--rk-success) 32%, transparent),
-    0 0 18px color-mix(in srgb, var(--rk-success) 28%, transparent),
-    0 0 36px color-mix(in srgb, var(--rk-success) 16%, transparent);
+.education-stage-strip .education-participant-overlay-meta {
+  font-size: 12px;
 }
 
 @media (width <= 820px) {
@@ -438,6 +460,63 @@
   border-radius: 4px;
 }
 
+/* The classroom confirm is a small card anchored to the leave trigger, not the
+   centered modal dialog. Geometry follows the design's leave-classroom dialog:
+   280px (360px for en copy), right edge on the trigger, 8px below the topbar. */
+.education-leave-card {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(280px, calc(100vw - 24px));
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 14px 14px 12px;
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-surface);
+  border: 1px solid var(--rk-border);
+  border-radius: var(--rk-radius-lg);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+}
+
+.education-leave-card-title {
+  margin: 0 0 4px;
+  font-size: var(--rk-fs-lg);
+  font-weight: 590;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+
+.education-leave-card-body {
+  margin: 0 0 12px;
+  font-size: var(--rk-fs-sm);
+  line-height: 1.5;
+  color: var(--rk-text-secondary);
+}
+
+.education-leave-card-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.education-leave-card-actions > .rk-btn {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  font-size: var(--rk-fs-md);
+  font-weight: 400;
+  border: 0;
+  border-radius: 8px;
+}
+
+.education-leave-card-actions > .rk-btn-secondary {
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-text-primary) 8%, transparent);
+}
+
+.education-leave-card-actions > .rk-btn-secondary:hover {
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-text-primary) 12%, transparent);
+}
+
 .education-join-loading {
   position: absolute;
   inset: 0;
@@ -501,7 +580,6 @@
 }
 
 .education-float-chat {
-  position: fixed;
   z-index: 200;
   display: flex;
   flex-direction: column;
@@ -605,20 +683,8 @@
   min-height: 0;
 }
 
-/* Small-class float chat (views-edu 1v6 .rk-chat-notice / .rk-chat-jump). */
-.education-float-chat .chat-notice-card {
-  border: 0;
-}
-
-/* Jump chips (views-edu .rk-chat-jump): the small-class float chat and the
-   1v1 side chat share the same borderless raised chip as the H5 portrait chat. */
-.education-float-chat .rk-list-jump {
-  color: #3a393a;
-  background: var(--rk-bg-raised);
-  border: 0;
-  box-shadow: 0 2px 8px color-mix(in srgb, #1c1b1c 18%, transparent);
-}
-
+/* 1v1 side chat jump circle (views-edu 1v1 .rk-chat-jump): same borderless
+   raised chip as the H5 portrait chat and the small-class float chat. */
 .education-chat .rk-list-jump {
   color: #3a393a;
   background: var(--rk-bg-raised);
@@ -626,9 +692,16 @@
   box-shadow: 0 2px 8px color-mix(in srgb, #1c1b1c 18%, transparent);
 }
 
-[data-rk-theme='dark'] .education-float-chat .rk-list-jump {
-  color: #c6c6c6;
-  box-shadow: 0 2px 8px color-mix(in srgb, #000 18%, transparent);
+/* Small-class float chat (views-edu 1v6 .rk-chat-notice / .rk-chat-jump). */
+.education-float-chat .chat-notice-card {
+  border: 0;
+}
+
+.education-float-chat .rk-list-jump {
+  color: #3a393a;
+  background: var(--rk-bg-raised);
+  border: 0;
+  box-shadow: 0 2px 8px color-mix(in srgb, #1c1b1c 18%, transparent);
 }
 
 [data-rk-theme='dark'] .education-chat .rk-list-jump {
@@ -636,72 +709,18 @@
   box-shadow: 0 2px 8px color-mix(in srgb, #000 18%, transparent);
 }
 
-.education-float-chat-resize {
-  position: absolute;
-  z-index: 6;
-  touch-action: none;
+[data-rk-theme='dark'] .education-float-chat .rk-list-jump {
+  color: #c6c6c6;
+  box-shadow: 0 2px 8px color-mix(in srgb, #000 18%, transparent);
 }
 
-.education-float-chat-resize[data-dir='n'],
-.education-float-chat-resize[data-dir='s'] {
-  right: 8px;
-  left: 8px;
-  height: 6px;
-  cursor: ns-resize;
+/* TUIPopover portals the card; strip the float chrome so the card owns the surface. */
+.rk-float.rk-popover:has(> .education-leave-card) {
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
-.education-float-chat-resize[data-dir='n'] {
-  top: 0;
-}
-
-.education-float-chat-resize[data-dir='s'] {
-  bottom: 0;
-}
-
-.education-float-chat-resize[data-dir='e'],
-.education-float-chat-resize[data-dir='w'] {
-  top: 8px;
-  bottom: 8px;
-  width: 6px;
-  cursor: ew-resize;
-}
-
-.education-float-chat-resize[data-dir='e'] {
-  right: 0;
-}
-
-.education-float-chat-resize[data-dir='w'] {
-  left: 0;
-}
-
-.education-float-chat-resize[data-dir='ne'],
-.education-float-chat-resize[data-dir='nw'],
-.education-float-chat-resize[data-dir='se'],
-.education-float-chat-resize[data-dir='sw'] {
-  width: 10px;
-  height: 10px;
-}
-
-.education-float-chat-resize[data-dir='ne'] {
-  top: 0;
-  right: 0;
-  cursor: nesw-resize;
-}
-
-.education-float-chat-resize[data-dir='nw'] {
-  top: 0;
-  left: 0;
-  cursor: nwse-resize;
-}
-
-.education-float-chat-resize[data-dir='se'] {
-  right: 0;
-  bottom: 0;
-  cursor: nwse-resize;
-}
-
-.education-float-chat-resize[data-dir='sw'] {
-  bottom: 0;
-  left: 0;
-  cursor: nesw-resize;
-}

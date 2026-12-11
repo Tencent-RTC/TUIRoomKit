@@ -1,0 +1,164 @@
+.preclass-topbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 32px;
+}
+
+.preclass-brand,
+.preclass-topbar-right {
+  display: flex;
+  align-items: center;
+}
+
+.preclass-brand {
+  gap: 10px;
+}
+
+.preclass-brand-mark {
+  display: block;
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+
+.preclass-brand-name {
+  font-size: var(--rk-fs-lg);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.preclass-brand-name em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--rk-brand);
+}
+
+.preclass-topbar-right {
+  gap: 14px;
+}
+
+.preclass-who {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px 0 4px;
+  font: inherit;
+  font-size: var(--rk-fs-md);
+  color: var(--rk-text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.preclass-who:hover,
+.preclass-who.is-open {
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-hover);
+}
+
+.preclass-who:focus-visible {
+  outline: 2px solid var(--rk-brand);
+  outline-offset: 2px;
+}
+
+.preclass-who-name {
+  max-width: 140px;
+  overflow: hidden;
+  font-size: var(--rk-fs-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  font-size: var(--rk-fs-sm);
+  font-weight: 650;
+  color: var(--rk-brand);
+  background: color-mix(in srgb, var(--rk-brand) 18%, var(--rk-bg-raised));
+  border-radius: 999px;
+}
+
+.preclass-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preclass-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 240px;
+  padding: 12px;
+}
+
+.rk-popover:has(.preclass-profile) {
+  border-radius: 12px;
+}
+
+.preclass-profile-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.preclass-profile-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--rk-fs-lg);
+  font-weight: 600;
+  color: var(--rk-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-profile-logout {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 32px;
+  font: inherit;
+  font-size: var(--rk-fs-md);
+  font-weight: 600;
+  color: var(--rk-danger);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rk-danger) 12%, transparent);
+  border: 0;
+  border-radius: 8px;
+}
+
+.preclass-profile-logout:hover {
+  background: color-mix(in srgb, var(--rk-danger) 18%, transparent);
+}
+
+.preclass-logout-desc {
+  margin: 0;
+  font-size: var(--rk-fs-md);
+  line-height: 1.55;
+  color: var(--rk-text-secondary);
+}
+
+@media (width <= 520px) {
+  .preclass-topbar {
+    padding: 0 16px;
+  }
+
+  .preclass-who-name {
+    display: none;
+  }
+}

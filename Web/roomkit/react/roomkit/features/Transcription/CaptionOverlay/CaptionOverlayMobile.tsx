@@ -1,6 +1,5 @@
 import type { KeyboardEvent } from 'react';
 import { IconCapCloseMobile } from '../../../base';
-import { useI18n } from '../../../i18n';
 import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 import Subtitle from './Subtitle';
@@ -14,19 +13,15 @@ export interface CaptionOverlayMobileProps {
 
 export function CaptionOverlayMobile(props: CaptionOverlayMobileProps) {
   const { className, onOpenTranscript } = props;
-  const { t } = useI18n();
   const {
     hideCaptionOverlay,
     capViewOpen,
-    enableHintVisible,
-    hasCaptionMessages,
   } = useSubtitleViewState();
   const { targetLanguage, asrOn, captionDisplayMode } = useASRState();
 
-  useSubtitleIdle(
-    asrOn && capViewOpen,
-    enableHintVisible || hasCaptionMessages,
-  );
+  // Only side effects are consumed here: the intro hint auto-dismisses when
+  // the idle timer fires while the overlay is open.
+  useSubtitleIdle(Boolean(asrOn && capViewOpen));
 
   function openTranscript() {
     onOpenTranscript?.();
@@ -51,7 +46,6 @@ export function CaptionOverlayMobile(props: CaptionOverlayMobileProps) {
       <button
         className="caption-overlay-mobile-close"
         type="button"
-        aria-label={t('AITools.SubtitlesClose')}
         onClick={(event) => {
           event.stopPropagation();
           hideCaptionOverlay();
@@ -63,9 +57,8 @@ export function CaptionOverlayMobile(props: CaptionOverlayMobileProps) {
         targetLanguage={targetLanguage}
         captionMode={captionDisplayMode}
         pinned={false}
-        avatarSize={16}
-        placeholderKey={asrOn ? 'ASRTools.SubtitlePlaceholder' : 'ASRTools.SubtitleStoppedPlaceholder'}
-        forcePlaceholder={!asrOn}
+        variant="mobile"
+        stopped={!asrOn}
       />
     </div>
   );

@@ -104,7 +104,11 @@
   overflow: hidden;
 }
 
-/* Short groups stay content-sized. Tall groups grow with flex:1. */
+/*
+ * Only the joined group's height decides the split: past half it is capped at
+ * half and scrolls; the pending group sits right below and scrolls when short
+ * on room.
+ */
 .participant-panel-section {
   display: flex;
   flex: 0 1 auto;
@@ -113,9 +117,14 @@
   overflow: hidden;
 }
 
-.participant-panel-section.is-fill {
-  flex: 1 1 auto;
+.participant-panel-section.is-pending,
+.participant-panel-section.is-joined.is-fill {
   min-height: 0;
+}
+
+.participant-panel-section.is-joined.is-fill:not(:only-child) {
+  flex: none;
+  height: 50%;
 }
 
 .participant-panel-rows {
@@ -134,16 +143,6 @@
   &::-webkit-scrollbar {
     display: none;
   }
-}
-
-/* Force the list to use the flexed leftover and scroll inside it. */
-.participant-panel-section.is-fill .participant-panel-rows {
-  height: 0;
-}
-
-/* Only cap at half when both groups need more than half. */
-.participant-panel-body.is-both-tall .participant-panel-section.is-fill {
-  max-height: 50%;
 }
 
 /* Only the groups below the first one carry the separator. */

@@ -4,6 +4,7 @@
     :class="{
       'rk-list-plain': variant === 'plain',
       'rk-list-auto': itemSize === 'auto',
+      'rk-list-stack': gap != null,
     }"
     :style="frameStyle"
   >
@@ -14,6 +15,7 @@
         'rk-list-constrained': constrained,
         'rk-list-fill': height != null,
         'rk-list-no-scrollbar': !scrollbar,
+        'rk-list-max-height': maxHeight != null,
       }"
       :style="scrollerStyle"
       role="list"
@@ -106,6 +108,10 @@ const props = withDefaults(defineProps<{
   /** Show a control that returns to the last row once that row has left the viewport. */
   jumpToEnd?: boolean;
   jumpLabel?: string;
+  /** Space between rows. The scroller stacks its rows in a column. */
+  gap?: number | string;
+  /** Cap the scroller and scroll inside it. Does not window the rows. */
+  maxHeight?: number | string;
 }>(), {
   width: undefined,
   height: undefined,
@@ -120,6 +126,8 @@ const props = withDefaults(defineProps<{
   atBottomThreshold: 4,
   jumpToEnd: false,
   jumpLabel: '',
+  gap: undefined,
+  maxHeight: undefined,
 });
 
 const emit = defineEmits<{
@@ -264,13 +272,20 @@ const frameStyle = computed(() => ({
   width: toCssSize(props.width),
   height: toCssSize(props.height),
   ...(isAuto.value ? {} : { '--rk-list-row-height': `${props.itemHeight}px` }),
+  ...(props.gap != null ? { '--rk-list-gap': toCssSize(props.gap) } : {}),
 }));
 
-const scrollerStyle = computed(() => (
-  capByRows.value != null && props.height == null
-    ? { height: `${capByRows.value}px` }
-    : undefined
-));
+const scrollerStyle = computed(() => {
+  const style: Record<string, string> = {};
+  if (capByRows.value != null && props.height == null) {
+    style.height = `${capByRows.value}px`;
+  }
+  if (props.maxHeight != null) {
+    const maxHeight = toCssSize(props.maxHeight);
+    if (maxHeight) style.maxHeight = maxHeight;
+  }
+  return Object.keys(style).length ? style : undefined;
+});
 
 function measureViewport() {
   const node = rootRef.value;
@@ -715,7 +730,9 @@ defineExpose({
 }
 
 .rk-list-scroller {
+  display: flex;
   flex: 0 0 auto;
+  flex-direction: column;
   min-height: 0;
   width: 100%;
 }
@@ -778,6 +795,7 @@ defineExpose({
 
 .rk-list-empty {
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
   min-height: 80px;
@@ -797,6 +815,20 @@ defineExpose({
 
 .rk-list-plain .rk-list-row + .rk-list-row {
   border-top: 0;
+}
+
+.rk-list-stack .rk-list-scroller {
+  gap: var(--rk-list-gap, 0);
+}
+
+.rk-list-stack .rk-list-window {
+  gap: var(--rk-list-gap, 0);
+}
+
+.rk-list-max-height {
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
 }
 
 .rk-list-jump {

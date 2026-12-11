@@ -11,12 +11,7 @@ export type SubtitleSettingsPickerType = 'source' | 'target';
 
 /** Shared language, font, and bilingual controls for the dock and the transcript panel. */
 export function useSubtitleSettings() {
-  const {
-    sourceLanguage,
-    targetLanguage,
-    canManageASR,
-    confirmSaveSettings,
-  } = useASRState();
+  const { sourceLanguage, targetLanguage, canManageASR, confirmSaveSettings } = useASRState();
 
   const pickerType = ref<SubtitleSettingsPickerType>();
 

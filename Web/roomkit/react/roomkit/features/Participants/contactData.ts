@@ -40,6 +40,55 @@ export function isResolvableUserId(userId: string): boolean {
   return !/#/.test(next) && !/not[_-]?found/i.test(next);
 }
 
+/** IM userId format: letters, digits, `_` and `-`, up to 32 characters. */
+export function isValidUserId(userId: string): boolean {
+  return /^[A-Za-z0-9_-]{1,32}$/.test(userId);
+}
+
+export type UserIdLookupStatus = 'idle' | 'invalid' | 'checking' | 'found' | 'missing';
+
+const USER_ID_LOOKUP_DELAY = 300;
+
+/** Checks with the IM profile service whether a typed userId is a real account. */
+export function useUserIdLookup(userId: string): UserIdLookupStatus {
+  const nextUserId = userId.trim();
+  const [lookup, setLookup] = useState<{ userId: string; isFound: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!nextUserId || !isValidUserId(nextUserId)) {
+      return undefined;
+    }
+    let cancelled = false;
+    const lookupTimer = setTimeout(async () => {
+      let isFound = false;
+      try {
+        const profiles = await ContactStoreRaw.getContactInfo([nextUserId]);
+        isFound = profiles.some(profile => profile.userID === nextUserId && isResolvableUserId(profile.userID));
+      } catch {
+        /* A failed lookup reads as not found. */
+      }
+      if (!cancelled) {
+        setLookup({ userId: nextUserId, isFound });
+      }
+    }, USER_ID_LOOKUP_DELAY);
+    return () => {
+      cancelled = true;
+      clearTimeout(lookupTimer);
+    };
+  }, [nextUserId]);
+
+  if (!nextUserId) {
+    return 'idle';
+  }
+  if (!isValidUserId(nextUserId)) {
+    return 'invalid';
+  }
+  if (lookup?.userId !== nextUserId) {
+    return 'checking';
+  }
+  return lookup.isFound ? 'found' : 'missing';
+}
+
 export function keepResolvedContacts(
   contacts: PickerContact[],
   resolvedIds: Iterable<string> | null | undefined,
@@ -185,10 +234,11 @@ export function useContactPicker(occupiedIds: Iterable<string> = EMPTY_IDS) {
   const [pickedIds, setPickedIds] = useState(() => new Set<string>());
 
   const visibleContacts = filterContacts(contacts, searchKeyword);
-  /** Selection order, so a newly picked contact lands at the end. */
-  const picked = useMemo(() => {
+  /** Selection order, so a newly picked contact lands at the end. Ids outside the contacts show as themselves. */
+  const picked = useMemo<PickerContact[]>(() => {
     const byId = new Map(contacts.map(item => [item.userId, item]));
-    return [...pickedIds].flatMap(id => byId.get(id) ?? []);
+    return [...pickedIds].map(id => byId.get(id)
+      ?? { userId: id, userName: id, occupied: false, avatarUrl: '' });
   }, [contacts, pickedIds]);
   const emptyText = t(searchKeyword.trim() ? 'Participants.ContactNotFound' : 'Participants.ContactEmpty');
 
@@ -198,9 +248,14 @@ export function useContactPicker(occupiedIds: Iterable<string> = EMPTY_IDS) {
 
   function toggle(id: string) {
     const contact = contacts.find(item => item.userId === id);
-    if (contact) {
-      setPickedIds(previous => toggleSelectedId(previous, id, contact.occupied));
+    if (contact || pickedIds.has(id)) {
+      setPickedIds(previous => toggleSelectedId(previous, id, contact?.occupied ?? false));
     }
+  }
+
+  /** Picks an account that is not in the contacts, by its userId. */
+  function addUserId(id: string) {
+    setPickedIds(previous => new Set([...previous, id]));
   }
 
   /** Starts a fresh pick: clears the search, preselects ids, and reloads friends. */
@@ -226,6 +281,7 @@ export function useContactPicker(occupiedIds: Iterable<string> = EMPTY_IDS) {
     emptyText,
     isPicked,
     toggle,
+    addUserId,
     clear: () => setPickedIds(new Set()),
     reset,
     pickedContacts,

@@ -1,0 +1,103 @@
+.rk-drag-container {
+  position: absolute;
+  bottom: var(--rk-drag-bottom);
+  box-sizing: border-box;
+}
+
+.rk-drag-container.is-window {
+  position: fixed;
+}
+
+.rk-drag-container.is-draggable {
+  touch-action: none;
+  cursor: grab;
+}
+
+.rk-drag-container.is-centered {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.rk-drag-container.is-dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+.rk-drag-container.is-resizing {
+  user-select: none;
+  transition: none;
+}
+
+.rk-drag-container.is-resetting {
+  transition: none;
+}
+
+.rk-drag-container-resize {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+
+.rk-drag-container-resize-left,
+.rk-drag-container-resize-right {
+  top: 8px;
+  bottom: 8px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.rk-drag-container-resize-left {
+  left: 0;
+}
+
+.rk-drag-container-resize-right {
+  right: 0;
+}
+
+.rk-drag-container-resize-top,
+.rk-drag-container-resize-bottom {
+  right: 8px;
+  left: 8px;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.rk-drag-container-resize-top {
+  top: 0;
+}
+
+.rk-drag-container-resize-bottom {
+  bottom: 0;
+}
+
+.rk-drag-container-resize-top-left,
+.rk-drag-container-resize-top-right,
+.rk-drag-container-resize-bottom-left,
+.rk-drag-container-resize-bottom-right {
+  width: 10px;
+  height: 10px;
+}
+
+.rk-drag-container-resize-top-left {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.rk-drag-container-resize-top-right {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.rk-drag-container-resize-bottom-left {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.rk-drag-container-resize-bottom-right {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}

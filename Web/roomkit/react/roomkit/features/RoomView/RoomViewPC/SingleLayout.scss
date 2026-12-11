@@ -6,11 +6,7 @@
   min-height: 0;
   padding: 6px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--rk-brand) 1.6%, #f8f7f9);
-}
-
-.rk-root[data-rk-theme='dark'] .single-layout {
-  background: color-mix(in srgb, var(--rk-brand) 2%, #141414);
+  background: var(--room-view-tile-bg);
 }
 
 /* Sets the corners only; the participant view rounds its own video to them, and the
@@ -28,8 +24,4 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
-}
-
-.single-layout-video.is-hidden {
-  opacity: 0;
 }

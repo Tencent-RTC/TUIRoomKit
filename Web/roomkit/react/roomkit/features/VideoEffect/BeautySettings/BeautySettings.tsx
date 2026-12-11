@@ -12,6 +12,8 @@ import './BeautySettings.scss';
 
 export interface BeautySettingsProps {
   previewReady?: boolean;
+  /** Card with one full-width slider per row. The settings dialog stays a two-column grid. */
+  compact?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -23,7 +25,7 @@ const rows: Array<{ key: keyof BeautyLevels; labelKey: string }> = [
 ];
 
 export function BeautySettings(props: BeautySettingsProps) {
-  const { previewReady = true, className, style } = props;
+  const { previewReady = true, compact = false, className, style } = props;
   const { language, t: translate } = useI18n();
   const { beautyConfig, setFreeBeauty, saveBeautySetting } = useFreeBeautyState();
   const isEnglish = language.toLowerCase().startsWith('en');
@@ -148,7 +150,7 @@ export function BeautySettings(props: BeautySettingsProps) {
 
   return (
     <div
-      className={['beauty-settings', isEnglish ? 'is-en' : '', className ?? ''].filter(Boolean).join(' ')}
+      className={['beauty-settings', isEnglish ? 'is-en' : '', compact ? 'is-compact' : '', className ?? ''].filter(Boolean).join(' ')}
       style={style}
       role="tabpanel"
     >
@@ -167,7 +169,6 @@ export function BeautySettings(props: BeautySettingsProps) {
           </button>
           <TUISwitch
             modelValue={enabled}
-            size="sm"
             aria-label={translate('Beauty.Title')}
             onChange={toggle}
           />

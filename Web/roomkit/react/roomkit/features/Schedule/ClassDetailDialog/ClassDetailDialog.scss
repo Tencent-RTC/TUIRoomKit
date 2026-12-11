@@ -1,0 +1,242 @@
+.rk-dialog:has(.preclass-detail) {
+  padding: 32px 36px 30px;
+
+  .rk-dialog-header {
+    position: absolute;
+    top: 22px;
+    right: 22px;
+    margin: 0;
+  }
+
+  .rk-dialog-footer {
+    margin: 0;
+  }
+}
+
+.preclass-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  min-height: 480px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--rk-text-primary);
+}
+
+.preclass-detail.is-solo {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.preclass-detail-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-right: 32px;
+}
+
+.preclass-detail.is-solo .preclass-detail-main {
+  padding-right: 0;
+}
+
+.preclass-detail-tags {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 26px;
+  margin-right: 44px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.preclass-detail-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  font-weight: 500;
+  color: var(--rk-orange-500);
+  background: color-mix(in srgb, var(--rk-orange-500) 14%, transparent);
+  border-radius: 7px;
+}
+
+.preclass-detail-status {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-detail-status::before {
+  width: 7px;
+  height: 7px;
+  content: '';
+  background: currentcolor;
+  border-radius: 50%;
+  opacity: 0.7;
+}
+
+.preclass-detail-status.is-live {
+  color: var(--rk-brand);
+}
+
+.preclass-detail-status.is-live::before {
+  opacity: 1;
+}
+
+.preclass-detail-title {
+  margin: 14px 0 8px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  word-break: break-word;
+}
+
+.preclass-detail-when {
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-detail-when b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--rk-text-secondary);
+}
+
+.preclass-detail-people, .preclass-detail-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preclass-detail-people {
+  padding-top: 18px;
+  margin-top: 22px;
+  border-top: 1px solid var(--rk-border);
+}
+
+.preclass-detail-info {
+  margin-top: 6px;
+}
+
+.preclass-detail-kv {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.preclass-detail-label {
+  flex: none;
+  width: 80px;
+  color: var(--rk-text-tertiary);
+  white-space: nowrap;
+}
+
+.preclass-detail-person {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.preclass-detail-person > span, .preclass-detail-value, .preclass-detail-member span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-detail-value {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.preclass-detail-copy {
+  flex: none;
+  width: var(--rk-control-sm);
+  padding: 0;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-detail-copy.is-copied {
+  color: var(--rk-brand);
+}
+
+.preclass-detail-foot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 28px;
+  margin-top: auto;
+}
+
+.preclass-detail-side {
+  position: relative;
+  border-left: 1px solid var(--rk-border);
+}
+
+.preclass-detail-side-inner {
+  position: absolute;
+  inset: 0 0 0 28px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.preclass-detail-side-header {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-height: 26px;
+  margin-right: 44px;
+}
+
+.preclass-detail-side-title {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.preclass-detail-side-count {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-detail-search {
+  flex: none;
+  margin-top: 14px;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-detail-member-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px;
+  margin: 10px -8px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.preclass-detail-member {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+
+.preclass-detail-member:hover {
+  background: var(--rk-bg-hover);
+}
+
+.preclass-detail-member-empty {
+  padding: 40px 0;
+  color: var(--rk-text-tertiary);
+  text-align: center;
+}

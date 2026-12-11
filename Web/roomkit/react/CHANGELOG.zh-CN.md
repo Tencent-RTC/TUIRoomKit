@@ -4,6 +4,26 @@
 
 ---
 
+## [7.2.0] - 2026-12-11
+
+### 新增
+
+- 新增导出 `DeviceDetect` 设备检测组件与类型 `DeviceDetectEnterPreference`，宿主可在自己的会前页完成摄像头、麦克风、扬声器检测，并把检测结果作为 `mediaPreference` 传给 `createAndJoin` / `join`。
+
+### 变更
+
+- 升级 `tuikit-atomicx-react` 至 6.5.0，`@tencentcloud/tuiroom-engine-js` 至 4.3.6（`trtc-cloud-js-sdk` 2.16.1）。
+- 屏幕共享与白板默认推流码率调整为 3000 kbps。
+- 教育场景课前检测移至宿主会前页，进入课堂后不再重复弹出设备检测；`mediaPreference` 对所有场景生效。
+- 同步教育场景 PC 与 H5 的界面样式，对齐参会者角标与侧栏样式。
+- 成员人数为 0 时成员按钮不再显示角标；开始屏幕共享前先校验当前是否允许共享。
+
+### 修复
+
+- 修复 PC 小窗模式下批注绑定到隐藏的共享视图的问题，小窗时卸载主舞台。
+- 修复 `RoomParticipantView` 视频容器露出黑色背景的问题。
+- 修复设备检测下拉框位置错误的问题。
+
 ## [7.1.0] - 2026-11-17
 
 ### 新增

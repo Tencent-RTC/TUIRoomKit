@@ -64,14 +64,14 @@ async function handleClick() {
   }
   emit('click');
   const stop = isRecording.value;
-  const pending = TUIMessageBox.confirm(stop
-    ? {
+  const pending = stop
+    ? TUIMessageBox.danger({
       title: t('CloudRecording.StopTitle'),
       message: t('CloudRecording.StopContent'),
       confirmText: t('CloudRecording.StopConfirm'),
       cancelText: t('CloudRecording.Cancel'),
-    }
-    : {
+    })
+    : TUIMessageBox.confirm({
       title: t('CloudRecording.StartTitle'),
       message: t('CloudRecording.StartContent'),
       confirmText: t('CloudRecording.StartConfirm'),

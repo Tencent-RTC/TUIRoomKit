@@ -11,12 +11,7 @@
   flex-direction: column;
   min-height: 0;
   padding: 0 16px 8px;
-  overflow: hidden auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  overflow: hidden;
 }
 
 .participant-list-mobile-toolbar {
@@ -77,10 +72,27 @@
   transform: scale(0.96);
 }
 
+/*
+ * Only the joined group's height decides the split: past half it is capped at
+ * half and scrolls; the pending group sits right below and scrolls when short
+ * on room.
+ */
+.participant-list-mobile-groups {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .participant-list-mobile-section {
-  flex-shrink: 0;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: min-content;
   padding-top: 8px;
   margin-top: 10px;
+  overflow: hidden;
   border-top: 1px solid var(--rk-border);
 }
 
@@ -90,8 +102,19 @@
   border-top: 0;
 }
 
+.participant-list-mobile-section.is-pending,
+.participant-list-mobile-section.is-joined.is-fill {
+  min-height: 0;
+}
+
+.participant-list-mobile-section.is-joined.is-fill:not(:only-child) {
+  flex: none;
+  height: 50%;
+}
+
 .participant-list-mobile-section-bar {
   display: flex;
+  flex: none;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
@@ -153,16 +176,20 @@
 
 .participant-list-mobile-section-body {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   gap: 2px;
-}
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
 
-.participant-list-mobile-section-empty {
-  padding: 18px 16px 22px;
-  font-size: var(--rk-fs-sm);
-  line-height: 1.4;
-  color: var(--rk-text-tertiary);
-  text-align: center;
+  > * {
+    flex-shrink: 0;
+  }
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .participant-list-mobile-empty {

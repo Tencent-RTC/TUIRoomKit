@@ -1,6 +1,6 @@
 <template>
   <!-- Offset 5 drops the card onto the topbar's bottom edge (34px chip in a 44px bar). -->
-  <TUIPopover v-model:open="isOpen" placement="bottom-start" :offset="5" :padded="false">
+  <TUIPopover v-model:open="isOpen" placement="bottom-start" :offset="5" unstyled>
     <div
       class="edu-room-info"
       :class="{ 'is-open': isOpen }"
@@ -14,28 +14,27 @@
       <span class="edu-room-info-title" :title="displayRoomName">{{
         displayRoomName
       }}</span>
-      <span v-if="elapsed" class="edu-room-info-time" :title="t('RoomInfo.Duration')">{{
-        elapsed
+      <span v-if="elapsedTime" class="edu-room-info-time" :title="t('RoomInfo.Duration')">{{
+        elapsedTime
       }}</span>
       <IconChevron class="edu-room-info-caret" :size="12" />
     </div>
 
     <template #content>
-      <EduRoomInfoCard :room-name="roomName" :invite-url="inviteUrl" />
+      <EduRoomInfoCard />
     </template>
   </TUIPopover>
 </template>
 
 <script setup lang="ts">
-import { ref, toRef, watch } from 'vue';
+import { ref, watch } from 'vue';
 import {
   IconChevron,
   IconInfo,
   TUIPopover,
   t,
 } from '../../../base';
-import { useRoomIdentity } from './useRoomInfo';
-import { useEduClassTimer } from './useEduClassTimer';
+import { useEduClassTimer, useRoomIdentity } from './useRoomInfo';
 import EduRoomInfoCard from './EduRoomInfoCard.vue';
 
 /**
@@ -44,22 +43,13 @@ import EduRoomInfoCard from './EduRoomInfoCard.vue';
  * room id / room link) with hover copy buttons, per the design. The meeting
  * variant stays `CurrentRoomInfoPC`.
  */
-
-const props = defineProps<{
-  roomName?: string;
-  inviteUrl?: string;
-}>();
-
 const isOpen = ref(false);
-const { roomId, displayRoomName } = useRoomIdentity(
-  toRef(props, 'roomName'),
-  toRef(props, 'inviteUrl'),
-);
+const { roomId, displayRoomName } = useRoomIdentity();
 
 /* Class timer shared with the Mobile chip: a booked class counts from the
    booked start, so an early entry shows no timer until the booked time
    arrives. */
-const elapsed = useEduClassTimer();
+const elapsedTime = useEduClassTimer();
 
 watch(roomId, () => {
   isOpen.value = false;
@@ -67,6 +57,8 @@ watch(roomId, () => {
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as mixins;
+
 /* Classroom chip: no hover plate, only a slight fade, per the design. */
 .edu-room-info {
   display: inline-flex;
@@ -98,14 +90,13 @@ watch(roomId, () => {
 }
 
 .edu-room-info-title {
+  @include mixins.ellipsis;
+
   min-width: 0;
   max-width: 200px;
-  overflow: hidden;
   font-size: var(--rk-fs-sm);
   font-weight: 600;
-  text-overflow: ellipsis;
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
 
 .edu-room-info-time {
@@ -123,15 +114,11 @@ watch(roomId, () => {
 }
 
 .edu-room-info-caret {
-  flex-shrink: 0;
-  margin-left: 2px;
-  color: var(--rk-text-tertiary);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  @include mixins.caret;
 }
 
 .edu-room-info.is-open .edu-room-info-caret {
-  color: var(--rk-brand-hover);
-  transform: rotate(180deg);
+  @include mixins.caret-open;
 }
 
 .rk-root[data-rk-theme='light'] .edu-room-info.is-open .edu-room-info-caret {
@@ -139,8 +126,7 @@ watch(roomId, () => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .edu-room-info,
-  .edu-room-info-caret {
+  .edu-room-info {
     transition: none;
   }
 }

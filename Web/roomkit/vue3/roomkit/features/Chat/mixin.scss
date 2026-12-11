@@ -1,0 +1,139 @@
+// Chat composer textarea: a pill that grows from 34px to 96px while its
+// scrollbar stays hidden. Callers pass the scene background via @content.
+@mixin chat-textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  max-height: 96px;
+  padding: 7px 14px;
+  overflow-y: auto;
+  font-family: inherit;
+  font-size: var(--rk-fs-md);
+  line-height: var(--rk-lh-md, 1.4);
+  color: var(--rk-text-primary);
+  resize: none;
+  scrollbar-width: none;
+  background: transparent;
+  border: 0;
+  border-radius: 17px;
+  outline: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &::placeholder {
+    color: var(--rk-text-tertiary);
+  }
+
+  @content;
+}
+
+// Round accent send button (chat composer, barrage fold toggle). Callers
+// pass per-scene states and transitions through @content.
+@mixin chat-send-btn($size) {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: $size;
+  height: $size;
+  padding: 0;
+  color: var(--rk-on-accent);
+  cursor: pointer;
+  background: var(--rk-brand);
+  border: 0;
+  border-radius: 50%;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.38;
+  }
+
+  @content;
+}
+
+// Emoji panel grid; $width is the panel width. The scrollbar stays hidden.
+@mixin chat-emoji-grid($width) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+  gap: 0;
+  width: $width;
+  max-height: 196px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// One emoji cell inside chat-emoji-grid. The hover wash only applies on devices
+// with a true pointer; callers pass touch tweaks via @content.
+@mixin chat-emoji-item {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  font-size: var(--rk-fs-xl);
+  line-height: 32px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--rk-bg-hover);
+    }
+  }
+
+  @content;
+}
+
+// "N new messages" pill pinned at a list edge. The caller adds position
+// (offsets and z-index); geometry derives from $height: a two-pixel line
+// inset, and two pixels more chevron room on the left than the right.
+@mixin chat-new-messages-btn($height, $font-size) {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  height: $height;
+  padding: 0 ($height - 16px) 0 ($height - 14px);
+  font-family: inherit;
+  font-size: $font-size;
+  font-weight: 500;
+  line-height: $height - 2px;
+  color: var(--rk-brand);
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--rk-bg-raised);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px color-mix(in srgb, #1c1b1c 18%, transparent);
+  animation: rk-chat-new-messages-btn-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+
+  &:active {
+    transform: scale(0.96);
+  }
+
+  [data-rk-theme='dark'] & {
+    box-shadow: 0 2px 8px color-mix(in srgb, #000 18%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @keyframes rk-chat-new-messages-btn-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

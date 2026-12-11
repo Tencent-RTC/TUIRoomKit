@@ -131,6 +131,13 @@ export const RoomSidePanelPC = forwardRef<RoomSidePanelPCExpose, RoomSidePanelPC
       left: `${tabRect.left - navRect.left + nav.scrollLeft}px`,
       width: `${tabRect.width}px`,
     });
+    const overflowRight = tabRect.right - navRect.right;
+    const overflowLeft = navRect.left - tabRect.left;
+    if (overflowRight > 0) {
+      nav.scrollTo({ left: nav.scrollLeft + overflowRight + 1, behavior: 'smooth' });
+    } else if (overflowLeft > 0) {
+      nav.scrollTo({ left: nav.scrollLeft - overflowLeft, behavior: 'smooth' });
+    }
   }
 
   const openedTabsKey = openedTabs.map(tab => `${tab.id}:${tab.label}`).join('|');

@@ -1,6 +1,8 @@
 export { useDrag, clampBox } from './useDrag';
+export { copyTextToClipboard, useCopyFeedback } from './useCopyFeedback';
 export type { Bounds, DragDelta, UseDragOptions } from './useDrag';
 export { usePinchZoom } from './usePinchZoom';
+export { useTap } from './useTap';
 export type { UsePinchZoomOptions } from './usePinchZoom';
 export { useOverlay } from './useOverlay';
 export { useElementWidth } from './useElementWidth';

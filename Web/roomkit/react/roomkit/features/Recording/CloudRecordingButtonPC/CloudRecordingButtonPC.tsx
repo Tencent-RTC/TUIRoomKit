@@ -49,7 +49,7 @@ export function CloudRecordingButtonPC() {
     return localParticipant?.role === RoomParticipantRole.Admin;
   })();
 
-  const label = t(isRecording ? 'CloudRecording.RecordingLabel' : 'CloudRecording.RecordLabel');
+  const label = t(isRecording ? 'CloudRecording.StopConfirm' : 'CloudRecording.RecordLabel');
 
   const actionConfirmRef = useRef<ReturnType<typeof TUIMessageBox.confirm> | null>(null);
 
@@ -64,8 +64,8 @@ export function CloudRecordingButtonPC() {
     actionConfirmRef.current = null;
   }, [isRecording, canRecord]);
 
-  async function askConfirm(options: Parameters<typeof TUIMessageBox.confirm>[0]) {
-    const pending = TUIMessageBox.confirm(options);
+  async function askConfirm(options: Parameters<typeof TUIMessageBox.confirm>[0], danger = false) {
+    const pending = danger ? TUIMessageBox.danger(options) : TUIMessageBox.confirm(options);
     actionConfirmRef.current = pending;
     const confirmed = await pending;
     if (actionConfirmRef.current === pending) {
@@ -101,7 +101,7 @@ export function CloudRecordingButtonPC() {
       message: t('CloudRecording.StopContent'),
       confirmText: t('CloudRecording.StopConfirm'),
       cancelText: t('CloudRecording.Cancel'),
-    });
+    }, true);
     if (!confirmed) {
       return;
     }

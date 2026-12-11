@@ -1,3 +1,5 @@
+@use '../../../base/theme/mixins' as *;
+
 /* H5 classroom chip: 36px, 11px type, no plate. Both orientations keep the divider and caret.
    Vue scopes these rules; here `is-edu` keeps them off the meeting chip, which shares
    the class names, and resets the meeting chip's plate. */
@@ -28,14 +30,13 @@
 }
 
 .current-room-info-mobile.is-edu .current-room-info-mobile-title {
+  @include ellipsis;
+
   min-width: 0;
   max-width: 200px;
-  overflow: hidden;
   font-size: var(--rk-fs-sm);
   font-weight: 600;
-  text-overflow: ellipsis;
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
 
 .current-room-info-mobile.is-edu.is-landscape .current-room-info-mobile-title {
@@ -55,15 +56,11 @@
 }
 
 .current-room-info-mobile.is-edu .current-room-info-mobile-caret {
-  flex-shrink: 0;
-  margin-left: 2px;
-  color: var(--rk-text-tertiary);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  @include caret;
 }
 
 .current-room-info-mobile.is-edu.is-open .current-room-info-mobile-caret {
-  color: var(--rk-brand-hover);
-  transform: rotate(180deg);
+  @include caret-open;
 }
 
 .rk-root[data-rk-theme='light'] .current-room-info-mobile.is-edu.is-open .current-room-info-mobile-caret {
@@ -79,10 +76,4 @@
   line-height: 30px;
   color: var(--rk-text-primary);
   text-align: center;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .current-room-info-mobile.is-edu .current-room-info-mobile-caret {
-    transition: none;
-  }
 }

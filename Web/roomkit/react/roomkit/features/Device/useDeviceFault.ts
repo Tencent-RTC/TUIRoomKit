@@ -4,6 +4,7 @@ import type { Root } from 'react-dom/client';
 import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
 import { getPlatform } from '@tencentcloud/universal-api';
 import { DeviceError, DeviceType, useDeviceState } from 'tuikit-atomicx-react/room';
+import { appHost } from '../../platform/appHost';
 import { TUIToast, resolveOverlayHost } from '../../base';
 import { t } from '../../i18n';
 import { resolveOrientation } from '../../base/headless/useOrientation';
@@ -175,7 +176,6 @@ interface DialogFault {
 interface DeviceFaultState {
   cameraFault: DeviceFaultKind | undefined;
   microphoneFault: DeviceFaultKind | undefined;
-  screenFault: DeviceFaultKind | undefined;
   faultDialogOpen: boolean;
   /** The fault the last click asked the dialog to explain. */
   dialogFault: DialogFault | null;
@@ -186,7 +186,6 @@ interface DeviceFaultState {
 let state: DeviceFaultState = {
   cameraFault: undefined,
   microphoneFault: undefined,
-  screenFault: undefined,
   faultDialogOpen: false,
   dialogFault: null,
   errorTitle: '',
@@ -218,6 +217,15 @@ function closeDialog() {
 /* Leaves the dialog open: the user has to come back from the settings pane and act on
    it again, and its body is the instruction for doing so. */
 function openSystemSettings() {
+  const host = appHost;
+  if (host) {
+    // Follows the native app: the sheet closes and the toast says what to do there.
+    TUIToast.info(t('Device.Fault.OpenSettingsToast'));
+    closeDialog();
+    // A shell that fails to open settings leaves the toast as the instruction.
+    Promise.resolve().then(() => host.openAppSettings()).catch(() => {});
+    return;
+  }
   const url = getPermissionSettingsUrl(state.dialogFault?.target ?? 'camera');
   if (url) {
     window.open(url);
@@ -446,10 +454,39 @@ function isH5Landscape(root: HTMLElement | null): boolean {
   return resolveOrientation(root.clientWidth, root.clientHeight) === 'landscape';
 }
 
+/**
+ * Inside an app's WebView the page has no address bar, private mode, or other browser to
+ * switch to, so the copy follows the native app instead: a refusal is the app's system
+ * permission, which the shell opens. A reload would take the user out of the room, so no
+ * fault offers one.
+ */
+function resolveAppCopy(kind: DeviceFaultKind, target: 'camera' | 'microphone'): FaultCopy {
+  const isCamera = target === 'camera';
+  if (kind === 'browser-blocked' || kind === 'system-blocked') {
+    return {
+      titleKey: isCamera ? 'Device.Fault.H5SystemTitleCam' : 'Device.Fault.H5SystemTitleMic',
+      bodyKey: 'Device.Fault.AppSystemBody',
+      actions: [OPEN_SETTINGS, NOT_NOW],
+    };
+  }
+  if (kind === 'start-failed') {
+    return {
+      titleKey: isCamera ? 'Device.Fault.H5StartTitleCam' : 'Device.Fault.H5StartTitleMic',
+      bodyKey: 'Device.Fault.AppStartFailedBody',
+      actions: [CLOSE],
+    };
+  }
+  // Insecure, missing, and occupied devices read the same as on a phone browser.
+  return H5_COPY[kind][target];
+}
+
 export function resolveDeviceFaultView(
   kind: DeviceFaultKind,
   target: DeviceFaultTarget,
 ): DeviceFaultView {
+  if (appHost && target !== 'screen') {
+    return { kind, target, ...resolveAppCopy(kind, target) };
+  }
   if (isH5 && target !== 'screen') {
     return { kind, target, ...H5_COPY[kind][target] };
   }
@@ -490,7 +527,9 @@ async function handleDeviceError(
   const target = deviceType === DeviceType.Camera ? 'camera' : 'microphone';
   const kind = classifyDeviceFault(error, target, {
     insecure: checkInsecureContext(),
-    browserPermission: await queryBrowserPermission(target),
+    /* The shell grants the page itself, so in an app a refusal is the system's. Its
+       Permissions API is not asked: Android WebView answers "denied" even when granted. */
+    browserPermission: appHost ? 'granted' : await queryBrowserPermission(target),
   });
   if (kind === null) {
     return;
@@ -515,7 +554,6 @@ function handleScreenShareError(error: unknown): boolean {
   if (kind === null) {
     return false;
   }
-  setState({ screenFault: kind });
   openFaultDialog({ kind, target: 'screen' });
   return true;
 }
@@ -603,7 +641,6 @@ function renderDialog() {
 
 let watching = false;
 let watchersPending = false;
-let watchedOpen = state.faultDialogOpen;
 
 /* Mirrors a batched watcher flush: runs once per tick after the fault state changed. */
 function scheduleWatchers() {
@@ -616,19 +653,10 @@ function scheduleWatchers() {
 
 function runWatchers() {
   watchersPending = false;
-  // No device state backs a share fault, so closing the dialog is what ends it.
-  if (watchedOpen !== state.faultDialogOpen) {
-    watchedOpen = state.faultDialogOpen;
-    if (!state.faultDialogOpen && state.screenFault) {
-      state = { ...state, screenFault: undefined };
-      listeners.forEach(listener => listener());
-    }
-  }
   renderDialog();
 }
 
 function startWatching() {
-  watchedOpen = state.faultDialogOpen;
   renderDialog();
 }
 

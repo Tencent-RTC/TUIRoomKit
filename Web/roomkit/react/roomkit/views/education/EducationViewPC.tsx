@@ -1,40 +1,43 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FillMode, RoomParticipantView, VideoStreamType, useRoomState } from 'tuikit-atomicx-react/room';
 import {
   IconChat,
   IconClose,
+  IconCloud,
+  IconEduStageEmpty,
   IconEduSwap,
-  TUISwitch,
-  TUIToast,
-  clampBox,
-  useDrag,
   IconFullscreen,
   IconLeave,
   IconShare,
   RoomKitProvider,
   TUIButton,
   TUIDialog,
+  TUIDragContainer,
   TUIInput,
   TUILoading,
   TUIPopover,
+  TUISwitch,
+  TUIToast,
   TUITooltip,
   useFullscreen,
   useI18n,
   useUIConfig,
 } from '../../base';
-import type { RoomKitProviderExpose } from '../../base';
+import type { DragContainerEdge, DragContainerPosition, RoomKitProviderExpose } from '../../base';
 import type { ElementRef } from '../../base/headless/types';
 import { roomEntry } from '../../core/session';
 import type { RoomEntryPhase } from '../../core/session';
+import type { CoursewareItem } from '../../core/types';
 import {
   AnnotationButton,
   CameraButton,
+  CoursewareList,
   CurrentEduRoomInfoPC,
   LocalNetworkInfoPC,
   MicButton,
   ParticipantButtonPC,
   EduRoster,
-  RoomChatPC,
+  RoomChat,
   SettingButtonPC,
   SettingsDialogPC,
   Trophy,
@@ -42,25 +45,23 @@ import {
 } from '../../features';
 import type { SettingsTab } from '../../features';
 import ToolbarButtonPC from '../../layouts/ToolbarButtonPC/ToolbarButtonPC';
-import { EDUCATION_VIRTUAL_BACKGROUND_IMG_LIST } from './virtualBackgroundImgList';
-import EduStageEmptyArt from './EduStageEmptyArt';
-import EduLeaveCard from './EduLeaveCard';
-import { useAutoPlayDialog } from './hooks/useAutoPlayDialog';
+import EducationParticipantOverlay from './EducationParticipantOverlay';
+import { ClassMode, useClassroom } from './hooks/useClassroom';
 import { EDU_CLASS_EVENT_ID, useMemberNoticeSender, useSilenceAll } from '../../features/Chat/customMessage';
-import { useRoomExit } from './hooks/useRoomExit';
-import { useRoomTips } from './hooks/useRoomTips';
-import { useClassroomBoard } from './hooks/useClassroomBoard';
-import ParticipantTileEduPC from './ParticipantTileEduPC';
-import { ClassMode, useClassroom } from './classroomData';
-import ChatContextSync from '../../features/Chat/ChatButton/ChatContextSync';
+import { useChatChannel } from '../../features/Chat/useChatChannel';
 import { useParticipantPermission } from '../../features/Participants/participantData';
-import { useClassroomActions } from './classroomActions';
+import { useAutoPlayDialog } from './hooks/useAutoPlayDialog';
+import { useRoomExit } from './hooks/useRoomExit';
+import { useClassroomNotices } from './hooks/useClassroomNotices';
+import { useClassroomBoard } from './hooks/useClassroomBoard';
+import { coursewareToolbarApps, useCoursewareList } from '../../features/EduTools/CoursewareList/useCoursewareList';
 import './EducationViewPC.scss';
 
 export interface EducationViewPCProps {
   /** Accepted so every scene view shares one signature; the topbar reads the room record. */
   roomName?: string;
   onLeave?: () => void;
+  coursewareList?: CoursewareItem[];
 }
 
 const LOADING_KEYS: Partial<Record<RoomEntryPhase, string>> = {
@@ -70,20 +71,22 @@ const LOADING_KEYS: Partial<Record<RoomEntryPhase, string>> = {
 };
 
 export function EducationViewPC(props: EducationViewPCProps) {
-  const { onLeave } = props;
+  const { onLeave, coursewareList } = props;
   const { t } = useI18n();
   const { uiConfig } = useUIConfig();
 
   const { phase } = useSyncExternalStore(roomEntry.subscribe, roomEntry.getSnapshot, roomEntry.getSnapshot);
   const hostRef = useRef<RoomKitProviderExpose | null>(null);
-  const rootRef = useMemo<ElementRef>(() => ({
+  const rootRef = useRef<ElementRef>({
     get current() {
       return hostRef.current?.context.root ?? null;
     },
-  }), []);
+  }).current;
 
+  const classroom = useClassroom();
+  const { isTeacher, classMode, isShareInMain, canToggleShareInMain, teacher, students, sharer } = classroom;
   // Mounted before the join runs, so tips catch events a late joiner receives.
-  useRoomTips({ onLeave: () => onLeave?.() });
+  useClassroomNotices(classroom, { onLeave: () => onLeave?.() });
   useAutoPlayDialog();
 
   const loadingKey = LOADING_KEYS[phase];
@@ -97,7 +100,7 @@ export function EducationViewPC(props: EducationViewPCProps) {
       return;
     }
     setPassword('');
-    setPasswordErrorKey(roomEntry.passwordChallenge === 'incorrect' ? 'RoomEntry.WrongPassword' : '');
+    setPasswordErrorKey(roomEntry.isPasswordIncorrect ? 'RoomEntry.WrongPassword' : '');
   }, [phase]);
 
   function onPasswordInput(value: string | number | null) {
@@ -113,11 +116,11 @@ export function EducationViewPC(props: EducationViewPCProps) {
     roomEntry.submitPassword(password);
   }
 
-  const { canEndRoom, leaveRoom, endRoom } = useRoomExit();
+  const { leaveRoom, endRoom } = useRoomExit();
   const [leaveMenuOpen, setLeaveMenuOpen] = useState(false);
 
   /** The teacher's card ends the class or steps out; the student's card leaves or stays. */
-  const leaveCard = canEndRoom
+  const leaveCard = isTeacher
     ? {
       title: t('Education.Leave.TeacherTitle'),
       body: t('Education.Leave.TeacherBody'),
@@ -139,84 +142,64 @@ export function EducationViewPC(props: EducationViewPCProps) {
 
   /** The teacher steps out of a class that keeps running; the student just closes the card. */
   function onLeaveSecondary() {
-    if (canEndRoom) {
+    if (isTeacher) {
       void exit('leave');
       return;
     }
     setLeaveMenuOpen(false);
   }
 
-  const { isTeacher, teacher, sharer, stage, teacherTile, studentTiles, classMode } = useClassroom();
   const isSmall = classMode === ClassMode.Small;
-  const { swap } = useClassroomActions();
-  const boardOnStage = isSmall || stage.main === 'board';
   const { currentRoom } = useRoomState();
   const roomId = currentRoom?.roomId || '';
   const { isHostOrAdmin: canModerate } = useParticipantPermission();
   const { silenceAll, toggleSilenceAll } = useSilenceAll();
+
   const [chatOpen, setChatOpen] = useState(false);
-  const [chatUnread, setChatUnread] = useState(0);
+  const chatUnread = useChatChannel({
+    channel: isSmall && roomId && uiConfig.widgetVisible.RoomChatWidget !== false ? roomId : '',
+    isActive: chatOpen,
+  });
   const chatUnreadCountLabel = chatUnread > 99 ? '99+' : String(chatUnread);
   const chatUnreadLabel = !chatOpen && chatUnread > 0 ? chatUnreadCountLabel : '';
-  const [chatBox, setChatBox] = useState({ x: 0, y: 0, w: 320, h: 480 });
-  const chatBoxRef = useRef(chatBox);
-  chatBoxRef.current = chatBox;
-  const chatPanelRef = useRef<HTMLDivElement | null>(null);
-  const chatOriginRef = useRef(chatBox);
-  const chatResizeDirRef = useRef('');
-  const chatResizeDirs = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+  const [chatPosition, setChatPosition] = useState<DragContainerPosition | null>(null);
+  const [chatWidth, setChatWidth] = useState<number | null>(null);
+  const [chatHeight, setChatHeight] = useState<number | null>(null);
+  const chatResizeEdges: DragContainerEdge[] = [
+    'top', 'right', 'bottom', 'left', 'top-right', 'bottom-right', 'bottom-left', 'top-left',
+  ];
+  const CHAT_MIN_WIDTH = 280;
+  const CHAT_MIN_HEIGHT = 280;
 
-  function containChatBox(box: typeof chatBox) {
-    const w = Math.min(Math.max(box.w, 280), window.innerWidth);
-    const h = Math.min(Math.max(box.h, 280), window.innerHeight);
-    return { ...clampBox(box.x, box.y, w, h, { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }), w, h };
+  /** Docked at the bottom-right of the window. */
+  function placeChatDefault(): void {
+    const w = Math.min(320, window.innerWidth - 24);
+    const h = Math.min(window.innerHeight * 0.68, 560);
+    setChatWidth(w);
+    setChatHeight(h);
+    setChatPosition({
+      x: Math.max(0, window.innerWidth - w - 10),
+      y: Math.max(0, window.innerHeight - h - 66),
+    });
   }
 
   useEffect(() => {
-    setChatOpen(false);
-    setChatUnread(0);
-    if (!isSmall) return undefined;
-    const w = Math.min(320, window.innerWidth - 24);
-    const h = Math.min(window.innerHeight * 0.68, 560);
-    setChatBox({ w, h, x: Math.max(0, window.innerWidth - w - 10), y: Math.max(0, window.innerHeight - h - 66) });
-    const fitChat = () => setChatBox(box => containChatBox(box));
-    window.addEventListener('resize', fitChat);
-    return () => window.removeEventListener('resize', fitChat);
-  }, [isSmall, roomId]);
+    if (!isSmall) {
+      setChatOpen(false);
+      return;
+    }
+    placeChatDefault();
+    // Only the class mode decides: the same room keeps its docked chat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSmall]);
 
-  const chatDragTarget = useMemo(() => ({ get current() {
-    return chatPanelRef.current;
-  } }), [phase]);
-  const { isDragging: chatDragging } = useDrag(chatDragTarget, {
-    handle: (event) => {
-      const target = event.target as HTMLElement;
-      chatResizeDirRef.current = target.closest('[data-dir]')?.getAttribute('data-dir') || '';
-      return !!chatResizeDirRef.current || (!!target.closest('.education-float-chat-bar') && !target.closest('button, label'));
-    },
-    onStart: () => {
-      chatOriginRef.current = { ...chatBoxRef.current };
-    },
-    onDrag: ({ dx, dy }) => {
-      const origin = chatOriginRef.current;
-      const dir = chatResizeDirRef.current;
-      if (!dir) {
-        setChatBox(containChatBox({ ...origin, x: origin.x + dx, y: origin.y + dy }));
-        return;
-      }
-      const right = origin.x + origin.w;
-      const bottom = origin.y + origin.h;
-      let { w, h } = origin;
-      if (dir.includes('e') || dir.includes('w')) w += dir.includes('w') ? -dx : dx;
-      if (dir.includes('s') || dir.includes('n')) h += dir.includes('n') ? -dy : dy;
-      w = Math.min(Math.max(w, Math.min(280, window.innerWidth)), dir.includes('w') ? right : window.innerWidth - origin.x);
-      h = Math.min(Math.max(h, Math.min(280, window.innerHeight)), dir.includes('n') ? bottom : window.innerHeight - origin.y);
-      setChatBox(containChatBox({ x: dir.includes('w') ? right - w : origin.x, y: dir.includes('n') ? bottom - h : origin.y, w, h }));
-    },
-  });
-
+  /** The design toasts the operator on every class-wide silence flip that landed. */
   async function onToggleSilenceAll() {
-    await toggleSilenceAll();
-    TUIToast.success(t(silenceAll ? 'Education.Settings.ChatOnSelf' : 'Education.Settings.ChatOffSelf'));
+    const next = !silenceAll;
+    if (!await toggleSilenceAll()) {
+      return;
+    }
+    TUIToast.success(t(next ? 'Education.Settings.ChatOffSelf' : 'Education.Settings.ChatOnSelf'));
   }
   const {
     failed: boardFailed,
@@ -224,15 +207,21 @@ export function EducationViewPC(props: EducationViewPCProps) {
     shareButton,
     retry: retryBoard,
     toggleScreenShare,
-  } = useClassroomBoard(boardOnStage, rootRef);
+  } = useClassroomBoard(classroom, rootRef);
+  const [coursewareOpen, setCoursewareOpen] = useState(false);
+  const {
+    rows: coursewareRows,
+    open: openCourseware,
+    addUploads,
+  } = useCoursewareList(coursewareList ?? []);
   const { fullscreen, toggle: toggleFullscreen } = useFullscreen(rootRef);
 
   // Classroom events ride the chat group; wire them at view level.
   useMemberNoticeSender(EDU_CLASS_EVENT_ID);
-  const teacherId = teacher?.userId || '';
 
+  /** Keyed on the room owner, so the teacher's earlier lines keep the tag while they are away. */
   function isTeacherMessage(message: { from?: { userID?: string } }) {
-    return Boolean(message.from?.userID) && message.from?.userID === teacherId;
+    return Boolean(message.from?.userID) && message.from?.userID === currentRoom?.roomOwner?.userId;
   }
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -244,7 +233,7 @@ export function EducationViewPC(props: EducationViewPCProps) {
     setSettingsOpen(true);
   }
 
-  const swapLabel = t(boardOnStage ? 'Education.SwapBoard' : 'Education.SwapMain');
+  const swapLabel = t(isShareInMain ? 'Education.SwapBoard' : 'Education.SwapMain');
 
   return (
     <RoomKitProvider ref={hostRef} className="education-root" scene="education">
@@ -269,6 +258,14 @@ export function EducationViewPC(props: EducationViewPCProps) {
                       loading={shareButton.loading}
                       notice={shareButton.notice}
                       onClick={toggleScreenShare}
+                    />
+                  )}
+                  {isTeacher && (
+                    <ToolbarButtonPC
+                      label={t('Education.Courseware.Title')}
+                      icon={IconCloud}
+                      active={coursewareOpen}
+                      onClick={() => setCoursewareOpen(true)}
                     />
                   )}
                 </div>
@@ -299,14 +296,23 @@ export function EducationViewPC(props: EducationViewPCProps) {
                       padded={false}
                       onUpdateOpen={setLeaveMenuOpen}
                       contentSlot={(
-                        <EduLeaveCard
-                          title={leaveCard.title}
-                          body={leaveCard.body}
-                          secondaryText={leaveCard.secondary}
-                          confirmText={leaveCard.confirm}
-                          onSecondary={onLeaveSecondary}
-                          onConfirm={() => exit(canEndRoom ? 'end' : 'leave')}
-                        />
+                        /* Views own the exit flow: the teacher's secondary steps out, the student's just closes. */
+                        <section className="education-leave-card" role="dialog" aria-label={leaveCard.title}>
+                          <h3 className="education-leave-card-title">
+                            {leaveCard.title}
+                          </h3>
+                          <p className="education-leave-card-body">
+                            {leaveCard.body}
+                          </p>
+                          <div className="education-leave-card-actions">
+                            <TUIButton size="sm" onClick={onLeaveSecondary}>
+                              {leaveCard.secondary}
+                            </TUIButton>
+                            <TUIButton variant="danger" size="sm" onClick={() => exit(isTeacher ? 'end' : 'leave')}>
+                              {leaveCard.confirm}
+                            </TUIButton>
+                          </div>
+                        </section>
                       )}
                     >
                       <TUITooltip content={t('Education.Leave')} disabled={leaveMenuOpen} placement="bottom">
@@ -332,13 +338,29 @@ export function EducationViewPC(props: EducationViewPCProps) {
               {isSmall && (
                 <section className="education-stage-strip">
                   <div className="education-stage-strip-track">
-                    <ParticipantTileEduPC tile={teacherTile} tileRole="thumb" inStrip />
-                    {studentTiles.map(tile => <ParticipantTileEduPC key={tile.participant?.userId} tile={tile} tileRole="thumb" inStrip trophyLanding={tile.participant?.userId} />)}
+                    <div className="education-tile">
+                      <RoomParticipantView participant={teacher} streamType={VideoStreamType.Camera} lazyLoad={{ enable: false }}>
+                        <EducationParticipantOverlay participant={teacher} role="teacher" faceSize={32} showSpeakingHalo />
+                      </RoomParticipantView>
+                    </div>
+                    {students.map(student => (
+                      <div key={student.userId} className="education-tile" data-trophy-landing={student.userId}>
+                        <RoomParticipantView participant={student} streamType={VideoStreamType.Camera} lazyLoad={{ enable: false }}>
+                          <EducationParticipantOverlay
+                            participant={student}
+                            role="student"
+                            faceSize={32}
+                            viewerIsTeacher={isTeacher}
+                            showSpeakingHalo
+                          />
+                        </RoomParticipantView>
+                      </div>
+                    ))}
                   </div>
                 </section>
               )}
-              <section className={['education-slot', boardOnStage ? 'is-main' : 'is-side'].join(' ')}>
-                <div className="education-board" data-tile-role={boardOnStage ? 'stage' : 'thumb'}>
+              <section className={['education-slot', isSmall || isShareInMain ? 'is-main' : 'is-side'].join(' ')}>
+                <div className="education-board">
                   {sharer && (
                     <>
                       <div className="education-board-stream">
@@ -356,9 +378,9 @@ export function EducationViewPC(props: EducationViewPCProps) {
                           <span className="education-board-live-text">{t('RoomView.SharingScreen')}</span>
                         </span>
                       )}
-                      {isTeacher && boardOnStage && uiConfig.widgetVisible.AnnotationWidget !== false && (
+                      {isTeacher && isShareInMain && uiConfig.widgetVisible.AnnotationWidget !== false && (
                         <div className="education-board-actions">
-                          <AnnotationButton participant={sharer} streamType={VideoStreamType.Screen} />
+                          <AnnotationButton participant={sharer} streamType={VideoStreamType.Screen} toolBarApps={coursewareToolbarApps} />
                         </div>
                       )}
                     </>
@@ -373,7 +395,8 @@ export function EducationViewPC(props: EducationViewPCProps) {
                   )}
                   {!sharer && !boardFailed && (
                     <div className="education-board-empty">
-                      <EduStageEmptyArt />
+                      {/* The art lives in the base icon pack; this view only sizes it. */}
+                      <IconEduStageEmpty className="edu-stage-empty-art" />
                       <span className="education-board-empty-text">{t('Education.StageEmpty')}</span>
                     </div>
                   )}
@@ -381,32 +404,50 @@ export function EducationViewPC(props: EducationViewPCProps) {
               </section>
 
               {!isSmall && (
-                <section className={['education-slot', boardOnStage ? 'is-side' : 'is-main'].join(' ')}>
-                  <ParticipantTileEduPC tile={teacherTile} tileRole={boardOnStage ? 'thumb' : 'stage'} />
+                <section className={['education-slot', isShareInMain ? 'is-side' : 'is-main'].join(' ')}>
+                  <div className="education-tile">
+                    <RoomParticipantView
+                      participant={teacher}
+                      streamType={VideoStreamType.Camera}
+                      fillMode={isShareInMain ? FillMode.Fill : FillMode.Fit}
+                      lazyLoad={{ enable: false }}
+                    >
+                      <EducationParticipantOverlay participant={teacher} role="teacher" faceSize={isShareInMain ? 72 : 120} />
+                    </RoomParticipantView>
+                  </div>
                 </section>
               )}
 
-              {!isSmall && stage.canSwap && (
+              {!isSmall && canToggleShareInMain && (
                 <button
                   className="education-swap"
                   type="button"
                   title={swapLabel}
                   aria-label={swapLabel}
-                  onClick={() => swap()}
+                  onClick={() => classroom.toggleShareInMain()}
                 >
                   <IconEduSwap size={14} />
                 </button>
               )}
 
-              {!isSmall && studentTiles[0] && (
-                <section className="education-slot is-student" data-trophy-landing={studentTiles[0].participant?.userId || ''}>
-                  <ParticipantTileEduPC tile={studentTiles[0]} tileRole="thumb" />
+              {!isSmall && (
+                <section className="education-slot is-student" data-trophy-landing={students[0]?.userId || ''}>
+                  <div className="education-tile">
+                    <RoomParticipantView participant={students[0]} streamType={VideoStreamType.Camera} lazyLoad={{ enable: false }}>
+                      <EducationParticipantOverlay
+                        participant={students[0]}
+                        role="student"
+                        faceSize={72}
+                        viewerIsTeacher={isTeacher}
+                      />
+                    </RoomParticipantView>
+                  </div>
                 </section>
               )}
 
               {!isSmall && uiConfig.widgetVisible.RoomChatWidget !== false && (
                 <section className="education-chat">
-                  <RoomChatPC
+                  <RoomChat
                     className="education-chat-body"
                     isHideOperator
                     isHideTimestamp
@@ -427,39 +468,96 @@ export function EducationViewPC(props: EducationViewPCProps) {
               )}
             </main>
 
+            {/* small: the class chat floats. The bar carries the title and mute-all;
+                the notice card stays inside the chat panel. */}
             {isSmall && uiConfig.widgetVisible.RoomChatWidget !== false && (
               <>
-                <button className={['education-float-chat-fab', chatOpen ? 'is-open' : ''].join(' ')} type="button" aria-expanded={chatOpen} aria-label={t('Education.ChatTitle')} onClick={() => setChatOpen(!chatOpen)}>
+                <button
+                  className={['education-float-chat-fab', chatOpen ? 'is-open' : ''].join(' ')}
+                  type="button"
+                  aria-expanded={chatOpen}
+                  aria-label={t('Education.ChatTitle')}
+                  onClick={() => setChatOpen(!chatOpen)}
+                >
                   <IconChat size={18} />
                   {chatUnreadLabel && <em className="education-float-chat-badge">{chatUnreadLabel}</em>}
                 </button>
-                {roomId && <ChatContextSync channel={roomId} isActive={chatOpen} isShowMemberNotice onUnreadChange={setChatUnread} />}
+                <TUIDragContainer
+                  className="education-float-chat"
+                  style={{ display: chatOpen ? undefined : 'none' }}
+                  boundary="window"
+                  handle=".education-float-chat-bar"
+                  ignore="button, a, label, input, textarea, select, [data-drag-ignore]"
+                  edges={chatResizeEdges}
+                  minWidth={CHAT_MIN_WIDTH}
+                  minHeight={CHAT_MIN_HEIGHT}
+                  padding={0}
+                  resettable={false}
+                  pinnable={false}
+                  position={chatPosition}
+                  width={chatWidth}
+                  height={chatHeight}
+                  onPositionChange={setChatPosition}
+                  onWidthChange={setChatWidth}
+                  onHeightChange={setChatHeight}
+                >
+                  <header className="education-float-chat-bar">
+                    <div className="education-float-chat-bar-lead">
+                      <strong className="education-float-chat-bar-title">{t('Education.ChatTitle')}</strong>
+                    </div>
+                    {canModerate && (
+                      <label className="education-float-chat-bar-silence">
+                        <span>{t('Education.Chat.SilenceAll')}</span>
+                        <TUISwitch size="sm" modelValue={silenceAll} onChange={onToggleSilenceAll} />
+                      </label>
+                    )}
+                    <button
+                      className="education-float-chat-close"
+                      type="button"
+                      aria-label={t('Education.Chat.Close')}
+                      onClick={() => setChatOpen(false)}
+                    >
+                      <IconClose size={12} />
+                    </button>
+                  </header>
+                  <RoomChat
+                    className="education-float-chat-body"
+                    isActive={chatOpen}
+                    isHideOperator
+                    isHideTimestamp
+                    isHighlightOwner
+                    isShowMemberNotice
+                    isShowNotice
+                    canEditNotice={canModerate}
+                    isShowNewMessages
+                    placeholder={t('Education.Chat.Placeholder')}
+                    metaSlot={({ message }) => (isTeacherMessage(message)
+                      ? <span className="education-chat-teacher-tag">{t('Education.Teacher')}</span>
+                      : null)}
+                  />
+                </TUIDragContainer>
               </>
             )}
-            <div ref={chatPanelRef} className={['education-float-chat', chatDragging ? 'is-dragging' : ''].join(' ')} style={{ display: isSmall && chatOpen && phase === 'idle' && uiConfig.widgetVisible.RoomChatWidget !== false ? undefined : 'none', left: chatBox.x, top: chatBox.y, width: chatBox.w, height: chatBox.h }}>
-              {chatResizeDirs.map(dir => <div key={dir} className="education-float-chat-resize" data-dir={dir} />)}
-              <header className="education-float-chat-bar">
-                <div className="education-float-chat-bar-lead"><strong className="education-float-chat-bar-title">{t('Education.ChatTitle')}</strong></div>
-                {canModerate && (
-                  <label className="education-float-chat-bar-silence">
-                    <span>{t('Education.Chat.SilenceAll')}</span>
-                    <TUISwitch size="sm" modelValue={silenceAll} onChange={onToggleSilenceAll} />
-                  </label>
-                )}
-                <button className="education-float-chat-close" type="button" aria-label={t('Education.Chat.Close')} onClick={() => setChatOpen(false)}><IconClose size={12} /></button>
-              </header>
-              {isSmall && <RoomChatPC className="education-float-chat-body" isActive={chatOpen} isHideOperator isHideTimestamp isHighlightOwner isShowMemberNotice isShowNotice canEditNotice={canModerate} isShowNewMessages placeholder={t('Education.Chat.Placeholder')} metaSlot={({ message }) => isTeacherMessage(message) ? <span className="education-chat-teacher-tag">{t('Education.Teacher')}</span> : null} />}
-            </div>
 
             <SettingsDialogPC
               open={settingsOpen}
               activeTab={settingsTab}
               hiddenItems={isTeacher ? ['theme'] : ['theme', 'share']}
-              virtualBackgroundImgList={EDUCATION_VIRTUAL_BACKGROUND_IMG_LIST}
               onSelect={setSettingsTab}
               onClose={() => setSettingsOpen(false)}
             />
             <EduRoster open={rosterOpen} onUpdateOpen={setRosterOpen} showMuteAll={isSmall} />
+            {isTeacher && (
+              <CoursewareList
+                open={coursewareOpen}
+                rows={coursewareRows}
+                onUpdateOpen={setCoursewareOpen}
+                onOpenCourseware={(row) => {
+                  void openCourseware(row);
+                }}
+                onUpload={addUploads}
+              />
+            )}
             {/* Scene-wide: the celebration plays even while the roster is closed. */}
             <Trophy />
           </>

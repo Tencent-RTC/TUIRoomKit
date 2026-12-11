@@ -6,7 +6,6 @@
       'chat-message-recalled': isRecalled,
       'chat-message-notice': !isRecalled && bubbleKind === 'notice',
       'chat-message-self': !isRecalled && bubbleKind !== 'notice' && message.isSentBySelf,
-      'chat-message-owner': !isRecalled && bubbleKind !== 'notice' && isOwnerMessage,
     }"
   >
     <template v-if="isRecalled">
@@ -61,6 +60,7 @@
               :disabled="visibleActions.length === 0"
               :placement="message.isSentBySelf ? 'bottom-end' : 'bottom-start'"
               :offset="2"
+              fit-content
               trigger="manual"
               contextmenu
               @command="onActionCommand"
@@ -168,13 +168,10 @@ const props = withDefaults(defineProps<{
   mobile?: boolean;
   /** Hides the message timestamp. */
   isHideTimestamp?: boolean;
-  /** Tints the room owner's bubbles with the self-message accent. */
-  isHighlightOwner?: boolean;
 }>(), {
   actions: () => [],
   mobile: false,
   isHideTimestamp: false,
-  isHighlightOwner: false,
 });
 
 const {
@@ -183,7 +180,6 @@ const {
   recalledText,
   senderAvatar,
   senderName,
-  isOwnerMessage,
   timeText,
   isFailed,
   isSending,
@@ -208,6 +204,8 @@ const {
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as *;
+
 .chat-message {
   display: flex;
   flex-direction: row;
@@ -240,10 +238,14 @@ const {
   align-items: flex-end;
 }
 
-.chat-message-recalled {
+.chat-message-recalled,
+.chat-message-notice {
   gap: 0;
   align-items: center;
   justify-content: center;
+}
+
+.chat-message-recalled {
   padding: 8px 0;
   font-size: var(--rk-fs-sm);
   line-height: var(--rk-lh-sm, 16px);
@@ -251,9 +253,6 @@ const {
 }
 
 .chat-message-notice {
-  gap: 0;
-  align-items: center;
-  justify-content: center;
   padding: 4px 0;
 }
 
@@ -284,14 +283,13 @@ const {
 }
 
 .chat-message-name {
+  @include ellipsis;
+
   max-width: 200px;
-  overflow: hidden;
   font-size: var(--rk-fs-sm);
   font-weight: 600;
   line-height: var(--rk-lh-sm, 16px);
   color: var(--rk-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .chat-message-time {
@@ -328,12 +326,6 @@ const {
   max-width: calc(100% - 20px);
 }
 
-.chat-message-hit :deep(.rk-dropdown-anchor) {
-  display: inline-flex;
-  max-width: 100%;
-  vertical-align: top;
-}
-
 .chat-message-self .chat-message-row {
   justify-content: flex-end;
 }
@@ -349,17 +341,9 @@ const {
 }
 
 .chat-message-fail {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  padding: 0;
+  @include icon-button(16px);
+
   color: var(--rk-danger);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
 }
 
 .chat-message-bubble {
@@ -385,14 +369,6 @@ const {
   background: var(--rk-bubble-self-bg);
   border-radius: 12px;
   border-top-right-radius: 4px;
-}
-
-/* Owner-highlighted bubbles share the self-message tint but keep the
- * other-side radius, so the owner stands out while staying left-aligned. */
-.chat-message-owner .chat-message-bubble-text,
-.chat-message-owner .chat-message-bubble-unknown {
-  color: var(--rk-bubble-self-fg);
-  background: var(--rk-bubble-self-bg);
 }
 
 .chat-message-text {
@@ -436,19 +412,11 @@ const {
 }
 
 .chat-file-download {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
+  @include icon-button(24px);
+
   margin-left: auto;
   color: var(--rk-text-secondary);
   pointer-events: none;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   opacity: 0;
 }
 
@@ -465,12 +433,11 @@ const {
 }
 
 .chat-file-name {
-  overflow: hidden;
+  @include ellipsis;
+
   font-size: var(--rk-fs-md);
   line-height: var(--rk-lh-md, 18px);
   color: var(--rk-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .chat-file-size {
@@ -534,12 +501,6 @@ const {
   max-width: none;
 }
 
-.chat-message-mobile .chat-message-hit :deep(.rk-dropdown-anchor) {
-  display: flex;
-  min-width: 0;
-  max-width: none;
-}
-
 .chat-message-mobile .chat-message-bubble {
   flex: 0 1 auto;
   width: auto;
@@ -563,6 +524,13 @@ const {
    font (16px) raises a ~19px strut taller than the inner span's 16px. */
 .rk-scene-education .chat-message {
   padding-top: 14px;
+}
+
+/* Classroom rows keep a single 14px rhythm (views-edu .rk-chat-msg has one
+   margin, not two): the mobile bottom inset must not double the scene's
+   top inset, so only the top padding stays. */
+.rk-scene-education .chat-message-mobile {
+  padding-bottom: 0;
 }
 
 .rk-scene-education .chat-message-body {
@@ -589,21 +557,8 @@ const {
   border-radius: 12px;
 }
 
-.chat-message-mobile.chat-message-owner .chat-message-bubble-text,
-.chat-message-mobile.chat-message-owner .chat-message-bubble-unknown {
-  color: var(--rk-h5-bubble-self-fg);
-  background: var(--rk-h5-bubble-self-bg);
-}
-
 /* Classroom bubbles keep one square corner on the speaker's side
-   (views-edu [classroom] .rk-chat-msg-body). A teacher's message stays
-   left-aligned, so it keeps that corner and only takes the accent wash. */
-.rk-scene-education .chat-message-mobile .chat-message-bubble-text,
-.rk-scene-education .chat-message-mobile .chat-message-bubble-unknown {
-  padding: 9px 12px;
-  border-radius: 5px 16px 16px;
-}
-
+   (views-edu [classroom] .rk-chat-msg-body). */
 .rk-scene-education .chat-message-mobile.chat-message-self .chat-message-bubble-text,
 .rk-scene-education .chat-message-mobile.chat-message-self .chat-message-bubble-unknown {
   border-radius: 16px 5px 16px 16px;

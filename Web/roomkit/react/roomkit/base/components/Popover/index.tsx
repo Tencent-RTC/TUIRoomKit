@@ -18,6 +18,11 @@ export interface TUIPopoverProps {
   reference?: HTMLElement | null;
   /** Set to false to let the content own its padding and width */
   padded?: boolean;
+  /**
+   * Drops the float chrome (fill, border, radius, shadow, padding) so the content
+   * draws its own card. Not combined with `showArrow`.
+   */
+  unstyled?: boolean;
   children?: ReactNode;
   contentSlot?: ReactNode;
   onUpdateOpen?: (open: boolean) => void;
@@ -33,6 +38,7 @@ export function TUIPopover(props: TUIPopoverProps) {
     disabled,
     reference,
     padded = true,
+    unstyled = false,
     children,
     contentSlot,
     onUpdateOpen,
@@ -160,7 +166,12 @@ export function TUIPopover(props: TUIPopoverProps) {
         ? createPortal(
           <div
             ref={floatingRef}
-            className={['rk-float rk-popover', !padded ? 'rk-popover-flush' : '', showArrow ? 'has-arrow' : ''].filter(Boolean).join(' ')}
+            className={[
+              'rk-float rk-popover',
+              !padded ? 'rk-popover-flush' : '',
+              unstyled ? 'rk-popover-unstyled' : '',
+              showArrow ? 'has-arrow' : '',
+            ].filter(Boolean).join(' ')}
             data-placement={placement}
             style={{
               left: `${x}px`,

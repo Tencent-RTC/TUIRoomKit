@@ -4,6 +4,26 @@
 
 ---
 
+## [7.2.0] - 2026-12-11
+
+### Added
+
+- Added the `DeviceDetect` export and the `DeviceDetectEnterPreference` type, so hosts can check the camera, microphone, and speaker on their own pre-join page and pass the result to `createAndJoin` / `join` as `mediaPreference`.
+
+### Changed
+
+- Upgraded `tuikit-atomicx-react` to 6.5.0 and `@tencentcloud/tuiroom-engine-js` to 4.3.6 (`trtc-cloud-js-sdk` 2.16.1).
+- The default publishing bitrate for screen sharing and the whiteboard is now 3000 kbps.
+- The education pre-class device check moved to the host's pre-join page and no longer pops up again after entering the class; `mediaPreference` now applies to every scene.
+- Aligned the education UI on PC and H5, including participant badges and side panel styles.
+- The participant button no longer shows a badge when the count is 0; screen sharing now checks whether sharing is allowed before it starts.
+
+### Fixed
+
+- Fixed annotations binding to the hidden shared view in PC mini-window mode by unmounting the main stage while minimized.
+- Fixed the black background showing in the `RoomParticipantView` video container.
+- Fixed the misplaced dropdown in device detection.
+
 ## [7.1.0] - 2026-11-17
 
 ### Added

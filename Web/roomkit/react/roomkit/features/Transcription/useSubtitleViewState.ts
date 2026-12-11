@@ -2,25 +2,19 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { getPlatform } from '@tencentcloud/universal-api';
 import { useRoomState } from 'tuikit-atomicx-react/room';
 import { TUIToast } from '../../base';
+import type { DragContainerPosition } from '../../base';
 import { t } from '../../i18n';
 import { DEFAULT_CAPTION_FONT_SIZE } from './constants';
 import type { CaptionFontSize } from './constants';
 
-export interface CaptionDockPosition {
-  x: number;
-  y: number;
-  /** Restored after remount so a bottom-pinned dock keeps growing upward. */
-  pinnedToBottom?: boolean;
-  /** Sticky gap from the stage bottom; not reduced when the toolbar hides. */
-  bottomOffset?: number;
-}
+export type { DragContainerPosition } from '../../base';
 
 interface SubtitleViewState {
   capViewOpen: boolean;
   emptyDismissed: boolean;
   showTrans: boolean;
   fontSize: CaptionFontSize;
-  dockPosition: CaptionDockPosition | null;
+  dockPosition: DragContainerPosition | null;
   dockWidth: number | null;
   isIdle: boolean;
   enableHintVisible: boolean;
@@ -93,7 +87,7 @@ export function setFontSize(fontSize: CaptionFontSize) {
   patch({ fontSize });
 }
 
-export function setDockPosition(dockPosition: CaptionDockPosition | null) {
+export function setDockPosition(dockPosition: DragContainerPosition | null) {
   patch({ dockPosition });
 }
 

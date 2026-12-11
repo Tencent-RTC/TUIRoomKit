@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DeviceError, useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
-import { TUIToast, t, useUIConfig } from '../../../base';
+import { t, useUIConfig } from '../../../base';
 import type { ElementRef } from '../../../base/headless/types';
 import { roomEntry } from '../../../core/session';
+import { coursewareBoardConfig, coursewareToolbarApps } from '../../../features/EduTools/CoursewareList/useCoursewareList';
 import { useWhiteboardState } from '../../../features/Whiteboard/WhiteboardState';
 import { useScreenShare } from '../../../features/ScreenShare/useScreenShare';
-import { useClassroom } from '../classroomData';
 import { toastRoomError } from '../../../utils/roomError';
+import type { Classroom } from './useClassroom';
 
 export interface BoardOpenState {
   inRoom: boolean;
@@ -35,69 +36,46 @@ function readBoardSurface(root: HTMLElement | null): string | undefined {
 }
 
 /**
- * Every classroom board rule, mounted once per classroom view:
- * - Teacher: the board opens on entry and comes back whenever a screen share ends. The board
- *   and a screen share hold the same share slot, so sharing the screen closes the board first.
- * - Student: draws on the teacher's share while the teacher allows it. A revoke only turns the
- *   annotation read-only, so a later grant can still erase the strokes drawn before.
- * - Both: the board is read-only, toolbar hidden, while it sits in the side seat.
- *
- * `boardOnStage` reports whether this view shows the board in the main area; both PC and
- * H5 pass the class-wide swap state, so a swapped board goes read-only on every view.
- * `root` is the scene's RoomKitProvider root, read for the board color.
+ * Teacher: the board opens on entry and comes back whenever a screen share ends. The board
+ * and a screen share hold the same share slot, so sharing the screen closes the board first.
  */
-export function useClassroomBoard(
-  boardOnStage: boolean,
-  root: ElementRef,
-  /** False when a custom toolbar replaces the SDK's built-in one, e.g. the H5 classroom dock. */
-  builtinToolbar = true,
-) {
+function useTeacherBoard(classroom: Classroom, root: ElementRef, builtinToolbar: boolean) {
   const { phase } = useSyncExternalStore(roomEntry.subscribe, roomEntry.getSnapshot, roomEntry.getSnapshot);
   const { currentRoom } = useRoomState();
-  const { loginUserInfo } = useLoginState();
-  const { isTeacher, selfBoardAuthorized, sharer, authNotice } = useClassroom();
-  const {
-    isAnnotationOn,
-    isSessionActive,
-    playingSharerId,
-    startWhiteboard,
-    startAnnotation,
-    stopAnnotation,
-    setInteractive,
-  } = useWhiteboardState();
+  const { isSessionActive, startWhiteboard } = useWhiteboardState();
   const { uiConfig } = useUIConfig();
   const { holder, isBusy, startScreenShare, stopScreenShare } = useScreenShare();
   const { screenLastError } = useDeviceState();
-  const roomId = currentRoom?.roomId;
 
   const [failed, setFailed] = useState(false);
-  // Effects that run after an await read the latest render here.
-  const latestRef = useRef({ theme: uiConfig.theme, isAnnotationOn });
-  latestRef.current = { theme: uiConfig.theme, isAnnotationOn };
+  /** The share slot holds the teacher's own screen, not the board. */
+  const isScreenSharing = holder === 'local-screen';
+  // The open runs after an await-free render, but the theme is read as it stands when it fires.
+  const themeRef = useRef(uiConfig.theme);
+  themeRef.current = uiConfig.theme;
 
-  useEffect(() => {
-    setFailed(false);
-  }, [roomId]);
-
-  const open = shouldOpenBoard({
-    inRoom: phase === 'idle' && !!roomId,
-    isTeacher,
+  const shouldOpen = shouldOpenBoard({
+    inRoom: phase === 'idle' && !!currentRoom?.roomId,
+    isTeacher: classroom.isTeacher,
     sharing: holder !== 'none',
     sessionActive: isSessionActive,
     // Any slot operation, including the gap inside a board-to-screen handoff when the slot is briefly free.
     switching: isBusy,
     failed,
   });
+
   useEffect(() => {
-    if (!open) {
+    if (!shouldOpen) {
       return;
     }
     void (async () => {
       try {
         await startWhiteboard({
           backgroundColor: readBoardSurface(root.current),
-          theme: latestRef.current.theme,
+          theme: themeRef.current,
           builtinToolbar,
+          toolBarApps: coursewareToolbarApps,
+          config: coursewareBoardConfig,
         });
       } catch (error) {
         console.error('[RoomKit.education] Failed to open the whiteboard:', error);
@@ -106,13 +84,7 @@ export function useClassroomBoard(
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  const isInteractive = boardOnStage && (isTeacher || selfBoardAuthorized);
-  useEffect(() => {
-    void setInteractive(isInteractive);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInteractive]);
+  }, [shouldOpen]);
 
   /** Clearing the failure lets the effect open the board again. */
   function retry() {
@@ -121,69 +93,110 @@ export function useClassroomBoard(
 
   /** The share slot closes the board itself once the user confirms the screen share. */
   async function toggleScreenShare() {
-    await (holder === 'local-screen' ? stopScreenShare() : startScreenShare());
+    await (isScreenSharing ? stopScreenShare() : startScreenShare());
   }
-
-  const selfId = loginUserInfo?.userId ?? '';
-  const sharerId = sharer?.userId;
-  // The student can hold an annotation on the teacher's share, drawing or not.
-  // The sharer's row turns on before its stream plays, and a stale row never plays.
-  const canAnnotate = !isTeacher && !!sharerId && sharerId !== selfId && playingSharerId === sharerId;
-
-  /** A failed start is not retried until the permission, the share or its playback changes. */
-  const blockedRef = useRef(false);
-  useEffect(() => {
-    blockedRef.current = false;
-  }, [canAnnotate, selfBoardAuthorized, sharerId]);
-
-  // A grant starts the session and a revoke leaves it running read-only: a new session cannot
-  // erase the strokes of an earlier one. The session also follows the share: a board swapped for
-  // a screen share ends the annotation while the permission stays on, so it restarts on the new share.
-  useEffect(() => {
-    const isStarting = canAnnotate && selfBoardAuthorized && !isSessionActive && !blockedRef.current;
-    void (async () => {
-      try {
-        if (isStarting) {
-          // Set before the await: a failed start flips the session back first and re-runs this.
-          blockedRef.current = true;
-          await startAnnotation({ theme: latestRef.current.theme, builtinToolbar });
-          blockedRef.current = false;
-        } else if (!canAnnotate && latestRef.current.isAnnotationOn) {
-          await stopAnnotation();
-        }
-      } catch (error) {
-        console.warn('[RoomKit.education] Board annotation failed:', error);
-        // `blockedRef` keeps a failed start from retrying, so this toasts once per grant.
-        if (isStarting) {
-          toastRoomError(error, { fallback: 'Whiteboard.AnnotationStartFailed' });
-        }
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canAnnotate, selfBoardAuthorized, isSessionActive]);
-
-  useEffect(() => {
-    if (authNotice) {
-      TUIToast.info(t(authNotice.on ? 'Education.AuthOnSelf' : 'Education.AuthOffSelf', { operatorName: t('Education.Teacher') }));
-    }
-    // Only a new notice toasts; the name is read as it stands then.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authNotice]);
 
   /** The teacher's topbar share control. */
   const shareButton = {
-    label: t(holder === 'local-screen' ? 'ScreenShare.StopConfirm' : 'ScreenShare.Share'),
-    active: holder === 'local-screen',
+    label: t(isScreenSharing ? 'ScreenShare.StopConfirm' : 'ScreenShare.Share'),
+    active: isScreenSharing,
     loading: isBusy,
     notice: screenLastError !== DeviceError.NoError,
   };
 
   return {
     failed,
-    /** The share slot holds the teacher's own screen, not the board. */
-    isScreenSharing: holder === 'local-screen',
+    isScreenSharing,
     shareButton,
     retry,
     toggleScreenShare,
   };
+}
+
+/**
+ * Where this client's own start of the annotation stands. The running session itself is
+ * the SDK's `isSessionActive`; this only stops a failed start from being retried in a loop.
+ */
+type AnnotationStartState = 'idle' | 'starting' | 'failed';
+
+/**
+ * Student: draws on the teacher's share while the teacher allows it. A grant starts the
+ * session and a revoke leaves it running read-only: a new session cannot erase the strokes
+ * of an earlier one. The session also follows the share: a board swapped for a screen share
+ * ends the annotation while the permission stays on, so it restarts on the new share.
+ */
+function useStudentAnnotation(classroom: Classroom, builtinToolbar: boolean) {
+  const { loginUserInfo } = useLoginState();
+  const { isAnnotationOn, isSessionActive, playingSharerId, startAnnotation, stopAnnotation } = useWhiteboardState();
+  const { uiConfig } = useUIConfig();
+  const { isTeacher, isSelfDrawingAllowed, sharer } = classroom;
+
+  const selfId = loginUserInfo?.userId ?? '';
+  const sharerId = sharer?.userId;
+  /** The student can hold an annotation on the teacher's share, drawing or not. */
+  // The sharer's row turns on before its stream plays, and a stale row never plays.
+  const canAnnotate = !isTeacher && !!sharerId && sharerId !== selfId && playingSharerId === sharerId;
+
+  const startStateRef = useRef<AnnotationStartState>('idle');
+  // Effects that run after an await read the latest render here.
+  const latestRef = useRef({ theme: uiConfig.theme, isAnnotationOn });
+  latestRef.current = { theme: uiConfig.theme, isAnnotationOn };
+
+  // A change of permission, share or playback earns a fresh attempt.
+  useEffect(() => {
+    startStateRef.current = 'idle';
+  }, [canAnnotate, isSelfDrawingAllowed, sharerId]);
+
+  useEffect(() => {
+    void (async () => {
+      if (canAnnotate && isSelfDrawingAllowed && !isSessionActive && startStateRef.current === 'idle') {
+        // Marked before the await: a failed start flips the session back first and re-runs this effect.
+        startStateRef.current = 'starting';
+        try {
+          await startAnnotation({ theme: latestRef.current.theme, builtinToolbar, toolBarApps: coursewareToolbarApps });
+          startStateRef.current = 'idle';
+        } catch (error) {
+          console.warn('[RoomKit.education] Board annotation failed:', error);
+          // A change that landed during the attempt has already earned the next one.
+          if (startStateRef.current === 'starting') {
+            startStateRef.current = 'failed';
+          }
+          toastRoomError(error, { fallback: 'Whiteboard.AnnotationStartFailed' });
+        }
+        return;
+      }
+      if (!canAnnotate && latestRef.current.isAnnotationOn) {
+        try {
+          await stopAnnotation();
+        } catch (error) {
+          console.warn('[RoomKit.education] Board annotation failed:', error);
+        }
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canAnnotate, isSelfDrawingAllowed, isSessionActive]);
+}
+
+/**
+ * Every classroom board rule, mounted once per classroom view: the teacher's board, the
+ * student's annotation, and for both, a read-only board with no toolbar while it sits in
+ * the side seat. `root` is the scene's RoomKitProvider root, read for the board color.
+ */
+export function useClassroomBoard(
+  classroom: Classroom,
+  root: ElementRef,
+  /** False when a custom toolbar replaces the SDK's built-in one, e.g. the H5 classroom dock. */
+  builtinToolbar = true,
+) {
+  const { setInteractive } = useWhiteboardState();
+  const { isTeacher, isSelfDrawingAllowed, isShareInMain } = classroom;
+
+  const isInteractive = isShareInMain && (isTeacher || !!isSelfDrawingAllowed);
+  useEffect(() => {
+    void setInteractive(isInteractive);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isInteractive]);
+
+  useStudentAnnotation(classroom, builtinToolbar);
+  return useTeacherBoard(classroom, root, builtinToolbar);
 }

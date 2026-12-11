@@ -96,7 +96,7 @@ export function useRecordingNotice(options: { onLeave: () => void | Promise<void
     const recordingInfo = currentRoom?.recordingInfo as
       | (NonNullable<typeof currentRoom>['recordingInfo'] & { operatorUser?: RoomUser })
       | undefined;
-    actionsRef.current.promptOnce(recordingInfo?.operator ?? recordingInfo?.operatorUser);
+    actionsRef.current.promptOnce(recordingInfo?.operator ?? recordingInfo?.operatorUser ?? currentRoom?.roomOwner);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRecording]);
 

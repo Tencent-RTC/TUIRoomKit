@@ -31,8 +31,7 @@ export function useTranscriptToolbar() {
   }
 
   async function copyLog() {
-    const text = listRef.current?.copyText() ?? '';
-    const count = listRef.current?.entryCount() ?? 0;
+    const { text, count } = listRef.current?.getLogSnapshot() ?? { text: '', count: 0 };
     try {
       await copyTextToClipboard(text);
       const key = keyword.trim() ? 'AITools.CopiedSearch' : 'AITools.CopiedTranscript';

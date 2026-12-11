@@ -5,6 +5,7 @@
       v-model:open="open"
       :placement="placement"
       :padded="false"
+      :unstyled="unstyled"
       :disabled="!$slots.dropdown"
     >
       <div
@@ -40,11 +41,14 @@ withDefaults(defineProps<{
   label?: string;
   active?: boolean;
   placement?: Placement;
+  /** Lets the dropdown content draw its own card instead of the popover chrome */
+  unstyled?: boolean;
 }>(), {
   icon: undefined,
   label: '',
   active: false,
   placement: 'bottom-start',
+  unstyled: false,
 });
 
 const open = ref(false);

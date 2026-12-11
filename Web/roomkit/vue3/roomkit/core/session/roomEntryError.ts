@@ -2,8 +2,6 @@ import { TUIErrorCode } from 'tuikit-atomicx-vue3/room';
 import { getRoomErrorKey } from '../../utils/roomError';
 import type { RoomEntryPhase } from './roomEntry';
 
-export type PasswordChallenge = 'required' | 'incorrect';
-
 /** IM login error: the SDKAppID's daily active users exceed the current package limit. */
 const DAU_LIMIT_EXCEEDED_CODE = 72000;
 
@@ -15,15 +13,14 @@ export class RoomCleanupError extends AggregateError {
   }
 }
 
-export function getPasswordChallenge(error: unknown): PasswordChallenge | undefined {
+/** The room asks for a password: none was given, or the given one was wrong. */
+export function isPasswordError(error: unknown): boolean {
   const code = (error as { code?: number })?.code;
-  if (code === TUIErrorCode.ERR_NEED_PASSWORD) {
-    return 'required';
-  }
-  if (code === TUIErrorCode.ERR_WRONG_PASSWORD) {
-    return 'incorrect';
-  }
-  return undefined;
+  return code === TUIErrorCode.ERR_NEED_PASSWORD || code === TUIErrorCode.ERR_WRONG_PASSWORD;
+}
+
+export function isWrongPasswordError(error: unknown): boolean {
+  return (error as { code?: number })?.code === TUIErrorCode.ERR_WRONG_PASSWORD;
 }
 
 /**

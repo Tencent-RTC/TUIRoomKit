@@ -1,5 +1,5 @@
 <template>
-  <TUIPopover v-model:open="isOpen" placement="bottom-start" :offset="6" :padded="false">
+  <TUIPopover v-model:open="isOpen" placement="bottom-start" :offset="6" unstyled>
     <div
       class="current-room-info"
       :class="{ 'is-open': isOpen, 'is-narrow': narrow }"
@@ -13,7 +13,7 @@
         displayRoomName
       }}</span>
       <span class="current-room-info-time" :title="t('RoomInfo.Duration')">{{
-        duration
+        elapsedTime
       }}</span>
       <IconChevron class="current-room-info-caret" :size="12" />
     </div>
@@ -28,14 +28,9 @@
           <h2 :title="displayRoomName">
             {{ displayRoomName }}
           </h2>
-          <button
-            class="room-info-card-close"
-            type="button"
-            :aria-label="t('RoomInfo.Close')"
-            @click="isOpen = false"
-          >
+          <TUIIconButton class="room-info-card-close" :aria-label="t('RoomInfo.Close')" @click="isOpen = false">
             <IconClose :size="12" />
-          </button>
+          </TUIIconButton>
         </header>
         <div class="room-info-card-body">
           <div class="room-info-card-fields">
@@ -50,30 +45,18 @@
                 :class="field.key === 'link' ? 'link' : 'num'"
                 :title="field.raw"
               >{{ field.value || '—' }}</span>
-              <button
+              <TUICopyButton
                 v-if="field.raw"
                 class="room-info-card-icon"
-                :class="{ 'is-copied': copiedKeys.has(field.key) }"
-                type="button"
+                :copied="copiedKeys.has(field.key)"
                 :aria-label="t('RoomInfo.Copy', { field: field.label })"
                 :title="t('RoomInfo.Copy', { field: field.label })"
-                @click="copy(field.key)"
-              >
-                <IconCheck
-                  v-if="copiedKeys.has(field.key)"
-                  :key="`check-${field.key}`"
-                  class="room-info-card-check"
-                  :size="12"
-                />
-                <IconCopy v-else :key="`copy-${field.key}`" :size="12" />
-              </button>
+                @click="copyField(field.key, field.raw)"
+              />
             </div>
           </div>
           <div class="room-info-card-host">
-            <span class="room-info-card-avatar">
-              <img v-if="owner?.avatarUrl" :src="owner.avatarUrl" alt="">
-              <span v-else>{{ ownerInitial }}</span>
-            </span>
+            <TUIAvatar :src="owner?.avatarUrl" :alt="owner?.userName || owner?.userId" :size="22" />
             <div class="room-info-card-host-info">
               <div class="room-info-card-host-name" :title="ownerName">
                 {{ ownerName }}
@@ -88,7 +71,7 @@
             :class="{ 'is-copied': copiedKeys.has('invitation') }"
             type="button"
             :disabled="!roomId"
-            @click="copy('invitation')"
+            @click="copyInvitation"
           >
             <IconCheck
               v-if="copiedKeys.has('invitation')"
@@ -101,8 +84,8 @@
               t(copiedKeys.has('invitation') ? 'RoomInfo.Copied' : 'RoomInfo.Invitation')
             }}</span>
           </button>
-          <p v-if="copyError" class="room-info-card-error" role="alert">
-            {{ copyError }}
+          <p v-if="isCopyFailed" class="room-info-card-error" role="alert">
+            {{ t('RoomInfo.CopyFailed') }}
           </p>
           <span class="room-info-card-announcement" role="status">{{
             copiedKeys.size ? t('RoomInfo.Copied') : ''
@@ -114,76 +97,37 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
-import { IconCheck, IconChevron, IconClose, IconCopy, TUIPopover, t } from '../../../base';
-import { formatCopyFields } from '../../../utils/clipboard';
-import { formatRoomId, useRoomElapsed, useRoomIdentity, useRoomInfoCopy } from './useRoomInfo';
+import { ref, watch } from 'vue';
+import {
+  IconCheck,
+  IconChevron,
+  IconClose,
+  IconCopy,
+  TUIAvatar,
+  TUICopyButton,
+  TUIIconButton,
+  TUIPopover,
+  t,
+} from '../../../base';
+import { useMeetingInfo, useRoomElapsed } from './useRoomInfo';
 
-const props = defineProps<{
+defineProps<{
   narrow?: boolean;
-  roomName?: string;
-  inviteUrl?: string;
 }>();
 
-const INVITE_COPY_RESET_MS = 2000;
-
-const { currentRoom } = useRoomState();
-const { loginUserInfo } = useLoginState();
-
 const isOpen = ref(false);
-const { roomId, displayRoomName, shareLink: inviteUrl } = useRoomIdentity(
-  toRef(props, 'roomName'),
-  toRef(props, 'inviteUrl'),
-);
-const duration = useRoomElapsed();
-const { copiedKeys, copyError, copy: copyValue } = useRoomInfoCopy(roomId);
-
-const password = computed(() => currentRoom.value?.password ?? '');
-const owner = computed(() => currentRoom.value?.roomOwner);
-const ownerName = computed(() => {
-  const name = owner.value?.userName || owner.value?.userId || '—';
-  return owner.value?.userId && owner.value.userId === loginUserInfo.value?.userId
-    ? `${name}${t('RoomInfo.Me')}`
-    : name;
-});
-const ownerInitial = computed(
-  () => (owner.value?.userName || owner.value?.userId || '').trim().slice(0, 1).toUpperCase() || '?',
-);
-const fields = computed(() => [
-  {
-    key: 'id',
-    label: t('Invitation.RoomId'),
-    value: formatRoomId(roomId.value),
-    raw: roomId.value,
-  },
-  ...(password.value
-    ? [{ key: 'password', label: t('Invitation.Password'), value: password.value, raw: password.value }]
-    : []),
-  ...(inviteUrl.value
-    ? [{
-      key: 'link',
-      label: t('Invitation.Link'),
-      value: inviteUrl.value.replace(/^https?:\/\//, ''),
-      raw: inviteUrl.value,
-    }]
-    : []),
-]);
-const invitationText = computed(() =>
-  formatCopyFields([
-    { label: t('Invitation.RoomName'), value: displayRoomName.value },
-    ...fields.value.map(field => ({ label: field.label, value: field.raw })),
-  ]),
-);
-
-/** The card decides what a key copies; the shared machine owns the feedback. */
-function copy(key: string) {
-  if (key === 'invitation') {
-    return copyValue('invitation', invitationText.value, INVITE_COPY_RESET_MS);
-  }
-  const text = fields.value.find(field => field.key === key)?.raw;
-  return text ? copyValue(key, text) : undefined;
-}
+const {
+  roomId,
+  displayRoomName,
+  owner,
+  ownerName,
+  fields,
+  copiedKeys,
+  isCopyFailed,
+  copyField,
+  copyInvitation,
+} = useMeetingInfo();
+const elapsedTime = useRoomElapsed();
 
 watch(roomId, () => {
   isOpen.value = false;
@@ -191,6 +135,8 @@ watch(roomId, () => {
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as mixins;
+
 /* Light bar + compact card measured from pre-conference.html .info-chip / .info-card. */
 .current-room-info {
   display: inline-flex;
@@ -219,14 +165,13 @@ watch(roomId, () => {
 }
 
 .current-room-info-title {
+  @include mixins.ellipsis;
+
   min-width: 0;
   max-width: 220px;
-  overflow: hidden;
   font-size: var(--rk-fs-md);
   font-weight: 600;
-  text-overflow: ellipsis;
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
 
 .current-room-info-time {
@@ -241,15 +186,11 @@ watch(roomId, () => {
 }
 
 .current-room-info-caret {
-  flex-shrink: 0;
-  margin-left: 2px;
-  color: var(--rk-text-tertiary);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  @include mixins.caret;
 }
 
 .current-room-info.is-open .current-room-info-caret {
-  color: var(--rk-brand-hover);
-  transform: rotate(180deg);
+  @include mixins.caret-open;
 }
 
 .rk-root[data-rk-theme='light'] .current-room-info.is-open .current-room-info-caret {
@@ -267,16 +208,14 @@ watch(roomId, () => {
   font-size: var(--rk-fs-sm);
 }
 
-.current-room-info.is-narrow .current-room-info-time {
-  font-size: var(--rk-fs-sm);
-}
-
 .room-info-card {
   display: flex;
   flex-direction: column;
   width: 256px;
   max-width: min(256px, calc(100vw - 40px));
-  max-height: min(440px, calc(100vh - 140px));
+
+  /* An unstyled popover does not scroll, so the card also honours the height the float allows. */
+  max-height: min(440px, calc(100vh - 140px), var(--rk-float-max, 440px));
   overflow: hidden;
   font-size: var(--rk-fs-lg);
   line-height: normal;
@@ -285,17 +224,9 @@ watch(roomId, () => {
   pointer-events: auto;
   background: var(--rk-bg-surface);
   border-radius: var(--rk-radius-md);
-  box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.32),
-    0 2px 10px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--rk-shadow-pop);
   transform-origin: top left;
   animation: room-info-enter 260ms cubic-bezier(0.22, 1.12, 0.36, 1);
-}
-
-.rk-root[data-rk-theme='light'] .room-info-card {
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.14),
-    0 2px 8px var(--rk-border);
 }
 
 .room-info-card.is-narrow {
@@ -324,37 +255,8 @@ watch(roomId, () => {
   -webkit-box-orient: vertical;
 }
 
-.room-info-card-close,
-.room-info-card-icon,
-.room-info-card-copy {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  border: none;
-}
-
 .room-info-card-close {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
   margin: -1px -6px 0 0;
-  color: var(--rk-text-tertiary);
-  background: transparent;
-  border-radius: 6px;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-
-.room-info-card-close:hover {
-  color: var(--rk-text-primary);
-  background: var(--rk-option-hover);
-}
-
-.room-info-card-close:active {
-  background: color-mix(in srgb, var(--rk-text-primary) 12%, transparent);
 }
 
 .room-info-card-body {
@@ -391,74 +293,33 @@ watch(roomId, () => {
 }
 
 .room-info-card-value {
+  @include mixins.ellipsis;
+
   grid-area: 2 / 1;
   min-width: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-sm);
   font-weight: 500;
   line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .room-info-card-value.num {
-  font-size: var(--rk-fs-sm);
-  font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
 
 .room-info-card-value.link {
-  font-family: inherit;
-  font-size: var(--rk-fs-sm);
   font-weight: 400;
   color: var(--rk-text-secondary);
   letter-spacing: 0;
 }
 
 .room-info-card-icon {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  color: var(--rk-text-tertiary);
-  background: transparent;
-  border-radius: 5px;
-  transition:
-    background 0.14s,
-    color 0.14s,
-    transform 0.1s;
-}
-
-.room-info-card-icon:hover {
-  color: var(--rk-text-primary);
-  background: var(--rk-bg-hover);
-}
-
-.room-info-card-icon:active {
-  transform: scale(0.88);
-}
-
-.room-info-card-icon:focus-visible {
-  outline: 2px solid var(--rk-focus-ring);
-  outline-offset: 2px;
-}
-
-.room-info-card-icon.is-copied,
-.room-info-card-field:hover .room-info-card-icon.is-copied {
-  color: color-mix(in srgb, var(--rk-success) 80%, var(--rk-text-primary));
-  background: color-mix(in srgb, var(--rk-success) 12%, transparent);
-}
-
-.room-info-card-field .room-info-card-icon {
-  position: relative;
-  z-index: 1;
   grid-area: 2 / 2;
   justify-self: end;
   margin: -4px 0;
-  background: var(--rk-bg-surface);
 }
 
-.room-info-card-field:hover .room-info-card-icon {
+.room-info-card-field:hover .room-info-card-icon:not(.is-copied, :hover) {
   color: var(--rk-text-secondary);
 }
 
@@ -471,40 +332,17 @@ watch(roomId, () => {
   border-top: 1px solid var(--rk-border);
 }
 
-.room-info-card-avatar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  overflow: hidden;
-  font-size: var(--rk-fs-xs);
-  font-weight: 600;
-  line-height: 1;
-  color: var(--rk-avatar-fg);
-  background: var(--rk-avatar-bg);
-  border-radius: 50%;
-}
-
-.room-info-card-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .room-info-card-host-info {
   flex: 1;
   min-width: 0;
 }
 
 .room-info-card-host-name {
-  overflow: hidden;
+  @include mixins.ellipsis;
+
   font-size: var(--rk-fs-sm);
   font-weight: 500;
   line-height: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .room-info-card-host-label {
@@ -515,17 +353,23 @@ watch(roomId, () => {
 }
 
 .room-info-card-copy {
+  display: flex;
   flex-shrink: 0;
   gap: 6px;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 28px;
+  padding: 0;
   margin-top: 10px;
   font-family: inherit;
   font-size: var(--rk-fs-sm);
   font-weight: 600;
   color: color-mix(in srgb, var(--rk-brand) 82%, var(--rk-text-primary));
   letter-spacing: -0.005em;
+  cursor: pointer;
   background: var(--rk-brand-soft);
+  border: none;
   border-radius: 8px;
   transition:
     background 0.15s,
@@ -547,8 +391,8 @@ watch(roomId, () => {
 }
 
 .room-info-card-copy.is-copied {
-  color: color-mix(in srgb, var(--rk-success) 80%, var(--rk-text-primary));
-  background: color-mix(in srgb, var(--rk-success) 14%, transparent);
+  color: var(--rk-success);
+  background: var(--rk-success-soft);
 }
 
 .room-info-card-copy:disabled {
@@ -556,10 +400,8 @@ watch(roomId, () => {
   opacity: 0.45;
 }
 
-.room-info-card-close:focus-visible,
 .room-info-card-copy:focus-visible {
-  outline: 2px solid var(--rk-focus-ring);
-  outline-offset: 2px;
+  @include mixins.focus-ring;
 }
 
 .room-info-card-check {
@@ -573,11 +415,7 @@ watch(roomId, () => {
 }
 
 .room-info-card-announcement {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  @include mixins.visually-hidden;
 }
 
 @keyframes ic-pop {
@@ -610,25 +448,12 @@ watch(roomId, () => {
     animation: none;
   }
 
-  .current-room-info,
-  .current-room-info-caret {
+  .current-room-info {
     transition: none;
   }
 
-  .room-info-card-copy:active,
-  .room-info-card-icon:active {
+  .room-info-card-copy:active {
     transform: none;
   }
-}
-</style>
-
-<style lang="scss">
-/* TUIPopover teleports the card; strip the float chrome so the card owns the surface. */
-.rk-float.rk-popover:has(> .room-info-card) {
-  min-width: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
 }
 </style>

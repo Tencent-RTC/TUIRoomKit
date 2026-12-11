@@ -1,5 +1,5 @@
 <template>
-  <div class="transcript-list">
+  <div class="transcript-list" :class="{ 'transcript-list-mobile': mobile }">
     <div v-if="isSearchEmpty" class="transcript-empty is-middle">
       {{ t('AITools.SearchNoResult', { keyword: keywordLabel }) }}
     </div>
@@ -37,56 +37,20 @@
           />
           <div class="transcript-entry-main">
             <div class="transcript-entry-head">
-              <span class="transcript-entry-name">
-                <span
-                  v-for="(segment, index) in group.nameSegments"
-                  :key="index"
-                  :class="{ 'transcript-hit': segment.isMatch }"
-                >{{ segment.text }}</span>
-              </span>
+              <span class="transcript-entry-name">{{ group.speakerName }}</span>
               <span class="transcript-entry-time">{{ group.time }}</span>
             </div>
             <div class="transcript-entry-bubble">
               <div class="transcript-entry-text">
-                <template v-if="keyword">
-                  <span
-                    v-for="(segment, index) in group.sourceSegments"
-                    :key="index"
-                    :class="{ 'transcript-hit': segment.isMatch }"
-                  >{{ segment.text }}</span>
-                </template>
-                <template v-else>
-                  {{ group.sourceText }}
-                </template>
-                <span
-                  v-if="group.isLive"
-                  class="transcript-typing"
-                  :aria-label="t('AITools.Recognizing')"
-                >
-                  <i /><i /><i />
-                </span>
+                {{ group.sourceText }}
+                <TypingDots v-if="group.isLive" class="transcript-typing" />
               </div>
               <div
                 v-if="group.translationText"
                 class="transcript-entry-trans"
               >
-                <template v-if="keyword">
-                  <span
-                    v-for="(segment, index) in group.translationSegments"
-                    :key="index"
-                    :class="{ 'transcript-hit': segment.isMatch }"
-                  >{{ segment.text }}</span>
-                </template>
-                <template v-else>
-                  {{ group.translationText }}
-                </template>
-                <span
-                  v-if="group.isLive"
-                  class="transcript-typing"
-                  aria-hidden="true"
-                >
-                  <i /><i /><i />
-                </span>
+                {{ group.translationText }}
+                <TypingDots v-if="group.isLive" class="transcript-typing" />
               </div>
             </div>
           </div>
@@ -105,22 +69,17 @@ import {
   getDisplayAvatar,
   getDisplayName,
   getRecordLines,
-  hasDisplayableText,
-  splitHighlightSegments,
 } from '../display';
+import TypingDots from './TypingDots.vue';
 import type { CaptionDisplayMode } from '../constants';
-import type { HighlightSegment } from '../display';
 
 interface RecordEntry {
   key: string;
   avatarUrl: string;
   speakerName: string;
-  nameSegments: HighlightSegment[];
   time: string;
   sourceText: string;
   translationText: string;
-  sourceSegments: HighlightSegment[];
-  translationSegments: HighlightSegment[];
   isLive: boolean;
 }
 
@@ -128,10 +87,13 @@ const props = withDefaults(defineProps<{
   targetLanguage?: string;
   captionMode?: CaptionDisplayMode;
   keyword?: string;
+  /** H5 sheet: tighter padding and name line, dark jump button. */
+  mobile?: boolean;
 }>(), {
   targetLanguage: '',
   captionMode: 'bilingual',
   keyword: '',
+  mobile: false,
 });
 
 const { realtimeMessageList } = useAITranscriberState();
@@ -144,11 +106,11 @@ const visibleGroups = computed((): RecordEntry[] => {
 
   realtimeMessageList.value
     .filter(message => (
-      hasDisplayableText(message.sourceText)
+      Boolean(message.sourceText)
       && typeof message.timestamp === 'number'
       && Number.isFinite(message.timestamp)
     ))
-    .sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0))
+    .sort((a, b) => a.timestamp - b.timestamp)
     .forEach((message, messageIndex) => {
       const speakerUserId = message.speakerUserId || 'unknown';
       const speakerName = getDisplayName(speakerUserId);
@@ -158,30 +120,18 @@ const visibleGroups = computed((): RecordEntry[] => {
         props.targetLanguage,
         props.captionMode,
       );
-      const sourceText = source;
-      const translationText = translation;
-      if (!sourceText) {
-        return;
-      }
-
-      const searchableTexts = [speakerName, sourceText, translationText];
+      const searchableTexts = [speakerName, source, translation];
       if (keyword && !searchableTexts.join('\n').toLowerCase().includes(keyword.toLowerCase())) {
         return;
       }
 
-      const timestamp = message.timestamp ?? 0;
       entries.push({
-        key: message.segmentId || `${speakerUserId}-${timestamp}-${messageIndex}`,
+        key: message.segmentId || `${speakerUserId}-${message.timestamp}-${messageIndex}`,
         avatarUrl: getDisplayAvatar(speakerUserId),
         speakerName,
-        nameSegments: splitHighlightSegments(speakerName, keyword),
-        time: formatTimestampToTime(timestamp, 'HH:mm:ss'),
-        sourceText,
-        translationText,
-        sourceSegments: splitHighlightSegments(sourceText, keyword),
-        translationSegments: translationText
-          ? splitHighlightSegments(translationText, keyword)
-          : [],
+        time: formatTimestampToTime(message.timestamp, 'HH:mm:ss'),
+        sourceText: source,
+        translationText: translation,
         isLive,
       });
     });
@@ -197,21 +147,20 @@ const isIdleEmpty = computed(
   () => !keywordLabel.value && visibleGroups.value.length === 0,
 );
 
-function copyText() {
-  return visibleGroups.value.map((entry) => {
+function getLogSnapshot() {
+  const text = visibleGroups.value.map((entry) => {
     const translation = entry.translationText ? `\n${entry.translationText}` : '';
     return `[${entry.time}] ${entry.speakerName}：${entry.sourceText}${translation}`;
   }).join('\n');
+  return { text, count: visibleGroups.value.length };
 }
 
-function entryCount() {
-  return visibleGroups.value.length;
-}
-
-defineExpose({ copyText, entryCount });
+defineExpose({ getLogSnapshot });
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as *;
+
 .transcript-list {
   position: relative;
   display: flex;
@@ -242,17 +191,17 @@ defineExpose({ copyText, entryCount });
 }
 
 .transcript-log :deep(.rk-list-item) {
-  align-items: flex-start;
   gap: 8px;
+  align-items: flex-start;
   height: auto;
   padding: 10px 0 0;
 }
 
 .transcript-empty {
   padding: 40px 12px;
-  color: var(--rk-text-tertiary);
   font-size: var(--rk-fs-sm);
   line-height: 1.7;
+  color: var(--rk-text-tertiary);
   text-align: center;
 }
 
@@ -297,27 +246,25 @@ defineExpose({ copyText, entryCount });
 }
 
 .transcript-entry-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--rk-text-primary);
+  @include ellipsis;
+
   font-size: var(--rk-fs-sm);
   font-weight: 600;
   line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--rk-text-primary);
 }
 
 .transcript-entry-time {
   flex: none;
-  color: var(--rk-text-tertiary);
   font-size: var(--rk-fs-sm);
-  line-height: 18px;
   font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  color: var(--rk-text-tertiary);
 }
 
 .transcript-entry-bubble {
-  display: inline-block;
   box-sizing: border-box;
+  display: inline-block;
   max-width: 100%;
   padding: 8px 12px;
   background: color-mix(in srgb, var(--rk-text-primary) 4%, var(--rk-bg-surface));
@@ -326,68 +273,43 @@ defineExpose({ copyText, entryCount });
 }
 
 .transcript-entry-text {
-  color: var(--rk-text-primary);
   font-size: var(--rk-fs-md);
   line-height: 1.55;
+  color: var(--rk-text-primary);
   word-break: break-word;
 }
 
 .transcript-entry-trans {
-  margin-top: 5px;
   padding-top: 5px;
-  color: var(--rk-text-secondary);
+  margin-top: 5px;
   font-size: var(--rk-fs-sm);
   line-height: 1.5;
+  color: var(--rk-text-secondary);
   word-break: break-word;
   border-top: 1px solid var(--rk-border);
 }
 
 .transcript-typing {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
   margin-left: 4px;
+  color: var(--rk-text-tertiary);
   vertical-align: middle;
 }
 
-.transcript-typing i {
-  width: 3px;
-  height: 3px;
-  background: var(--rk-text-tertiary);
-  border-radius: 50%;
-  animation: transcript-typing-dot 1.4s ease-in-out infinite;
-}
-
-.transcript-typing i:nth-child(2) {
-  animation-delay: 0.18s;
-}
-
-.transcript-typing i:nth-child(3) {
-  animation-delay: 0.36s;
-}
-
-@keyframes transcript-typing-dot {
-  0%,
-  100% {
-    opacity: 0.28;
-    transform: translateY(0.75px);
+.transcript-list-mobile {
+  .transcript-log {
+    padding: 8px 16px 4px;
   }
 
-  50% {
-    opacity: 1;
-    transform: translateY(-0.75px);
+  .transcript-entry-name,
+  .transcript-entry-time {
+    line-height: 16px;
   }
-}
 
-.transcript-hit {
-  background: color-mix(in srgb, var(--rk-brand) 28%, transparent);
-  border-radius: 4px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .transcript-typing i {
-    animation: none;
-    opacity: 0.6;
+  :deep(.rk-list-jump) {
+    color: #fff;
+    background: rgb(44, 44, 46);
+    border: 0;
+    box-shadow: none;
   }
 }
 </style>

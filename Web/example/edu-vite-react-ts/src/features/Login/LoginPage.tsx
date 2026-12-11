@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { RoomKitProvider, TUIButton, i18n, useI18n } from '@tencentcloud/roomkit-web-react';
 import loginArtSvg from '../../assets/login-art.svg?raw';
-import logoUrl from '../../assets/logo.png';
+import eduIconUrl from '../../assets/roomkit-edu-icon.svg';
 import './LoginPage.scss';
 
 interface LoginPageProps {
@@ -27,8 +27,11 @@ export function LoginPage({ lead, children }: LoginPageProps) {
         <aside className="login-page-stage">
           <div className="login-page-stage-inner">
             <div className="login-page-mark">
-              <img className="login-page-logo" src={logoUrl} alt="" width="28" height="21" draggable={false} />
-              <span>TUIRoomKit</span>
+              <img className="login-page-logo" src={eduIconUrl} alt="" width="36" height="36" draggable={false} />
+              <span>
+                RoomKit
+                <em> · EDU</em>
+              </span>
             </div>
             <p className="login-page-brand">
               {t('Login.BrandLine')}
@@ -40,8 +43,11 @@ export function LoginPage({ lead, children }: LoginPageProps) {
         </aside>
         <section className="login-page-card">
           <div className="login-page-mark login-page-card-mark">
-            <img className="login-page-logo" src={logoUrl} alt="" width="28" height="21" draggable={false} />
-            <span>TUIRoomKit</span>
+            <img className="login-page-logo" src={eduIconUrl} alt="" width="36" height="36" draggable={false} />
+            <span>
+              RoomKit
+              <em> · EDU</em>
+            </span>
           </div>
           <h1 className="login-page-title">
             {t('Login.Title')}

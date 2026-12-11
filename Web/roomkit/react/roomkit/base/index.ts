@@ -15,7 +15,9 @@ export type {
 } from './uiConfig';
 export { default as TUIAvatar } from './components/Avatar/index';
 export { default as TUIButton } from './components/Button/index';
+export { default as TUICopyButton } from './components/CopyButton/index';
 export { default as TUIIcon } from './components/Icon/index';
+export { default as TUIIconButton } from './components/IconButton/index';
 export { default as TUILoading } from './components/Loading/index';
 export { default as TUIBadge } from './components/Badge/index';
 export { default as TUIInput } from './components/Input/index';
@@ -27,6 +29,8 @@ export { default as TUISlider } from './components/Slider/index';
 export { default as TUIActionSheet } from './components/ActionSheet/index';
 export type { ActionSheetAction } from './components/ActionSheet/index';
 export { default as TUIDialog } from './components/Dialog/index';
+export { default as TUIDragContainer } from './components/DragContainer/index';
+export type { DragContainerEdge, DragContainerPosition } from './components/DragContainer/types';
 export { default as TUIPopover } from './components/Popover/index';
 export { default as TUIPopup } from './components/Popup/index';
 export { default as TUITooltip } from './components/Tooltip/index';

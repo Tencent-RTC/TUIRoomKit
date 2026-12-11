@@ -27,6 +27,7 @@
       </TUIDropdownItem>
     </template>
   </TUIDropdown>
+  <ElectronScreenSourcePicker v-model:open="pickerOpen" @confirm="confirmScreenShare" />
   <slot />
 </template>
 
@@ -38,6 +39,7 @@ import type { OverflowBehavior } from '../../../layouts/OverflowToolbarPC/overfl
 import ToolbarButtonPC from '../../../layouts/ToolbarButtonPC/ToolbarButtonPC.vue';
 import { SCREEN_SHARE_ENTRY_KEY, useScreenShare } from '../useScreenShare';
 import type { ScreenShareEntry } from '../useScreenShare';
+import ElectronScreenSourcePicker from '../ElectronScreenSourcePicker/ElectronScreenSourcePicker.vue';
 
 defineSlots<{
   /** Renderless entries that inject `SCREEN_SHARE_ENTRY_KEY`; any entry turns the control into a menu. */
@@ -61,6 +63,8 @@ const {
   ensureCanStart,
   startScreenShare,
   stopScreenShare,
+  pickerOpen,
+  confirmScreenShare,
 } = useScreenShare();
 const { screenLastError } = useDeviceState();
 
@@ -120,6 +124,9 @@ function activate() {
 function runItem(command: string) {
   if (command === 'screen') {
     void startScreenShare();
+    return;
+  }
+  if (!ensureCanStart()) {
     return;
   }
   entries.value.find(entry => entry.command === command)?.run();

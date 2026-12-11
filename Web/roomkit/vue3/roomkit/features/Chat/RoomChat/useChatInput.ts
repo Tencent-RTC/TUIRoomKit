@@ -1,13 +1,46 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import type { InjectionKey } from 'vue';
 import type { SendMessagePayload } from 'tuikit-atomicx-vue3/chat';
 import { useChatContext } from 'tuikit-atomicx-vue3/chat';
 import { TUIToast, t } from '../../../base';
 import { emojiChars } from './emoji';
-import { getSendErrorMessage } from './getSendErrorMessage';
-import { useChatComposer } from './useChatComposer';
+import { getSendErrorMessage } from '../getSendErrorMessage';
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const IMAGE_TYPES = ['image/jpg', 'image/jpeg', 'image/gif', 'image/bmp', 'image/png', 'image/webp'];
+
+export interface ChatDraftApi {
+  register(fill: (text: string) => void): void;
+  unregister(fill: (text: string) => void): void;
+  fillDraft(text: string): void;
+}
+
+const CHAT_DRAFT_KEY: InjectionKey<ChatDraftApi> = Symbol('room-chat-draft');
+
+export function provideChatDraft(): ChatDraftApi {
+  let fillDraft: ((text: string) => void) | null = null;
+
+  const api: ChatDraftApi = {
+    register(fill) {
+      fillDraft = fill;
+    },
+    unregister(fill) {
+      if (fillDraft === fill) {
+        fillDraft = null;
+      }
+    },
+    fillDraft(text) {
+      fillDraft?.(text);
+    },
+  };
+
+  provide(CHAT_DRAFT_KEY, api);
+  return api;
+}
+
+export function useChatDraft() {
+  return inject(CHAT_DRAFT_KEY, null);
+}
 
 export interface ChatInputProps {
   readonly channel: string;
@@ -114,7 +147,7 @@ export function useChatInput(props: ChatInputProps, options: ChatInputOptions = 
     });
   }
 
-  const composer = useChatComposer();
+  const chatDraft = useChatDraft();
   let releasePickerWatch: (() => void) | undefined;
   let pickerTimer = 0;
   let pickerSettled = true;
@@ -130,9 +163,6 @@ export function useChatInput(props: ChatInputProps, options: ChatInputOptions = 
     releasePickerWatch = undefined;
   }
 
-  /* The menu stays up while the system picker is open, then closes on cancel or
-     on a chosen file. `cancel` covers the dismiss; blur and visibility cover
-     browsers that only report the page leaving and coming back. */
   function watchPickerDismiss(input: HTMLInputElement) {
     releasePickerWatch?.();
     pickerSettled = false;
@@ -167,9 +197,9 @@ export function useChatInput(props: ChatInputProps, options: ChatInputOptions = 
     };
   }
 
-  onMounted(() => composer?.register(fillDraft));
+  onMounted(() => chatDraft?.register(fillDraft));
   onBeforeUnmount(() => {
-    composer?.unregister(fillDraft);
+    chatDraft?.unregister(fillDraft);
     pickerSettled = true;
     window.clearTimeout(pickerTimer);
     releasePickerWatch?.();

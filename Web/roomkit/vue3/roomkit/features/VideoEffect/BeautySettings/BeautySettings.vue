@@ -1,5 +1,9 @@
 <template>
-  <div class="beauty-settings" :class="{ 'is-en': isEnglish }" role="tabpanel">
+  <div
+    class="beauty-settings"
+    :class="{ 'is-en': isEnglish, 'is-compact': compact }"
+    role="tabpanel"
+  >
     <div class="beauty-settings-header">
       <span class="beauty-settings-title">{{ t('Beauty.Title') }}</span>
       <span class="beauty-settings-actions">
@@ -15,7 +19,6 @@
         </button>
         <TUISwitch
           :model-value="enabled"
-          size="sm"
           :aria-label="t('Beauty.Title')"
           @change="toggle"
         />
@@ -61,8 +64,11 @@ defineOptions({ name: 'BeautySettings' });
 
 const props = withDefaults(defineProps<{
   previewReady?: boolean;
+  /** Card with one full-width slider per row. The settings dialog stays a two-column grid. */
+  compact?: boolean;
 }>(), {
   previewReady: true,
+  compact: false,
 });
 
 const { language } = useI18n();
@@ -271,6 +277,46 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
   color: var(--rk-text-tertiary);
   text-align: right;
+}
+
+.beauty-settings.is-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--rk-text-primary) 4%, var(--rk-bg-surface));
+  border-radius: 14px;
+}
+
+.beauty-settings.is-compact .beauty-settings-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.beauty-settings.is-compact .beauty-settings-reset {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.beauty-settings.is-compact .beauty-settings-grid {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.beauty-settings.is-compact .beauty-settings-row {
+  min-height: 40px;
+  padding: 0;
+}
+
+.beauty-settings.is-compact .beauty-settings-name {
+  min-width: 32px;
+  font-size: 12px;
+}
+
+.beauty-settings.is-compact .beauty-settings-value {
+  min-width: 24px;
+  font-size: 12px;
 }
 
 @media (width <= 520px) {

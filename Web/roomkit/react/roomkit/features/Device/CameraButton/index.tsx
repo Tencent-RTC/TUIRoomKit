@@ -35,12 +35,12 @@ export function CameraButton(props: CameraButtonProps) {
   } = useDeviceState();
   const { currentRoom } = useRoomState();
   const { localParticipant } = useRoomParticipantState();
-  const { handleDeviceError } = useDeviceFault();
+  const { handleDeviceError, cameraFault } = useDeviceFault();
 
   const [isProcessing, setIsProcessing] = useState(false);
   const isProcessingRef = useRef(false);
   const cameraOn = cameraStatus === DeviceStatus.On;
-  const hasDeviceError = cameraLastError !== DeviceError.NoError;
+  const hasDeviceError = cameraLastError !== DeviceError.NoError || !!cameraFault;
   const isPrivileged = localParticipant?.role === RoomParticipantRole.Owner
     || localParticipant?.role === RoomParticipantRole.Admin;
 

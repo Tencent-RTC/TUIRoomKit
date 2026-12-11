@@ -10,7 +10,6 @@
         v-if="pickerType"
         class="caption-settings-back"
         type="button"
-        :aria-label="t('AITools.Back')"
         @click="pickerType = undefined"
       >
         <IconArrowRight :size="16" />
@@ -20,7 +19,7 @@
       </div>
     </template>
     <div class="caption-settings-mobile">
-      <div v-if="pickerType" class="caption-settings-langs">
+      <template v-if="pickerType">
         <button
           v-for="option in pickerOptions"
           :key="option.value"
@@ -32,14 +31,14 @@
           <span>{{ option.label }}</span>
           <IconCheck v-if="option.value === pickerValue" :size="16" />
         </button>
-      </div>
+      </template>
       <template v-else>
         <div v-if="canManageASR" class="caption-settings-row">
           <span>{{ t('AITools.H5ShowFloating') }}</span>
           <TUISwitch
             :model-value="captionsOn"
             :disabled="!asrOn"
-            size="lg"
+            size="h5"
             @change="toggleCaptions"
           />
         </div>
@@ -58,7 +57,12 @@
         <div class="caption-settings-row">
           <span>{{ t('AITools.SubtitleModeSwitchLabel') }}</span>
           <span v-if="isTransNone" class="caption-settings-hint">{{ transNoneHint }}</span>
-          <TUISwitch v-else v-model="showTrans" size="lg" />
+          <TUISwitch
+            v-else
+            :model-value="showTrans"
+            size="h5"
+            @update:model-value="setShowTrans"
+          />
         </div>
         <button
           v-if="canManageASR"
@@ -94,7 +98,7 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const { asrOn, isTransNone, canManageASR } = useASRState();
+const { asrOn, isTransNone, canManageASR, setShowTrans } = useASRState();
 const { capViewOpen, presentCaptionHint, hideCaptionOverlay, showTrans } = useSubtitleViewState();
 const {
   pickerType,
@@ -138,6 +142,8 @@ function toggleCaptions(next: boolean) {
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as *;
+
 .caption-settings-mobile {
   display: flex;
   flex-direction: column;
@@ -145,30 +151,20 @@ function toggleCaptions(next: boolean) {
 }
 
 .caption-settings-back {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
+  @include icon-button(32px);
+
   color: var(--rk-text-primary);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   transform: rotate(180deg);
 }
 
 .caption-settings-title {
+  @include ellipsis;
+
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-lg);
   font-weight: 600;
   line-height: 20px;
   color: var(--rk-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .caption-settings-row {
@@ -204,26 +200,6 @@ function toggleCaptions(next: boolean) {
 .caption-settings-hint {
   font-size: var(--rk-fs-sm);
   color: var(--rk-text-tertiary);
-}
-
-.caption-settings-mobile :deep(.rk-switch.rk-switch-lg) {
-  width: 44px;
-  height: 26px;
-  padding: 3px;
-}
-
-.caption-settings-mobile :deep(.rk-switch-lg .rk-switch-thumb) {
-  width: 20px;
-  height: 20px;
-}
-
-.caption-settings-mobile :deep(.rk-switch-on.rk-switch-lg .rk-switch-thumb) {
-  transform: translateX(18px);
-}
-
-.caption-settings-langs {
-  display: flex;
-  flex-direction: column;
 }
 
 .caption-settings-lang {

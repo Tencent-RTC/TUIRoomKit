@@ -176,6 +176,49 @@
   pointer-events: none;
 }
 
+.conference-pip-holder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.conference-pip-holder-art {
+  width: 200px;
+  height: 160px;
+}
+
+.conference-pip-holder-title {
+  font-size: var(--rk-fs-xl);
+  font-weight: 500;
+  color: var(--rk-text-primary);
+}
+
+.conference-pip-holder-desc {
+  max-width: 360px;
+  margin-top: -6px;
+  font-size: var(--rk-fs-md);
+  color: var(--rk-text-tertiary);
+}
+
+/* A text link in the brand color, not a filled button. */
+.rk-btn.conference-pip-holder-back {
+  height: auto;
+  padding: 4px 8px;
+  margin-top: 4px;
+  font-size: var(--rk-fs-md);
+  font-weight: 500;
+  color: var(--rk-brand);
+  border: none;
+  border-radius: 6px;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--rk-brand) 8%, transparent);
+  }
+}
+
 .conference-toolbar {
   position: relative;
   z-index: 3;

@@ -53,8 +53,12 @@
         </div>
       </div>
 
-      <template v-else>
-        <section class="participant-list-mobile-section">
+      <div v-else ref="bodyRef" class="participant-list-mobile-groups">
+        <section
+          ref="joinedSectionRef"
+          class="participant-list-mobile-section is-joined"
+          :class="{ 'is-fill': joinedTall }"
+        >
           <div class="participant-list-mobile-section-bar">
             <div
               class="participant-list-mobile-section-toggle"
@@ -73,7 +77,7 @@
           </div>
         </section>
 
-        <section v-if="!isSearching || pendingRows.length > 0" class="participant-list-mobile-section">
+        <section v-if="isPendingVisible" class="participant-list-mobile-section is-pending">
           <div class="participant-list-mobile-section-bar">
             <div
               class="participant-list-mobile-section-toggle"
@@ -98,13 +102,10 @@
             </div>
           </div>
           <div v-if="pendingExpanded" class="participant-list-mobile-section-body">
-            <div v-if="pendingRows.length === 0" class="participant-list-mobile-section-empty">
-              {{ t('Participants.WaitingEmpty') }}
-            </div>
             <PendingRow v-for="row in pendingRows" :key="row.userId" :row="row" />
           </div>
         </section>
-      </template>
+      </div>
     </div>
 
     <footer v-if="canManageMembers" class="participant-list-mobile-footer">
@@ -144,7 +145,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import {
   IconChevron,
   IconSearch,
@@ -154,6 +155,7 @@ import {
 } from '../../../base';
 import { useParticipantCall, useRoomControlActions } from '../participantActions';
 import { useParticipantAutoLoad, useParticipantList, useRoomControls } from '../participantData';
+import { useSectionFlex } from '../useSectionFlex';
 import UserPickerMobile from '../UserPickerMobile/UserPickerMobile.vue';
 import ParticipantActionSheet from './ParticipantActionSheet.vue';
 import ParticipantMemberSheet from './ParticipantMemberSheet.vue';
@@ -175,9 +177,15 @@ const {
   pendingRows,
   joinedCount,
   pendingCount,
+  hasPending,
   canCallAll,
   occupiedIds,
 } = useParticipantList();
+// Hidden when nobody is pending, or when a search matches no pending member.
+const isPendingVisible = computed(() => (isSearching.value ? pendingRows.value.length > 0 : hasPending.value));
+const { bodyRef, joinedSectionRef, joinedTall } = useSectionFlex(
+  () => [joinedRows.value.length, pendingRows.value.length, joinedExpanded.value, pendingExpanded.value, isPendingVisible.value],
+);
 const { canManageMembers, microphoneControl, cameraControl, screenShareControl } = useRoomControls();
 const { toggleAllMicrophone, toggleAllCamera, toggleAllScreenShare } = useRoomControlActions();
 const { invitePickerOpen, openInvitePicker, callAll, inviteContacts } = useParticipantCall();

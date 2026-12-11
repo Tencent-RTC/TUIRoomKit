@@ -1,0 +1,81 @@
+@use '../../../base/styles/mixins' as mixins;
+.cal-share-card {
+  min-width: 0;
+}
+.cal-share-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 10px 0;
+}
+.cal-share-label {
+  flex: none;
+  width: 72px;
+  padding-top: 2px;
+  font-size: var(--rk-fs-md);
+  color: var(--rk-text-tertiary);
+}
+.cal-share-value {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--rk-fs-md);
+  line-height: 1.5;
+  color: var(--rk-text-primary);
+  word-break: break-all;
+}
+.cal-share-value-row {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.cal-share-link {
+  @include mixins.ellipsis;
+}
+.cal-share-people-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+.cal-share-people {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+}
+.cal-share-people.is-empty {
+  color: var(--rk-text-tertiary);
+}
+.cal-share-people-count {
+  flex: none;
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  color: var(--rk-text-tertiary);
+  white-space: nowrap;
+}
+.cal-share-copy {
+  @include mixins.icon-button(20px);
+  flex: none;
+  margin: -4px 0;
+  color: var(--rk-text-tertiary);
+  background: var(--rk-bg-surface);
+  border-radius: 5px;
+}
+.cal-share-copy:hover {
+  color: var(--rk-text-primary);
+}
+.cal-share-copy.is-copied,
+.cal-share-copy.is-copied:hover {
+  color: var(--rk-success);
+  background: var(--rk-success-soft);
+}
+.cal-share-copy-all {
+  width: 100%;
+  height: 44px;
+  border-radius: 999px;
+}

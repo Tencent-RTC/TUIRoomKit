@@ -1,66 +1,37 @@
 import { getPlatform } from '@tencentcloud/universal-api';
-import { ref, watch } from 'vue';
-import type { Ref } from 'vue';
+import { reactive, toRef, toRefs, watch } from 'vue';
 import { useRoomState } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t } from '../../base';
+import type { DragContainerPosition } from '../../base';
 import { DEFAULT_CAPTION_FONT_SIZE } from './constants';
-import type { CaptionFontSize } from './constants';
-
-export interface CaptionDockPosition {
-  x: number;
-  y: number;
-  /** Restored after remount so a bottom-pinned dock keeps growing upward. */
-  pinnedToBottom?: boolean;
-  /** Sticky gap from the stage bottom; not reduced when the toolbar hides. */
-  bottomOffset?: number;
-}
-
-interface UseSubtitleViewStateReturn {
-  capViewOpen: Ref<boolean>;
-  emptyDismissed: Ref<boolean>;
-  showTrans: Ref<boolean>;
-  fontSize: Ref<CaptionFontSize>;
-  dockPosition: Ref<CaptionDockPosition | null>;
-  /** User-chosen overlay width in px; `null` keeps the CSS 50% default. */
-  dockWidth: Ref<number | null>;
-  isIdle: Ref<boolean>;
-  enableHintVisible: Ref<boolean>;
-  hasCaptionMessages: Ref<boolean>;
-  presentCaptionHint: () => void;
-  hideCaptionOverlay: () => void;
-  resetCaptionForNewSession: () => void;
-}
 
 /**
  * Local, per-participant view state for AI captions.
  *
  * The owner controls whether transcription runs. Each participant independently
- * controls what they see. Refs live at module level so a toolbar overflow
+ * controls what they see. State lives at module level so a toolbar overflow
  * remount does not drop an open overlay.
  */
-const capViewOpen = ref(false);
-const emptyDismissed = ref(false);
-/** Local bilingual overlay; off by default so captions start as source-only. */
-const showTrans = ref(false);
-const fontSize = ref<CaptionFontSize>(DEFAULT_CAPTION_FONT_SIZE);
-const dockPosition = ref<CaptionDockPosition | null>(null);
-const dockWidth = ref<number | null>(null);
-const isIdle = ref(false);
-/** One-shot "captions are on" hint, shown only when the user opens the overlay. */
-const enableHintVisible = ref(false);
-/** True while at least one speaker line is still on the overlay. */
-const hasCaptionMessages = ref(false);
+const createInitialState = () => ({
+  capViewOpen: false,
+  emptyDismissed: false,
+  /** Local bilingual overlay; off by default so captions start as source-only. */
+  showTrans: false,
+  fontSize: DEFAULT_CAPTION_FONT_SIZE,
+  dockPosition: null as DragContainerPosition | null,
+  /** User-chosen overlay width in px; `null` keeps the CSS 50% default. */
+  dockWidth: null as number | null,
+  isIdle: false,
+  /** One-shot "captions are on" hint, shown only when the user opens the overlay. */
+  enableHintVisible: false,
+  /** True while at least one speaker line is still on the overlay. */
+  hasCaptionMessages: false,
+});
+
+const state = reactive(createInitialState());
 
 const resetSubtitleViewState = () => {
-  capViewOpen.value = false;
-  emptyDismissed.value = false;
-  showTrans.value = false;
-  fontSize.value = DEFAULT_CAPTION_FONT_SIZE;
-  dockPosition.value = null;
-  dockWidth.value = null;
-  isIdle.value = false;
-  enableHintVisible.value = false;
-  hasCaptionMessages.value = false;
+  Object.assign(state, createInitialState());
 };
 
 const { currentRoom } = useRoomState();
@@ -71,19 +42,19 @@ const isPC = getPlatform() === 'pc';
  * opens and when the user clicks to show it again after it has faded idle.
  */
 const presentCaptionHint = () => {
-  isIdle.value = false;
-  enableHintVisible.value = true;
-  capViewOpen.value = true;
+  state.isIdle = false;
+  state.enableHintVisible = true;
+  state.capViewOpen = true;
   if (isPC) {
     TUIToast.info({ message: t('ASRTools.CaptionVisibleOnlyToSelf') });
   }
 };
 
 const hideCaptionOverlay = () => {
-  if (!capViewOpen.value) {
+  if (!state.capViewOpen) {
     return;
   }
-  capViewOpen.value = false;
+  state.capViewOpen = false;
   if (isPC) {
     TUIToast.info({ message: t('ASRTools.CaptionClosed') });
   }
@@ -96,14 +67,14 @@ const hideCaptionOverlay = () => {
  * window manually. Personal preferences (font size, bilingual) are kept.
  */
 const resetCaptionForNewSession = () => {
-  capViewOpen.value = false;
+  state.capViewOpen = false;
 };
 
-watch(capViewOpen, (open) => {
+watch(toRef(state, 'capViewOpen'), (open) => {
   if (!open) {
-    enableHintVisible.value = false;
-    hasCaptionMessages.value = false;
-    isIdle.value = false;
+    state.enableHintVisible = false;
+    state.hasCaptionMessages = false;
+    state.isIdle = false;
   }
 }, { flush: 'sync' });
 
@@ -116,17 +87,9 @@ watch(
   },
 );
 
-export function useSubtitleViewState(): UseSubtitleViewStateReturn {
+export function useSubtitleViewState() {
   return {
-    capViewOpen,
-    emptyDismissed,
-    showTrans,
-    fontSize,
-    dockPosition,
-    dockWidth,
-    isIdle,
-    enableHintVisible,
-    hasCaptionMessages,
+    ...toRefs(state),
     presentCaptionHint,
     hideCaptionOverlay,
     resetCaptionForNewSession,

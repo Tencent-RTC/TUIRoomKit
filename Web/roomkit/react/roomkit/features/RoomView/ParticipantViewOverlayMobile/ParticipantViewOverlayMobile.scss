@@ -53,12 +53,8 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: color-mix(in srgb, var(--rk-brand) 1.6%, #f8f7f9);
+  background: var(--room-view-tile-bg);
   border-radius: inherit;
-}
-
-.rk-root[data-rk-theme='dark'] .participant-view-overlay-mobile-mask {
-  background: color-mix(in srgb, var(--rk-brand) 2%, #141414);
 }
 
 .participant-view-overlay-mobile-avatar {

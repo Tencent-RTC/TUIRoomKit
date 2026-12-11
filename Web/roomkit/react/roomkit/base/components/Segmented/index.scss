@@ -9,6 +9,11 @@
   border-radius: 10px;
 }
 
+.rk-segmented.is-outline {
+  background: var(--rk-bg-surface);
+  border: 1px solid var(--rk-border);
+}
+
 .rk-segmented-sm {
   --segmented-item-height: 28px;
   --segmented-item-font-size: 13px;
@@ -39,4 +44,8 @@
     background: var(--rk-bg-raised);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
   }
+}
+
+.rk-segmented.is-outline.rk-segmented-sm .rk-segmented-item {
+  padding: 0 12px;
 }

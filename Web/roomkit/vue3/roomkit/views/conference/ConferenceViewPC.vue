@@ -20,7 +20,9 @@
 
         <main class="conference-body">
           <section class="conference-stage" :class="{ 'conference-stage-docked': size === 'wide' && openedPanels.length > 0 }">
+            <!-- Unmounted, not hidden: a hidden stage still holds the share's view, and the SDK binds an annotation to the first one. -->
             <RoomViewPC
+              v-if="!isStageInPip"
               :layout-template="layoutTemplate"
               :stage-stream="stageStream"
               :hide-overlay="Boolean(uiConfig.participantViewUI)"
@@ -40,6 +42,18 @@
                 </div>
               </template>
             </RoomViewPC>
+            <div v-if="isStageInPip" class="conference-pip-holder">
+              <IconPipEmpty class="conference-pip-holder-art" />
+              <div class="conference-pip-holder-title">
+                {{ t('Room.PipHolderTitle') }}
+              </div>
+              <div class="conference-pip-holder-desc">
+                {{ t('Room.PipHolderDesc') }}
+              </div>
+              <TUIButton class="conference-pip-holder-back" variant="ghost" @click="miniViewRef?.restore()">
+                {{ t('Room.PipBringBack') }}
+              </TUIButton>
+            </div>
             <CaptionOverlay
               v-if="isCaptionShown"
               :transcript-open="openedPanels.includes('transcript')"
@@ -52,7 +66,7 @@
 
               <OverflowToolbarPC class="conference-toolbar-overflow" :fullscreen="fullscreen" :minimizable="pipSupported" @minimize="miniViewRef?.minimize()" @fullscreen="toggleFullscreen">
                 <ParticipantButtonPC v-if="uiConfig.widgetVisible.MemberWidget !== false" :active="openedPanels.includes('participants')" @click="sidePanelRef?.toggle('participants')" />
-                <ChatButton
+                <ChatButtonPC
                   v-if="uiConfig.widgetVisible.RoomChatWidget !== false"
                   :active="openedPanels.includes('chat')"
                   :is-chat-active="activePanel === 'chat'"
@@ -187,6 +201,7 @@ import {
   IconChat,
   IconAITranscription,
   IconPhone,
+  IconPipEmpty,
   RoomKitProvider,
   TUIAvatar,
   TUIButton,
@@ -205,7 +220,7 @@ import {
   CameraButton,
   CaptionButton,
   CaptionOverlay,
-  ChatButton,
+  ChatButtonPC,
   CloudRecordingButtonPC,
   CloudRecordingStatusPC,
   CurrentRoomInfoPC,
@@ -269,7 +284,7 @@ watch(phase, (value) => {
     return;
   }
   password.value = '';
-  passwordErrorKey.value = roomEntry.passwordChallenge.value === 'incorrect' ? 'RoomEntry.WrongPassword' : '';
+  passwordErrorKey.value = roomEntry.isPasswordIncorrect.value ? 'RoomEntry.WrongPassword' : '';
 });
 
 function onPasswordInput(value: string | number | null) {
@@ -310,8 +325,13 @@ const { fullscreen, toggle: toggleFullscreen } = useFullscreen(rootRef);
 
 const miniViewRef = ref<{
   minimize: (options?: { pipOnly?: boolean; auto?: boolean }) => void;
+  restore: () => void;
   dismissAuto: () => void;
+  isPip: boolean;
 } | null>(null);
+// While the meeting plays in the system window, the stage gives way to a placeholder so the
+// two never show the same picture side by side.
+const isStageInPip = computed(() => Boolean(miniViewRef.value?.isPip));
 // Without Document PiP there is nowhere useful to minimize to, so the menu entry stays hidden.
 const pipSupported = isPictureInPictureSupported();
 
@@ -520,6 +540,49 @@ function toggleTranscriptPanel() {
   display: flex;
   align-items: center;
   pointer-events: none;
+}
+
+.conference-pip-holder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.conference-pip-holder-art {
+  width: 200px;
+  height: 160px;
+}
+
+.conference-pip-holder-title {
+  font-size: var(--rk-fs-xl);
+  font-weight: 500;
+  color: var(--rk-text-primary);
+}
+
+.conference-pip-holder-desc {
+  max-width: 360px;
+  margin-top: -6px;
+  font-size: var(--rk-fs-md);
+  color: var(--rk-text-tertiary);
+}
+
+/* A text link in the brand color, not a filled button. */
+.rk-btn.conference-pip-holder-back {
+  height: auto;
+  padding: 4px 8px;
+  margin-top: 4px;
+  font-size: var(--rk-fs-md);
+  font-weight: 500;
+  color: var(--rk-brand);
+  border: none;
+  border-radius: 6px;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--rk-brand) 8%, transparent);
+  }
 }
 
 .conference-toolbar {

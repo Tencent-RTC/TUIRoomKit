@@ -51,12 +51,12 @@ const {
   closeLocalCamera,
 } = useDeviceState();
 const { currentRoom } = useRoomState();
-const { handleDeviceError } = useDeviceFault();
+const { handleDeviceError, cameraFault } = useDeviceFault();
 
 const isProcessing = ref(false);
 const cameraOn = computed(() => cameraStatus.value === DeviceStatus.On);
 const hasDeviceError = computed(() =>
-  cameraLastError.value !== DeviceError.NoError,
+  cameraLastError.value !== DeviceError.NoError || !!cameraFault.value,
 );
 const { isHostOrAdmin: isPrivileged } = useParticipantPermission();
 

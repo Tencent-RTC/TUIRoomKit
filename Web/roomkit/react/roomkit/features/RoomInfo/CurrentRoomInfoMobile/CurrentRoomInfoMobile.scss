@@ -1,3 +1,5 @@
+@use '../../../base/theme/mixins' as *;
+
 /* The chip sits flush with the topbar's 16px inset; the negative margin keeps the
    text aligned while the pressed tint still has room around it. */
 .current-room-info-mobile {
@@ -20,12 +22,11 @@
 }
 
 .current-room-info-mobile-title {
+  @include ellipsis;
+
   min-width: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-md);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .current-room-info-mobile-time {
@@ -39,10 +40,7 @@
 }
 
 .current-room-info-mobile-caret {
-  flex-shrink: 0;
-  margin-left: 2px;
-  color: var(--rk-text-tertiary);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  @include caret;
 }
 
 .current-room-info-mobile.is-open .current-room-info-mobile-caret {
@@ -59,14 +57,13 @@
 }
 
 .room-info-sheet-name {
-  overflow: hidden;
+  @include ellipsis;
+
   font-size: 16px;
   font-weight: 500;
   line-height: 1.3;
   color: var(--rk-text-primary);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .room-info-sheet-divider {
@@ -77,7 +74,7 @@
 /* Label, value and copy share one column grid so every value starts on the same line. */
 .room-info-sheet-fields {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) 22px;
+  grid-template-columns: max-content minmax(0, 1fr) 26px;
   column-gap: 16px;
 }
 
@@ -98,36 +95,15 @@
 }
 
 .room-info-sheet-value {
+  @include ellipsis;
+
   grid-column: 2;
   min-width: 0;
-  overflow: hidden;
   color: var(--rk-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .room-info-sheet-copy {
-  display: flex;
   grid-column: 3;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  color: var(--rk-brand);
-  cursor: pointer;
-  background: transparent;
-  border: none;
-  border-radius: 5px;
-}
-
-.room-info-sheet-copy:active {
-  opacity: 0.72;
-}
-
-.room-info-sheet-copy.is-copied {
-  color: color-mix(in srgb, var(--rk-success) 80%, var(--rk-text-primary));
-  background: color-mix(in srgb, var(--rk-success) 12%, transparent);
 }
 
 .room-info-sheet-error {
@@ -142,7 +118,7 @@
 
 /* TUIButton has no success tone; the selector has to outrank its sticky touch :hover. */
 .room-info-sheet-footer .room-info-sheet-invite.is-copied:not(:disabled) {
-  color: color-mix(in srgb, var(--rk-success) 80%, var(--rk-text-primary));
-  background: color-mix(in srgb, var(--rk-success) 14%, transparent);
+  color: var(--rk-success);
+  background: var(--rk-success-soft);
   border-color: transparent;
 }

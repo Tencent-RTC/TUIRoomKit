@@ -4,12 +4,15 @@
     scene="conference"
   >
     <div class="home-view">
-      <Preconference
+      <PreConferenceView
         v-if="!showConference"
         class="home-preconference"
+        :default-room-id="linkRoomId"
+        :resume-room-id="isReload ? linkRoomId : ''"
         @create="createMeeting"
         @join="joinMeeting"
         @logout="logout"
+        @resume-dismiss="clearLinkRoomId"
       />
       <div v-show="showConference" ref="roomContainer" class="home-conference" />
       <RoomInvitation @accept="params => joinMeeting(params.roomId, params.password)" />
@@ -18,11 +21,11 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { LoginStatus, useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
-import { RoomKit, RoomKitProvider, t } from '@tencentcloud/roomkit-web-vue3';
-import { Preconference } from '../../features/Preconference';
+import { PreConferenceView, RoomKit, RoomKitProvider, t } from '@tencentcloud/roomkit-web-vue3';
+import { clearAutoLoginRecord } from '../../features/Login/hooks/useLoginSession';
 import { RoomInvitation } from '../../features/Invitation';
 import { generateRoomId } from '../../utils/generateRoomId';
 
@@ -37,6 +40,15 @@ const { isCameraTesting, isMicrophoneTesting } = useDeviceState();
 
 const roomContainer = ref<HTMLElement>();
 const showConference = ref(false);
+
+/** An invite link or a refresh inside a meeting lands here with `?roomId=`. */
+const linkRoomId = computed(() => String(route.query.roomId || ''));
+const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+const isReload = navigation?.type === 'reload';
+
+function clearLinkRoomId() {
+  router.replace({ query: { ...route.query, roomId: undefined } });
+}
 
 const roomKit = RoomKit.getInstance(credentials);
 const offExited = roomKit.on('exited', async () => {
@@ -79,6 +91,7 @@ async function joinMeeting(roomId: string, password?: string) {
 
 async function logout() {
   sessionStorage.removeItem('tuiRoom-userInfo');
+  clearAutoLoginRecord();
   await logoutUser().catch(() => {});
   router.replace('/login');
 }

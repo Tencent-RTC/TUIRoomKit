@@ -93,7 +93,6 @@ import VideoSettings from '../../Device/VideoSettings/index.vue';
 import ShareSettings from '../../ScreenShare/ShareSettings/ShareSettings.vue';
 import GeneralSettings from '../GeneralSettings/GeneralSettings.vue';
 import type { SettingsItem } from '../GeneralSettings/GeneralSettings.vue';
-import type { BackgroundPhoto } from '../../VideoEffect/VirtualBackgroundSettings/virtualBackground';
 import VideoEffectSettings from './VideoEffectSettings.vue';
 
 export type SettingsTab = 'audio' | 'video' | 'videoEffect' | 'share' | 'general';
@@ -119,11 +118,8 @@ const props = withDefaults(defineProps<{
   open: boolean;
   activeTab: SettingsTab;
   hiddenItems?: SettingsItem[];
-  /** Replaces the built-in virtual background photos on the video effect tab. */
-  virtualBackgroundImgList?: BackgroundPhoto[];
 }>(), {
   hiddenItems: () => [],
-  virtualBackgroundImgList: undefined,
 });
 
 const emit = defineEmits<{
@@ -146,9 +142,6 @@ const currentTab = computed(() =>
 const tabProps = computed(() => {
   if (currentTab.value.id === 'general') {
     return { hiddenItems: props.hiddenItems };
-  }
-  if (currentTab.value.id === 'videoEffect') {
-    return { virtualBackgroundImgList: props.virtualBackgroundImgList };
   }
   return {};
 });

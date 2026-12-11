@@ -25,7 +25,6 @@
         class="transcript-toolbar-action"
         type="button"
         :class="{ 'is-on': searchOpen }"
-        :aria-label="t('AITools.Search')"
         :aria-pressed="searchOpen"
         @click.stop="emit('toggle-search')"
       >
@@ -34,33 +33,45 @@
       <button
         class="transcript-toolbar-action"
         type="button"
-        :aria-label="keyword.trim() ? t('AITools.CopySearchResult') : t('AITools.CopyTranscript')"
         @click="emit('copy')"
       >
         <IconCopy :size="16" />
       </button>
-      <div ref="settingsHostRef" class="transcript-toolbar-settings">
+      <TUIPopover
+        v-if="$slots.settings"
+        :open="settingsPressed"
+        placement="bottom-end"
+        :padded="false"
+        @update:open="onSettingsOpenChange"
+      >
         <button
           class="transcript-toolbar-action"
           type="button"
           :class="{ 'is-on': settingsPressed }"
-          :aria-label="t('AITools.SettingsTitle')"
-          :aria-pressed="mobile ? undefined : settingsPressed"
-          @click.stop="emit('settings')"
+          :aria-pressed="settingsPressed"
         >
           <IconSettings :size="16" />
         </button>
-        <slot name="settings" />
-      </div>
+        <template #content>
+          <slot name="settings" />
+        </template>
+      </TUIPopover>
+      <button
+        v-else
+        class="transcript-toolbar-action"
+        type="button"
+        @click="emit('settings')"
+      >
+        <IconSettings :size="16" />
+      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { IconCopy, IconSearch, IconSettings, TUIInput, t } from '../../../base';
+import { IconCopy, IconSearch, IconSettings, TUIInput, TUIPopover, t } from '../../../base';
 
-const props = defineProps<{
+defineProps<{
   asrOn: boolean;
   mobile?: boolean;
   settingsPressed?: boolean;
@@ -72,31 +83,23 @@ const searchOpen = defineModel<boolean>('searchOpen', { required: true });
 const emit = defineEmits<{
   'toggle-search': [];
   'close-search': [];
-  copy: [];
-  settings: [];
+  'copy': [];
+  'settings': [];
   'close-settings': [];
 }>();
 
-const settingsHostRef = ref<HTMLElement>();
-
-function onDocumentPointerDown(event: PointerEvent) {
-  const target = event.target as Node | null;
-  if (!props.settingsPressed || !target || settingsHostRef.value?.contains(target)) {
-    return;
+function onSettingsOpenChange(open: boolean) {
+  if (open) {
+    emit('settings');
+  } else {
+    emit('close-settings');
   }
-  emit('close-settings');
 }
-
-onMounted(() => {
-  document.addEventListener('pointerdown', onDocumentPointerDown);
-});
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onDocumentPointerDown);
-});
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as *;
+
 .transcript-toolbar {
   box-sizing: border-box;
   display: flex;
@@ -157,16 +160,9 @@ onBeforeUnmount(() => {
 }
 
 .transcript-toolbar-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
+  @include icon-button(30px);
+
   color: var(--rk-text-secondary);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   border-radius: 8px;
 }
 
@@ -193,19 +189,20 @@ onBeforeUnmount(() => {
   background: transparent;
 }
 
-.transcript-toolbar-settings {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-}
-
 .transcript-toolbar-search {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
   height: 32px;
+
+  /* Without this the sm variant's 34px min-height wins over the 32px pill. */
+  min-height: 0;
   border-radius: var(--rk-radius-pill);
+}
+
+/* Matches the design's `.rk-cap-search input { font-size: var(--fs-md) }`. */
+.transcript-toolbar-search :deep(.rk-input-field) {
+  font-size: var(--rk-fs-md);
 }
 
 .transcript-toolbar-mobile .transcript-toolbar-search :deep(.rk-input-field) {

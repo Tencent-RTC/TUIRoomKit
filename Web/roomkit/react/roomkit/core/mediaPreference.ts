@@ -35,34 +35,21 @@ async function isHostOrAdmin(): Promise<boolean> {
 
 /** A preference, not a guarantee: never rejects, and failures stay in the device state. */
 export async function applyMediaPreference(preference: MediaPreference | undefined, signal: AbortSignal): Promise<void> {
+  async function openDevice(isPreferred: boolean | undefined, isAllDisabled: boolean | undefined, open: () => Promise<void>) {
+    if (!isPreferred || (isAllDisabled && !await isHostOrAdmin()) || signal.aborted) {
+      return;
+    }
+    await open();
+  }
+
   const warn = (error: unknown) => console.warn('[RoomKit.mediaPreference]', error);
-
-  async function openMicrophone() {
-    if (!preference?.preferMicrophoneOn) {
-      return;
-    }
-    if (atomicState.currentRoom?.isAllMicrophoneDisabled && !await isHostOrAdmin()) {
-      return;
-    }
-    if (signal.aborted) {
-      return;
-    }
-    await deviceClient.openLocalMicrophone();
-    await roomParticipantClient.unmuteMicrophone();
-  }
-
-  async function openCamera() {
-    if (!preference?.preferCameraOn) {
-      return;
-    }
-    if (atomicState.currentRoom?.isAllCameraDisabled && !await isHostOrAdmin()) {
-      return;
-    }
-    if (signal.aborted) {
-      return;
-    }
-    await deviceClient.openLocalCamera();
-  }
-
-  await Promise.all([openMicrophone().catch(warn), openCamera().catch(warn)]);
+  await Promise.all([
+    openDevice(preference?.preferMicrophoneOn, atomicState.currentRoom?.isAllMicrophoneDisabled, async () => {
+      await deviceClient.openLocalMicrophone();
+      await roomParticipantClient.unmuteMicrophone();
+    }).catch(warn),
+    openDevice(preference?.preferCameraOn, atomicState.currentRoom?.isAllCameraDisabled, async () => {
+      await deviceClient.openLocalCamera();
+    }).catch(warn),
+  ]);
 }

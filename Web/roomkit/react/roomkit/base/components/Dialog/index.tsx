@@ -1,6 +1,6 @@
 import { getPlatform } from '@tencentcloud/universal-api';
 import { useRef } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useModality } from '../../headless/useModality';
 import { useOverlay } from '../../headless/useOverlay';
@@ -13,6 +13,8 @@ export interface TUIDialogProps {
   open: boolean;
   title?: string;
   width?: number | string;
+  /** Panel height; auto-sized from content when unset (max-height still applies). */
+  height?: number | string;
   closable?: boolean;
   closeOnOverlay?: boolean;
   closeOnEsc?: boolean;
@@ -26,6 +28,11 @@ export interface TUIDialogProps {
   headerSlot?: ReactNode;
   footerSlot?: ReactNode;
   children?: ReactNode;
+  /**
+   * Extra inline styles on the teleported panel. Callers use this for
+   * per-instance chrome tokens such as `--rk-dialog-padding`.
+   */
+  style?: CSSProperties;
   onUpdateOpen?: (open: boolean) => void;
   onConfirm?: () => void;
   onCancel?: () => void;
@@ -37,6 +44,7 @@ export function TUIDialog(props: TUIDialogProps) {
     open,
     title,
     width,
+    height,
     closable = true,
     closeOnOverlay = true,
     closeOnEsc = true,
@@ -50,6 +58,7 @@ export function TUIDialog(props: TUIDialogProps) {
     headerSlot,
     footerSlot,
     children,
+    style,
     onUpdateOpen,
     onConfirm,
     onCancel: onCancelProp,
@@ -69,10 +78,18 @@ export function TUIDialog(props: TUIDialogProps) {
   useModality(open, panelRef, ctx?.root);
   const { x, y } = useVisibleCenter(host, panelRef, open);
 
-  const panelWidth = width == null
-    ? '360px'
-    : (typeof width === 'number' ? `${width}px` : width);
+  let panelWidth = '360px';
+  if (width != null) panelWidth = typeof width === 'number' ? `${width}px` : width;
+  let panelHeight: string | undefined;
+  if (height != null) panelHeight = typeof height === 'number' ? `${height}px` : height;
   const isH5 = getPlatform() !== 'pc';
+  const panelStyle: CSSProperties = {
+    width: panelWidth,
+    height: panelHeight,
+    left: `${x}px`,
+    top: `${y}px`,
+    ...style,
+  };
 
   function onClose() {
     onUpdateOpen?.(false);
@@ -106,7 +123,7 @@ export function TUIDialog(props: TUIDialogProps) {
             role="dialog"
             aria-modal="true"
             tabIndex={-1}
-            style={{ width: panelWidth, left: `${x}px`, top: `${y}px` }}
+            style={panelStyle}
           >
             <div className="rk-dialog-header">
               {headerSlot != null

@@ -23,14 +23,6 @@ export interface ScheduleRoomInput {
   isAllCameraDisabled?: boolean;
 }
 
-/**
- * Engine updateConferenceInfo only accepts name and times.
- * Hide password and join-media fields on the edit form; they stay as created.
- */
-export function isSchedulePolicyLocked(editing: boolean): boolean {
-  return editing;
-}
-
 export function sanitizePassword(value: string): string {
   return value.replace(/\D/g, '').slice(0, PASSWORD_LENGTH);
 }
@@ -39,8 +31,8 @@ export function isPasswordComplete(value: string): boolean {
   return new RegExp(`^\\d{${PASSWORD_LENGTH}}$`).test(value);
 }
 
-export function isValidTopic(title: string): boolean {
-  const next = title.trim();
+export function isValidTopic(roomName: string): boolean {
+  const next = roomName.trim();
   return next.length >= 1 && next.length <= TOPIC_MAX;
 }
 

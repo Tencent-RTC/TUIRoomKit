@@ -5,6 +5,7 @@
       'rk-input-disabled': disabled,
       'rk-input-textarea': isTextarea,
       'rk-input-password': type === 'password' && !isTextarea,
+      'rk-input-filled': variant === 'filled',
     }]"
   >
     <span v-if="$slots.prefix && !isTextarea" class="rk-input-addon">
@@ -14,6 +15,7 @@
       v-if="isTextarea"
       ref="inputRef"
       class="rk-input-field"
+      :style="fieldStyle"
       :value="displayValue"
       :placeholder="placeholder"
       :disabled="disabled"
@@ -32,6 +34,7 @@
       v-else
       ref="inputRef"
       class="rk-input-field"
+      :style="fieldStyle"
       :type="inputType"
       :value="displayValue"
       :placeholder="placeholder"
@@ -70,6 +73,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import type { CSSProperties } from 'vue';
 import { IconClear, IconEye, IconEyeOff } from '../../icons';
 import { useComposition } from './useComposition';
 
@@ -89,6 +93,11 @@ const props = withDefaults(defineProps<{
   status?: 'default' | 'error';
   textAlign?: 'left' | 'center';
   autoFocus?: boolean;
+  /** `filled` drops the outline for a soft tinted field. */
+  variant?: 'outline' | 'filled';
+  /** Caps the field. Extra text scrolls inside it. */
+  maxHeight?: number | string;
+  resize?: 'none' | 'vertical';
 }>(), {
   modelValue: '',
   type: 'text',
@@ -97,6 +106,9 @@ const props = withDefaults(defineProps<{
   status: 'default',
   textAlign: 'left',
   autoFocus: false,
+  variant: 'outline',
+  maxHeight: undefined,
+  resize: undefined,
 });
 
 const emit = defineEmits<{
@@ -118,6 +130,16 @@ const isNumberType = computed(() => props.type === 'number');
 const inputType = computed(() => {
   if (props.type === 'password') return visible.value ? 'text' : 'password';
   return props.type;
+});
+
+const fieldStyle = computed(() => {
+  const style: CSSProperties = {};
+  if (props.maxHeight != null) {
+    style.maxHeight = typeof props.maxHeight === 'number' ? `${props.maxHeight}px` : props.maxHeight;
+    style.overflowY = 'auto';
+  }
+  if (props.resize) style.resize = props.resize;
+  return Object.keys(style).length ? style : undefined;
 });
 
 const displayValue = computed(() => {
@@ -257,6 +279,16 @@ watch(() => props.autoFocus, (on) => {
 .rk-input-disabled {
   color: var(--rk-text-disabled);
   background: var(--rk-bg-muted);
+}
+
+.rk-input-filled {
+  background: color-mix(in srgb, var(--rk-text-primary) 10%, transparent);
+  border: 0;
+  border-radius: 9px;
+
+  &:focus-within {
+    border: 0;
+  }
 }
 
 .rk-input-textarea {
