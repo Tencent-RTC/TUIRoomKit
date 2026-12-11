@@ -4,13 +4,24 @@
   gap: 14px;
 
   /* Nested to outrank the TUIButton base weight */
-  .login-submit,
-  .login-secondary {
+  .login-submit {
+    margin-top: 8px;
     font-weight: 500;
     -webkit-font-smoothing: antialiased;
   }
+}
 
-  .login-submit {
-    margin-top: 8px;
+.login-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 2px;
+
+  .login-auto-check {
+    gap: 6px;
+    font-size: var(--rk-fs-sm);
+    line-height: 18px;
+    color: var(--rk-text-tertiary);
   }
 }

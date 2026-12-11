@@ -49,8 +49,14 @@
 
 .login-page-logo {
   display: block;
-  width: 28px;
-  height: 21px;
+  width: 36px;
+  height: 36px;
+}
+
+.login-page-mark em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--rk-brand);
 }
 
 .login-page-brand {
