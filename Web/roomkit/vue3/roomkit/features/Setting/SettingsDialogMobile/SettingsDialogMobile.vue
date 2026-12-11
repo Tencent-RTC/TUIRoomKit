@@ -38,7 +38,7 @@
                 <span class="settings-dialog-mobile-desc">{{ t('Settings.MirrorDesc') }}</span>
               </div>
               <TUISwitch
-                size="lg"
+                size="h5"
                 :model-value="mirrorEnabled"
                 :disabled="!isFrontCamera"
                 :aria-label="t('Settings.Mirror')"
@@ -451,16 +451,16 @@ onBeforeUnmount(() => {
   background: var(--rk-bg-hover);
 }
 
-.settings-dialog-mobile-row.is-disabled .settings-dialog-mobile-text {
-  opacity: 0.5;
-}
-
 .settings-dialog-mobile-text {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+
+.settings-dialog-mobile-row.is-disabled .settings-dialog-mobile-text {
+  opacity: 0.5;
 }
 
 .settings-dialog-mobile-label {
@@ -499,18 +499,18 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .settings-dialog-mobile,
+  .settings-dialog-mobile-sub {
+    opacity: 0;
+    transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+  }
+
+  .settings-dialog-mobile,
   .settings-dialog-mobile.is-open,
   .settings-dialog-mobile-page,
   .settings-dialog-mobile.is-sub .settings-dialog-mobile-root,
   .settings-dialog-mobile-sub,
   .settings-dialog-mobile.is-sub .settings-dialog-mobile-sub {
     transform: none;
-  }
-
-  .settings-dialog-mobile,
-  .settings-dialog-mobile-sub {
-    opacity: 0;
-    transition: opacity 0.2s ease, visibility 0s linear 0.2s;
   }
 
   .settings-dialog-mobile.is-open,

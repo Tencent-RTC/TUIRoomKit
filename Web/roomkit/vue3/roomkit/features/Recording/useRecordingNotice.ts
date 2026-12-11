@@ -85,7 +85,7 @@ export function useRecordingNotice(options: { onLeave: () => void | Promise<void
     // The start event always names an operator, the room record does not have to. The
     // owner stands in for a missing one, because the notice has to tell people who is
     // recording them, and a nameless notice would be worse than naming the host.
-    promptOnce(currentRoom.value?.recordingInfo?.operatorUser);
+    promptOnce(currentRoom.value?.recordingInfo?.operatorUser ?? currentRoom.value?.roomOwner);
   }, { immediate: true });
 
   function handleRecordingStarted({ operator }: { operator: RoomUser }) {

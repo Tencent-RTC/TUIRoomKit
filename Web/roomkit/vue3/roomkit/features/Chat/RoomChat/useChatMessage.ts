@@ -5,27 +5,24 @@ import {
   MessageType,
   useLoginStore,
 } from 'tuikit-atomicx-vue3/chat';
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
 import { TUIMessageBox, TUIToast, t } from '../../../base';
 import { formatTimestampToTime } from '../../../utils/formatTimestamp';
-import { parseCustomEnvelope } from '../customMessage';
-import { findNoticeEvent } from './memberNotice';
+import { parseCustomProtocol } from '../customMessage';
+import { findNoticeEvent } from '../memberNotice';
 import { emojiBaseUrl, emojiUrlMap } from './emoji';
-import { getSendErrorMessage } from './getSendErrorMessage';
-import { useChatComposer } from './useChatComposer';
+import { getSendErrorMessage } from '../getSendErrorMessage';
+import { useChatDraft } from './useChatInput';
 import type { MessageAction } from './useMessageActions';
-import { useSenderProfile } from './useSenderName';
+import { useSenderInfo } from '../useSenderInfo';
 
 function protocolNotice(message: MessageInfo) {
-  const envelope = parseCustomEnvelope(message);
-  return envelope ? findNoticeEvent(envelope) : undefined;
+  const protocol = parseCustomProtocol(message);
+  return protocol ? findNoticeEvent(protocol) : undefined;
 }
 
 export interface ChatMessageProps {
   readonly message: MessageInfo;
   readonly actions: readonly MessageAction[];
-  /** Tints the room owner's bubbles with the self-message accent. */
-  readonly isHighlightOwner?: boolean;
 }
 
 export function useChatMessage(props: ChatMessageProps) {
@@ -34,17 +31,15 @@ export function useChatMessage(props: ChatMessageProps) {
   watch(chatScrollTick, () => {
     menuOpen.value = false;
   });
-  const resolveProfile = useSenderProfile();
+  const getMessageSender = useSenderInfo();
   const { getChat } = useLoginStore();
-  const composer = useChatComposer();
+  const chatDraft = useChatDraft();
   const lastTextPayload = ref('');
   let retryLocked = false;
-  const { currentRoom } = useRoomState();
 
   watch(
     () => (props.message.messageType === MessageType.Text ? props.message.messagePayload.text : ''),
     (text) => {
-      // Keep the raw emoji keys so re-edit can restore the original draft.
       if (text) {
         lastTextPayload.value = text;
       }
@@ -52,17 +47,9 @@ export function useChatMessage(props: ChatMessageProps) {
     { immediate: true },
   );
 
-  const senderProfile = computed(() => resolveProfile(props.message));
-  const senderName = computed(() => senderProfile.value.name);
-  const senderAvatar = computed(() => senderProfile.value.avatarUrl);
-  /* Only when the panel opts in: the design paints the room owner's bubbles
-   * with the same accent tint as one's own messages, so the owner stands out
-   * while staying left-aligned. */
-  const isOwnerMessage = computed(() => (
-    Boolean(props.isHighlightOwner)
-    && Boolean(props.message.from?.userID)
-    && props.message.from?.userID === currentRoom.value?.roomOwner?.userId
-  ));
+  const senderInfo = computed(() => getMessageSender(props.message));
+  const senderName = computed(() => senderInfo.value.name);
+  const senderAvatar = computed(() => senderInfo.value.avatarUrl);
   const isRecalled = computed(() => props.message.status === MessageStatus.Recalled);
   const isFailed = computed(() => props.message.status === MessageStatus.SendFail);
   const isSending = computed(() => (
@@ -182,7 +169,7 @@ export function useChatMessage(props: ChatMessageProps) {
   }
 
   function reeditRecalled() {
-    composer?.fillDraft(lastTextPayload.value);
+    chatDraft?.fillDraft(lastTextPayload.value);
   }
 
   function onActionCommand(command: string | number) {
@@ -243,7 +230,6 @@ export function useChatMessage(props: ChatMessageProps) {
     recalledText,
     senderAvatar,
     senderName,
-    isOwnerMessage,
     timeText,
     isFailed,
     isSending,

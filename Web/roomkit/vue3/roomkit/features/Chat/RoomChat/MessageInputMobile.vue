@@ -56,15 +56,15 @@
         <template #content>
           <div class="message-input-attach">
             <button type="button" class="message-input-attach-item" @click="pickFile('image')">
-              <IconImageMobile :size="16" />
+              <IconImageMobile :size="16" color="var(--rk-text-secondary)" />
               <span>{{ t('RoomChat.image') }}</span>
             </button>
             <button type="button" class="message-input-attach-item" @click="pickFile('video')">
-              <IconChatVideo :size="16" />
+              <IconChatVideo :size="16" color="var(--rk-text-secondary)" />
               <span>{{ t('RoomChat.video') }}</span>
             </button>
             <button type="button" class="message-input-attach-item" @click="pickFile('file')">
-              <IconFileMobile :size="16" />
+              <IconFileMobile :size="16" color="var(--rk-text-secondary)" />
               <span>{{ t('RoomChat.file') }}</span>
             </button>
           </div>
@@ -189,6 +189,9 @@ watch(() => props.active, releaseKeyboard);
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as *;
+@use '../mixin' as *;
+
 .message-input {
   display: flex;
   flex-direction: row;
@@ -224,17 +227,10 @@ watch(() => props.active, releaseKeyboard);
 }
 
 .message-input-tool {
+  @include icon-button(24px);
+
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
   color: inherit;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   border-radius: 8px;
 
   /* The glyph stays 16px. The hit area fills the bar padding and the gap between the two tools. */
@@ -259,29 +255,8 @@ watch(() => props.active, releaseKeyboard);
 }
 
 .message-input-field {
-  flex: 1;
-  min-width: 0;
-  min-height: 34px;
-  max-height: 96px;
-  padding: 7px 14px;
-  overflow-y: auto;
-  font-family: inherit;
-  font-size: var(--rk-fs-md);
-  line-height: var(--rk-lh-md, 1.4);
-  color: var(--rk-text-primary);
-  resize: none;
-  scrollbar-width: none;
-  background: color-mix(in srgb, var(--rk-text-primary) 6%, transparent);
-  border: 0;
-  border-radius: 17px;
-  outline: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-
-  &::placeholder {
-    color: var(--rk-text-tertiary);
+  @include chat-textarea {
+    background: color-mix(in srgb, var(--rk-text-primary) 6%, transparent);
   }
 }
 
@@ -289,34 +264,11 @@ watch(() => props.active, releaseKeyboard);
   color: var(--rk-text-disabled);
 }
 
-/* Classroom compose (views-edu [classroom] .rk-input__field): a 36px neutral
-   pill with 18px radius and 10px cells. */
-.rk-scene-education .message-input-field {
-  min-height: 36px;
-  padding: 10px 14px;
-  border-radius: 18px;
-}
-
 .message-input-send {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  color: var(--rk-on-accent);
-  cursor: pointer;
-  background: var(--rk-brand);
-  border: 0;
-  border-radius: 50%;
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.38;
-  }
-
-  &:hover:not(:disabled) {
-    filter: brightness(1.06);
+  @include chat-send-btn(34px) {
+    &:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
   }
 }
 
@@ -325,37 +277,12 @@ watch(() => props.active, releaseKeyboard);
 }
 
 .message-input-emoji {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
-  gap: 0;
-  width: calc(100vw - 32px);
-  max-height: 196px;
-  padding: 8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  @include chat-emoji-grid(calc(100vw - 32px));
 }
 
 .message-input-emoji-item {
-  width: 100%;
-  height: 32px;
-  padding: 0;
-  font-size: var(--rk-fs-xl);
-  line-height: 32px;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  -webkit-tap-highlight-color: transparent;
-
-  @media (hover: hover) {
-    &:hover {
-      background: var(--rk-bg-hover);
-    }
+  @include chat-emoji-item {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -384,12 +311,16 @@ watch(() => props.active, releaseKeyboard);
   border-radius: 8px;
 }
 
-.message-input-attach-item :deep(.rk-icon) {
-  color: var(--rk-text-secondary);
-}
-
 .message-input-attach-item:hover,
 .message-input-attach-item:active {
   background: var(--rk-bg-hover);
+}
+
+/* Classroom compose (views-edu [classroom] .rk-input__field): a 36px neutral
+   pill with 18px radius and 10px cells. */
+.rk-scene-education .message-input-field {
+  min-height: 36px;
+  padding: 10px 14px;
+  border-radius: 18px;
 }
 </style>

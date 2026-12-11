@@ -3,15 +3,75 @@ import type { MessageInfo } from 'tuikit-atomicx-vue3/chat';
 import { MessageStatus, MessageType, useChatContext } from 'tuikit-atomicx-vue3/chat';
 import { t } from '../../../base';
 import { EDU_CLASS_EVENT_ID, isProtocolMessage } from '../customMessage';
-import { isHiddenProtocolMessage, shouldHideMemberNotice } from './memberNotice';
-import {
-  historyWasPrepended,
-  isInFlightMessage,
-  keepInFlightAtEnd,
-  shouldLoadOlderMessages,
-  shouldPrefetchOlderHistory,
-} from './messageListScroll';
+import { isHiddenProtocolMessage, shouldHideMemberNotice } from '../memberNotice';
 import type { MessageAction } from './useMessageActions';
+
+export const HISTORY_LOAD_OFFSET = 48;
+export const INITIAL_HISTORY_LIMIT = 80;
+export const INITIAL_HISTORY_PAGES = 3;
+export function shouldPrefetchOlderHistory(options: {
+  loadedCount: number;
+  hasOlder: boolean;
+  extraPages: number;
+}): boolean {
+  return options.hasOlder
+    && options.loadedCount < INITIAL_HISTORY_LIMIT
+    && options.extraPages < INITIAL_HISTORY_PAGES;
+}
+
+export function shouldLoadOlderMessages(options: {
+  offset: number;
+  distanceFromBottom: number;
+  loading: boolean;
+  hasOlder: boolean;
+  hasInFlight?: boolean;
+  suppressed?: boolean;
+}): boolean {
+  if (
+    options.loading
+    || !options.hasOlder
+    || options.hasInFlight
+    || options.suppressed
+  ) {
+    return false;
+  }
+  if (options.offset > HISTORY_LOAD_OFFSET) {
+    return false;
+  }
+  if (options.distanceFromBottom <= HISTORY_LOAD_OFFSET) {
+    return false;
+  }
+  return true;
+}
+
+/** A local send that the SDK has not confirmed yet. */
+export function isInFlightMessage(
+  message: { isSentBySelf?: boolean },
+  status: MessageStatus,
+): boolean {
+  return Boolean(message.isSentBySelf)
+    && (status === MessageStatus.InitStatus || status === MessageStatus.Sending);
+}
+
+/** Keep local in-flight rows last so a history merge cannot hoist them. */
+export function keepInFlightAtEnd<T>(
+  messages: T[],
+  isInFlight: (message: T) => boolean,
+): T[] {
+  const settled: T[] = [];
+  const inFlight: T[] = [];
+  for (const message of messages) {
+    if (isInFlight(message)) {
+      inFlight.push(message);
+    } else {
+      settled.push(message);
+    }
+  }
+  if (inFlight.length === 0) {
+    return messages;
+  }
+  return [...settled, ...inFlight];
+}
 
 export interface MessageListProps {
   readonly channel: string;
@@ -136,7 +196,8 @@ export function useMessageList(props: MessageListProps) {
     try {
       await loadOlderMessages();
       await nextTick();
-      if (historyWasPrepended(anchor, visibleMessages.value[0]?.id)) {
+      const nextFirstId = visibleMessages.value[0]?.id;
+      if (anchor && nextFirstId && anchor !== nextFirstId) {
         listRef.value?.scrollToKey(anchor, 'start');
       }
     } finally {

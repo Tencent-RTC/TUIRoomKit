@@ -5,15 +5,12 @@ export const SUBTITLE_CLEAR_DELAY_MS = 5000;
 
 /** Upper bound of speakers rendered side by side in the caption dock. */
 export const MAX_CONCURRENT_SPEAKERS = 2;
-
-/** Each speaker keeps a single caption line; older text leaves upward. */
-export const MAX_CAPTION_LINES = 1;
 /** Enter/leave duration for a concurrent speaker row. */
 export const SPEAKER_ROW_TRANSITION_MS = 240;
 
 /**
  * Soft cap on concatenated caption text kept per speaker. The overlay still
- * clips to `MAX_CAPTION_LINES`; this only bounds the streaming DOM.
+ * clips to a single caption line; this only bounds the streaming DOM.
  */
 export const MAX_CAPTION_BUFFER_CHARS = 240;
 

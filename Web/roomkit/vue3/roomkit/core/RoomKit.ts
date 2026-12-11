@@ -11,23 +11,26 @@ import {
 import type { KickedOutOfRoomReason } from 'tuikit-atomicx-vue3/room';
 import { setUIConfig as applyUIConfig, t } from '../base';
 import type { UIConfig } from '../base';
-import { createAbortError, isAbortError } from './abort';
+import { createEntryAbortError, isAbortError } from './abort';
 import { addInterceptor } from './interceptors';
 import { applyMediaPreference } from './mediaPreference';
 import { roomEntry } from './session';
-import { getPasswordChallenge, getRoomEntryFailureKey, RoomCleanupError } from './session/roomEntryError';
-import { RoomKitMount, resolveMountTarget } from './mount';
+import { getRoomEntryFailureKey, isPasswordError, isWrongPasswordError, RoomCleanupError } from './session/roomEntryError';
+import { setScreenSourceProvider } from './screenSourceProvider';
+import { SceneViewMount, resolveMountTarget } from './mount';
 import { dataReport, SCENE_METRICS_KEYS } from './report';
 import { ExitReason, RoomScene } from './types';
 import { validateParameters } from './validation';
 import type {
   Credentials,
+  CoursewareItem,
   CreateAndJoinOptions,
   ExitedPayload,
   InterceptorAction,
   InterceptorHandler,
   RoomKitEventMap,
   RoomKitJoinOptions,
+  ScreenSourceProvider,
 } from './types';
 import type { RoomEntryKind } from './session';
 
@@ -36,6 +39,8 @@ interface RoomSession {
   controller: AbortController;
   unsubscribeParticipantExit?: () => void;
 }
+
+type EntryOptions = Pick<RoomKitJoinOptions, 'roomId' | 'container' | 'scene' | 'mediaPreference'>;
 
 interface FinishSessionOptions {
   session?: RoomSession;
@@ -47,7 +52,7 @@ export class RoomKit {
   private static instance: RoomKit | undefined;
   private static operationQueue: Promise<void> = Promise.resolve();
   private static readonly retiredInstances = new Set<RoomKit>();
-  private static readonly SIGN_IN_WAIT_MS = 8000;
+  private static readonly LOGIN_WAIT_MS = 8000;
 
   private static enqueueOperation(operation: () => Promise<void>): Promise<void> {
     const operationResult = this.operationQueue.then(operation);
@@ -67,26 +72,27 @@ export class RoomKit {
   private static retire(instance: RoomKit): void {
     // Retiring invalidates the outgoing singleton in place.
     // eslint-disable-next-line no-param-reassign
-    instance.isInvalidated = true;
+    instance.isRetired = true;
     instance.cancelPendingEntries();
     this.retiredInstances.add(instance);
   }
 
   private readonly exitHandlers = new Set<(payload: ExitedPayload) => void>();
   private readonly unsubscribes: Array<() => void> = [];
-  private readonly view = new RoomKitMount();
+  private readonly sceneView = new SceneViewMount();
   private readonly pendingEntries = new Set<RoomSession>();
   private currentSession?: RoomSession;
-  private isInvalidated = false;
+  private isRetired = false;
   private isRoomExitSuppressed = false;
   private hasPendingRoomCleanup = false;
 
   private readonly credentials: Credentials;
-  private readonly initialization: Promise<void>;
+  private readonly previousDisposal: Promise<void>;
+  private coursewareList: CoursewareItem[] = [];
 
-  private constructor(credentials: Credentials, initialization: Promise<void>) {
+  private constructor(credentials: Credentials, previousDisposal: Promise<void>) {
     this.credentials = credentials;
-    this.initialization = initialization;
+    this.previousDisposal = previousDisposal;
     this.subscribeToExitEvents();
   }
 
@@ -102,8 +108,8 @@ export class RoomKit {
     }
     // Keep the rejection observable by the new instance's APIs. Failed disposal
     // also stays in retiredInstances so destroyInstance can retry it.
-    const initialization = this.enqueueOperation(() => this.disposeRetiredInstances());
-    this.instance = new RoomKit({ ...credentials }, initialization);
+    const previousDisposal = this.enqueueOperation(() => this.disposeRetiredInstances());
+    this.instance = new RoomKit({ ...credentials }, previousDisposal);
     return this.instance;
   }
 
@@ -134,7 +140,7 @@ export class RoomKit {
     return this.enter(
       'join',
       { roomId, container, scene, mediaPreference },
-      session => this.joinWithPasswordChallenge(session, password),
+      session => this.joinWithPasswordRetry(session, password),
     );
   }
 
@@ -183,8 +189,21 @@ export class RoomKit {
     return remove;
   }
 
+  /** Injects the host's screen sources; null restores the browser's built-in picker flow. */
+  @validateParameters('setScreenSourceProvider')
+  setScreenSourceProvider(provider: ScreenSourceProvider | null): void {
+    this.assertUsable('setScreenSourceProvider');
+    setScreenSourceProvider(provider);
+  }
+
+  @validateParameters('setCoursewareList')
+  setCoursewareList(coursewareList: CoursewareItem[]): void {
+    this.assertUsable('setCoursewareList');
+    this.coursewareList = [...coursewareList];
+  }
+
   private assertUsable(api: string): void {
-    if (!this.isInvalidated) {
+    if (!this.isRetired) {
       return;
     }
     const reason = t('RoomKitDeveloper.Disposed');
@@ -195,7 +214,7 @@ export class RoomKit {
   private enqueue(api: string, operation: () => Promise<void>): Promise<void> {
     return RoomKit.enqueueOperation(async () => {
       this.assertUsable(api);
-      await this.initialization;
+      await this.previousDisposal;
       this.assertUsable(api);
       await operation();
     });
@@ -203,8 +222,8 @@ export class RoomKit {
 
   private enter(
     kind: RoomEntryKind,
-    options: Pick<RoomKitJoinOptions, 'roomId' | 'container' | 'scene' | 'mediaPreference'>,
-    operation: (session: RoomSession) => Promise<void>,
+    options: EntryOptions,
+    enterRoom: (session: RoomSession) => Promise<void>,
   ): Promise<void> {
     const mountTarget = resolveMountTarget(options.container.appendTo);
     const container = { ...options.container };
@@ -220,7 +239,13 @@ export class RoomKit {
 
       try {
         roomEntry.begin(kind, 'login');
-        this.view.mount({ mountTarget, container, roomName: session.roomId, scene: options.scene });
+        this.sceneView.mount({
+          mountTarget,
+          container,
+          roomName: session.roomId,
+          scene: options.scene,
+          coursewareList: this.coursewareList,
+        });
         await nextTick();
         this.assertCurrentSession(session);
 
@@ -231,7 +256,7 @@ export class RoomKit {
         this.assertCurrentSession(session);
 
         roomEntry.setStep('joining');
-        await operation(session);
+        await enterRoom(session);
         this.assertCurrentSession(session);
         // Subscribe after the SDK room exists. useRoomParticipantState() constructs
         // CallEventManager, which treats undefined === undefined as "this room" and
@@ -239,6 +264,8 @@ export class RoomKit {
         session.unsubscribeParticipantExit = this.subscribeToParticipantExit(session);
         roomEntry.finish();
         dataReport.reportCount(SCENE_METRICS_KEYS[options.scene ?? RoomScene.Conference]);
+        // The device check moved to the host's pre-join page, so the preference
+        // from that page applies to every scene, education included.
         // Not awaited: a permission prompt must not hold the entry or the operation queue.
         void applyMediaPreference(options.mediaPreference, session.controller.signal);
       } catch (error) {
@@ -247,7 +274,7 @@ export class RoomKit {
     }).finally(() => this.pendingEntries.delete(session));
   }
 
-  private async joinWithPasswordChallenge(session: RoomSession, initialPassword?: string): Promise<void> {
+  private async joinWithPasswordRetry(session: RoomSession, initialPassword?: string): Promise<void> {
     const { joinRoom } = useRoomState();
     let password = initialPassword;
     while (true) {
@@ -258,13 +285,12 @@ export class RoomKit {
         await joinRoom({ roomId: session.roomId, password });
         return;
       } catch (error) {
-        const challenge = getPasswordChallenge(error);
-        if (!challenge) {
+        if (!isPasswordError(error)) {
           throw error;
         }
         this.assertCurrentSession(session);
         // eslint-disable-next-line no-await-in-loop
-        password = await roomEntry.requestPassword(session.controller.signal, challenge);
+        password = await roomEntry.requestPassword(session.controller.signal, isWrongPasswordError(error));
       }
     }
   }
@@ -287,8 +313,8 @@ export class RoomKit {
       return failure;
     }
     try {
-      if (!isAbortError(failure) && this.view.isMounted) {
-        this.view.notifyEnterFailed(
+      if (!isAbortError(failure) && this.sceneView.isMounted) {
+        this.sceneView.notifyEnterFailed(
           roomEntry.kind.value,
           getRoomEntryFailureKey(failure, roomEntry.phase.value),
         );
@@ -307,12 +333,12 @@ export class RoomKit {
 
   private assertCurrentSession(session: RoomSession): void {
     session.controller.signal.throwIfAborted();
-    if (this.isInvalidated || this.currentSession !== session) {
-      throw createAbortError('Room entry was cancelled.');
+    if (this.isRetired || this.currentSession !== session) {
+      throw createEntryAbortError();
     }
   }
 
-  private isSignedIn(): boolean {
+  private isLoggedIn(): boolean {
     const { loginStatus, loginUserInfo } = useLoginState();
     return loginStatus.value === LoginStatus.LOGINED && loginUserInfo.value?.userId === this.credentials.userId;
   }
@@ -323,46 +349,37 @@ export class RoomKit {
    * reporting it as an entry login failure.
    */
   private async ensureLogin(signal?: AbortSignal): Promise<void> {
-    if (this.isSignedIn()) {
+    if (this.isLoggedIn()) {
       return;
     }
     try {
       await useLoginState().login(this.credentials);
     } catch (error) {
-      if (this.isSignedIn() || await this.waitForSignedIn(signal)) {
+      if (this.isLoggedIn() || await this.waitForLogin(signal)) {
         return;
       }
       throw error;
     }
   }
 
-  private waitForSignedIn(signal?: AbortSignal): Promise<boolean> {
+  private waitForLogin(signal?: AbortSignal): Promise<boolean> {
     if (signal?.aborted) {
-      throw createAbortError('Room entry was cancelled.');
-    }
-    if (this.isSignedIn()) {
-      return Promise.resolve(true);
+      return Promise.reject(createEntryAbortError());
     }
     return new Promise((resolve, reject) => {
-      const stop = watch(
-        () => [
-          useLoginState().loginStatus.value,
-          useLoginState().loginUserInfo.value?.userId,
-        ],
-        () => {
-          if (this.isSignedIn()) {
-            cleanup();
-            resolve(true);
-          }
-        },
-      );
+      const stop = watch(() => this.isLoggedIn(), (isLoggedIn) => {
+        if (isLoggedIn) {
+          cleanup();
+          resolve(true);
+        }
+      });
       const timer = setTimeout(() => {
         cleanup();
         resolve(false);
-      }, RoomKit.SIGN_IN_WAIT_MS);
+      }, RoomKit.LOGIN_WAIT_MS);
       const onAbort = () => {
         cleanup();
-        reject(createAbortError('Room entry was cancelled.'));
+        reject(createEntryAbortError());
       };
       signal?.addEventListener('abort', onAbort, { once: true });
       const cleanup = () => {
@@ -392,8 +409,8 @@ export class RoomKit {
     session.controller.abort();
     session.unsubscribeParticipantExit?.();
     roomEntry.finish();
-    this.view.unmount();
-    if (reason && !this.isInvalidated) {
+    this.sceneView.unmount();
+    if (reason && !this.isRetired) {
       this.emitExited({
         roomId: session.roomId,
         reason,
@@ -425,11 +442,16 @@ export class RoomKit {
     }
   }
 
+  /** Room exit events belong to the current session unless the kit itself is leaving the room. */
+  private isRoomExitTracked(): boolean {
+    return !this.isRetired && !this.isRoomExitSuppressed && this.currentSession !== undefined;
+  }
+
   private subscribeToParticipantExit(session: RoomSession): () => void {
     const participantState = useRoomParticipantState();
     const onKickedFromRoom = ({ reason }: { reason: KickedOutOfRoomReason }) => {
-      if (!this.isInvalidated && !this.isRoomExitSuppressed && this.currentSession === session) {
-        this.view.notifyKickedOut(reason);
+      if (this.isRoomExitTracked() && this.currentSession === session) {
+        this.sceneView.notifyKickedOut(reason);
         this.hasPendingRoomCleanup = false;
         this.finishSession({ session, reason: ExitReason.KickedOut });
       }
@@ -442,42 +464,29 @@ export class RoomKit {
     const roomState = useRoomState();
     const onRoomEnded = (event?: { roomInfo?: { roomId?: string } }) => {
       const endedRoomId = event?.roomInfo?.roomId;
-      if (
-        this.isInvalidated
-        || this.isRoomExitSuppressed
-        || !this.currentSession
-        || (endedRoomId && endedRoomId !== this.currentSession.roomId)
-      ) {
+      if (!this.isRoomExitTracked() || (endedRoomId && endedRoomId !== this.currentSession?.roomId)) {
         return;
       }
       this.hasPendingRoomCleanup = false;
-      this.view.notifyRoomEnded();
+      this.sceneView.notifyRoomEnded();
       this.finishSession({ reason: ExitReason.RoomDismiss });
     };
     roomState.subscribeEvent(AtomicRoomEvent.onRoomEnded, onRoomEnded);
     this.unsubscribes.push(() => roomState.unsubscribeEvent(AtomicRoomEvent.onRoomEnded, onRoomEnded));
 
     this.unsubscribes.push(watch(() => roomState.currentRoom.value?.roomId, (roomId, previousRoomId) => {
-      if (
-        !previousRoomId
-        || roomId === previousRoomId
-        || this.currentSession?.roomId !== previousRoomId
-        || this.isInvalidated
-        || this.isRoomExitSuppressed
-      ) {
+      const isLeftRoomTracked = () => this.isRoomExitTracked() && this.currentSession?.roomId === previousRoomId;
+      if (!previousRoomId || roomId === previousRoomId || !isLeftRoomTracked()) {
         return;
       }
+      const finishLeftRoom = () => this.finishSession({ reason: ExitReason.RoomLeave });
       if (roomId) {
-        this.finishSession({ reason: ExitReason.RoomLeave });
+        finishLeftRoom();
         return;
       }
       queueMicrotask(() => {
-        if (
-          this.currentSession?.roomId === previousRoomId
-          && !this.isInvalidated
-          && !this.isRoomExitSuppressed
-        ) {
-          this.finishSession({ reason: ExitReason.RoomLeave });
+        if (isLeftRoomTracked()) {
+          finishLeftRoom();
         }
       });
     }));
@@ -489,7 +498,7 @@ export class RoomKit {
     ];
     loginEvents.forEach(([event, reason]) => {
       const handler = () => {
-        if (!this.isInvalidated && this.currentSession) {
+        if (!this.isRetired && this.currentSession) {
           this.finishSession({ reason });
         }
       };
@@ -499,26 +508,24 @@ export class RoomKit {
   }
 
   private emitExited(payload: ExitedPayload): void {
+    const reportListenerError = (error: unknown) => console.error('[RoomKit.exited] Listener failed:', error);
     for (const handler of [...this.exitHandlers]) {
       try {
-        Promise.resolve(handler(payload)).catch((error) => {
-          console.error('[RoomKit.exited] Listener failed:', error);
-        });
+        Promise.resolve(handler(payload)).catch(reportListenerError);
       } catch (error) {
-        console.error('[RoomKit.exited] Listener failed:', error);
+        reportListenerError(error);
       }
     }
   }
 
   private async dispose(): Promise<void> {
     const errors: unknown[] = [];
+    const collectError = (error: unknown) => {
+      errors.push(error);
+    };
     try {
-      await this.leaveCurrent().catch((error) => {
-        errors.push(error);
-      });
-      await this.logoutCurrentUser().catch((error) => {
-        errors.push(error);
-      });
+      await this.leaveCurrent().catch(collectError);
+      await this.logoutCurrentUser().catch(collectError);
     } finally {
       this.finishSession();
       this.unsubscribes.splice(0).forEach(unsubscribe => unsubscribe());
@@ -530,9 +537,8 @@ export class RoomKit {
   }
 
   private async logoutCurrentUser(): Promise<void> {
-    const { loginStatus, loginUserInfo, logout } = useLoginState();
-    if (loginStatus.value === LoginStatus.LOGINED && loginUserInfo.value?.userId === this.credentials.userId) {
-      await logout();
+    if (this.isLoggedIn()) {
+      await useLoginState().logout();
     }
   }
 }

@@ -5,16 +5,14 @@
       <span>{{ t('AITools.WaitHost') }}</span>
     </p>
 
-    <div
+    <button
       v-if="canManageASR"
       class="caption-menu-row"
       :class="{ 'is-on': asrOn }"
+      type="button"
       role="switch"
-      tabindex="0"
       :aria-checked="asrOn"
       @click="onTranscription"
-      @keydown.enter.prevent="onTranscription"
-      @keydown.space.prevent="onTranscription"
     >
       <span class="caption-menu-icon">
         <IconTranscribeMobile :size="18" />
@@ -24,20 +22,18 @@
         <span class="caption-menu-desc">{{ t('AITools.H5RoomDesc') }}</span>
       </span>
       <span class="caption-menu-switch" inert>
-        <TUISwitch :model-value="asrOn" size="lg" />
+        <TUISwitch :model-value="asrOn" size="h5" />
       </span>
-    </div>
+    </button>
 
-    <div
+    <button
       class="caption-menu-row"
-      :class="{ 'is-on': isCaptionChecked, 'is-disabled': captionDisabled }"
+      :class="{ 'is-on': isCaptionChecked }"
+      type="button"
       role="switch"
-      :tabindex="captionDisabled ? -1 : 0"
       :aria-checked="isCaptionChecked"
-      :aria-disabled="captionDisabled"
-      @click="toggleCaptions"
-      @keydown.enter.prevent="toggleCaptions"
-      @keydown.space.prevent="toggleCaptions"
+      :disabled="captionDisabled"
+      @click="run('caption')"
     >
       <span class="caption-menu-icon">
         <IconCcMobile :size="18" />
@@ -47,19 +43,15 @@
         <span class="caption-menu-desc">{{ t('AITools.H5LiveDesc') }}</span>
       </span>
       <span class="caption-menu-switch" inert>
-        <TUISwitch :model-value="isCaptionChecked" size="lg" />
+        <TUISwitch :model-value="isCaptionChecked" size="h5" />
       </span>
-    </div>
+    </button>
 
-    <div
+    <button
       class="caption-menu-row"
-      :class="{ 'is-disabled': transcriptDisabled }"
-      role="button"
-      :tabindex="transcriptDisabled ? -1 : 0"
-      :aria-disabled="transcriptDisabled"
-      @click="openTranscript"
-      @keydown.enter.prevent="openTranscript"
-      @keydown.space.prevent="openTranscript"
+      type="button"
+      :disabled="transcriptDisabled"
+      @click="run('transcript')"
     >
       <span class="caption-menu-icon">
         <IconCapPanelMobile :size="18" />
@@ -69,7 +61,7 @@
         <span class="caption-menu-desc">{{ t('AITools.H5ViewDesc') }}</span>
       </span>
       <IconChevronRightMobile class="caption-menu-arrow" :size="16" />
-    </div>
+    </button>
   </div>
 </template>
 
@@ -112,14 +104,6 @@ function onTranscription() {
     emit('transcription');
   }
 }
-
-function toggleCaptions() {
-  run('caption');
-}
-
-function openTranscript() {
-  run('transcript');
-}
 </script>
 
 <style scoped lang="scss">
@@ -134,11 +118,11 @@ function openTranscript() {
   display: flex;
   gap: 8px;
   align-items: center;
-  margin: 0 8px 8px;
   padding: 10px 12px;
-  color: var(--rk-text-secondary);
+  margin: 0 8px 8px;
   font-size: var(--rk-fs-sm);
   line-height: 1.4;
+  color: var(--rk-text-secondary);
   background: var(--rk-brand-soft);
   border-radius: 10px;
 }
@@ -152,22 +136,27 @@ function openTranscript() {
   display: flex;
   gap: 12px;
   align-items: center;
+  width: 100%;
   padding: 10px 8px;
+  font: inherit;
   color: var(--rk-text-primary);
-  border-radius: 12px;
+  text-align: left;
   cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
   -webkit-tap-highlight-color: transparent;
 }
 
-.caption-menu-row:not(.is-disabled):active {
-  background: var(--rk-bg-press, var(--rk-bg-hover));
-}
-
-.caption-menu-row.is-disabled {
+.caption-menu-row:disabled {
   cursor: default;
 }
 
-.caption-menu-row.is-disabled > * {
+.caption-menu-row:not(:disabled):active {
+  background: var(--rk-bg-press, var(--rk-bg-hover));
+}
+
+.caption-menu-row:disabled > * {
   opacity: 0.4;
 }
 
@@ -201,29 +190,14 @@ function openTranscript() {
 }
 
 .caption-menu-desc {
-  color: var(--rk-text-tertiary);
   font-size: var(--rk-fs-sm);
   line-height: 1.3;
+  color: var(--rk-text-tertiary);
 }
 
 .caption-menu-switch {
   flex-shrink: 0;
   pointer-events: none;
-}
-
-.caption-menu-switch :deep(.rk-switch.rk-switch-lg) {
-  width: 44px;
-  height: 26px;
-  padding: 3px;
-}
-
-.caption-menu-switch :deep(.rk-switch-lg .rk-switch-thumb) {
-  width: 20px;
-  height: 20px;
-}
-
-.caption-menu-switch :deep(.rk-switch-on.rk-switch-lg .rk-switch-thumb) {
-  transform: translateX(18px);
 }
 
 .caption-menu-arrow {

@@ -12,10 +12,7 @@
       @close-settings="closeSettings"
     >
       <template #settings>
-        <SubtitleSettings
-          v-if="isSettingsOpen"
-          host="panel"
-        />
+        <SubtitleSettings />
       </template>
     </TranscriptToolbar>
     <TranscriptLog
@@ -35,11 +32,7 @@ import TranscriptLog from './TranscriptLog.vue';
 import TranscriptToolbar from './TranscriptToolbar.vue';
 import { useTranscriptToolbar } from './useTranscriptToolbar';
 
-const {
-  targetLanguage,
-  asrOn,
-  captionDisplayMode,
-} = useASRState();
+const { targetLanguage, asrOn, captionDisplayMode } = useASRState();
 
 const isSettingsOpen = ref(false);
 const {

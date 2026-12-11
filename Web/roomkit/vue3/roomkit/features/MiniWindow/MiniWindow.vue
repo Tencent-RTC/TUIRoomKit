@@ -52,24 +52,29 @@ const theme = computed(() => uiConfig.theme);
 
 /* The mini window cannot carry a board or an annotation, so either one keeps it shut from
    the moment it starts: before the SDK binds an annotation, and while a board is still
-   faking the local share it has no picture for. A local screen share keeps it shut too. */
-const isScreenSharing = computed(() => screenStatus.value === DeviceStatus.On);
-const blockedTip = computed(() => {
-  if (isSessionActive.value) return 'Room.PipUnavailableWithWhiteboard';
-  if (isScreenSharing.value) return 'Room.PipUnavailableWithScreenShare';
-  return '';
-});
-const blocked = computed(() => Boolean(blockedTip.value));
+   faking the local share it has no picture for. */
+const blocked = isSessionActive;
 
 function minimize(options?: Parameters<typeof openWindow>[0]) {
   if (blocked.value) {
     if (!options?.auto) {
-      TUIToast.info(t(blockedTip.value));
+      TUIToast.info(t('Room.PipUnavailableWithWhiteboard'));
     }
     return;
   }
   return openWindow(options);
 }
+
+/* A local screen share moves the meeting into the mini window, so the user can work in the
+   shared app and still see the room. Ending the share closes it only if the share opened it. */
+const isScreenSharing = computed(() => screenStatus.value === DeviceStatus.On);
+watch(isScreenSharing, (sharing) => {
+  if (sharing) {
+    void minimize({ auto: true });
+  } else {
+    dismissAuto();
+  }
+});
 
 // Also watches `minimized`, so a window that finishes opening after the session starts still closes.
 watch([blocked, minimized], ([isBlocked, isMinimized]) => {
@@ -78,7 +83,8 @@ watch([blocked, minimized], ([isBlocked, isMinimized]) => {
   }
 });
 
-defineExpose({ minimize, restore, dismissAuto });
+/* The scene swaps its stage for a placeholder while the meeting plays in the system window. */
+defineExpose({ minimize, restore, dismissAuto, isPip });
 </script>
 
 <style scoped lang="scss">
@@ -121,6 +127,21 @@ defineExpose({ minimize, restore, dismissAuto });
 .mini-window-picture > :deep(*) {
   width: 100%;
   height: 100%;
+}
+
+/* The share plays whole (fit), letterboxed on black like the share stage. */
+.mini-window-picture :deep(.is-screen) {
+  background: #000;
+}
+
+/* The sharing badge one step smaller than on the stage, to suit the window. */
+.mini-window-picture :deep(.participant-view-overlay-share-badge) {
+  height: 24px;
+  padding: 0 10px 0 8px;
+}
+
+.mini-window-picture :deep(.participant-view-overlay-share-badge .rk-icon) {
+  --rk-icon-size: 14px;
 }
 
 .mini-window-controls {

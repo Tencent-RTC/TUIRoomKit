@@ -59,7 +59,7 @@ const canRecord = computed(() => {
   return localParticipant.value?.role === RoomParticipantRole.Admin;
 });
 
-const label = computed(() => t(isRecording.value ? 'CloudRecording.RecordingLabel' : 'CloudRecording.RecordLabel'));
+const label = computed(() => t(isRecording.value ? 'CloudRecording.StopConfirm' : 'CloudRecording.RecordLabel'));
 
 let actionConfirm: ReturnType<typeof TUIMessageBox.confirm> | null = null;
 
@@ -69,8 +69,8 @@ watch([isRecording, canRecord], () => {
   actionConfirm = null;
 });
 
-async function askConfirm(options: Parameters<typeof TUIMessageBox.confirm>[0]) {
-  const pending = TUIMessageBox.confirm(options);
+async function askConfirm(options: Parameters<typeof TUIMessageBox.confirm>[0], danger = false) {
+  const pending = danger ? TUIMessageBox.danger(options) : TUIMessageBox.confirm(options);
   actionConfirm = pending;
   const confirmed = await pending;
   if (actionConfirm === pending) {
@@ -106,7 +106,7 @@ async function stopWithConfirm() {
     message: t('CloudRecording.StopContent'),
     confirmText: t('CloudRecording.StopConfirm'),
     cancelText: t('CloudRecording.Cancel'),
-  });
+  }, true);
   if (!confirmed) {
     return;
   }

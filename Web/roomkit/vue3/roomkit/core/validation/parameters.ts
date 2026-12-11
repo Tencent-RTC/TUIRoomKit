@@ -40,6 +40,11 @@ const isNonEmptyString = (value: unknown): value is string => typeof value === '
 const isObject = (value: unknown): value is Record<string, unknown> => Object.prototype.toString.call(value) === '[object Object]';
 const isPositiveNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 
+/** Top-level option names are reported bare; nested ones keep their parent path. */
+function getFieldPath(parent: string, name: string): string {
+  return parent === 'options' || parent === 'credentials' ? name : `${parent}.${name}`;
+}
+
 function assertObjectFields(value: unknown, api: string, field: string, keys: readonly string[]): asserts value is Record<string, unknown> {
   assertParameter(isObject(value), {
     api,
@@ -49,7 +54,7 @@ function assertObjectFields(value: unknown, api: string, field: string, keys: re
     expectedType: 'object',
   });
   Reflect.ownKeys(value).forEach((key) => {
-    const name = field === 'options' || field === 'credentials' ? String(key) : `${field}.${String(key)}`;
+    const name = getFieldPath(field, String(key));
     if (typeof key !== 'string' || !keys.includes(key)) {
       throwInvalidParameter(
         api,
@@ -65,7 +70,7 @@ type FieldValidator = (value: unknown, api: string, field: string) => void;
 type FieldTable = Record<string, FieldValidator>;
 
 /** `expectedKey` names the `RoomKitDeveloper.*` entry describing the accepted value. */
-function check(expectedKey: string, accepts: (value: unknown) => boolean, expectedType?: string): FieldValidator {
+function createFieldValidator(expectedKey: string, accepts: (value: unknown) => boolean, expectedType?: string): FieldValidator {
   return (value, api, field) => assertParameter(accepts(value), {
     api, field, actual: value, expected: t(`RoomKitDeveloper.${expectedKey}`), expectedType,
   });
@@ -82,50 +87,49 @@ function optional(validate: FieldValidator): FieldValidator {
 function validateFields(value: unknown, fields: FieldTable, api: string, path: string): void {
   assertObjectFields(value, api, path, Object.keys(fields));
   for (const [name, validate] of Object.entries(fields)) {
-    const field = path === 'options' || path === 'credentials' ? name : `${path}.${name}`;
-    validate(value[name], api, field);
+    validate(value[name], api, getFieldPath(path, name));
   }
 }
 
-const string = check('String', value => typeof value === 'string', 'string');
-const boolean = check('Boolean', value => typeof value === 'boolean', 'boolean');
-const nonEmptyString = check('NonEmptyString', isNonEmptyString, 'string');
-const positiveInteger = check('PositiveInteger', value => typeof value === 'number' && Number.isSafeInteger(value) && value > 0, 'number');
-const roomId = check('RoomId', value => isNonEmptyString(value) && /^[a-zA-Z0-9 !#$%&()+\-:;<=>?@[\]^_{|}~,.]{1,64}$/.test(value), 'string');
-const password = check('Password', value => typeof value === 'string' && /^\d{6}$/.test(value), 'string');
-const scene = check('Scene', value => Object.values(RoomScene).includes(value as RoomScene), 'string');
+const stringField = createFieldValidator('String', value => typeof value === 'string', 'string');
+const booleanField = createFieldValidator('Boolean', value => typeof value === 'boolean', 'boolean');
+const nonEmptyStringField = createFieldValidator('NonEmptyString', isNonEmptyString, 'string');
+const positiveIntegerField = createFieldValidator('PositiveInteger', value => typeof value === 'number' && Number.isSafeInteger(value) && value > 0, 'number');
+const roomIdField = createFieldValidator('RoomId', value => isNonEmptyString(value) && /^[a-zA-Z0-9 !#$%&()+\-:;<=>?@[\]^_{|}~,.]{1,64}$/.test(value), 'string');
+const passwordField = createFieldValidator('Password', value => typeof value === 'string' && /^\d{6}$/.test(value), 'string');
+const sceneField = createFieldValidator('Scene', value => Object.values(RoomScene).includes(value as RoomScene), 'string');
 
 function isValidCSSValue(value: unknown, property: string): boolean {
   return isNonEmptyString(value) && typeof CSS !== 'undefined' && CSS.supports(property, value);
 }
 
-const size = (property: string) => optional(check('Size', value => isPositiveNumber(value) || isValidCSSValue(value, property)));
-const themeName = check('ThemeStyle', value => value === 'light' || value === 'dark', 'string');
-const cssColor = check('Color', value => isValidCSSValue(value, 'color'), 'string');
+const sizeField = (property: string) => optional(createFieldValidator('Size', value => isPositiveNumber(value) || isValidCSSValue(value, property)));
+const themeNameField = createFieldValidator('ThemeStyle', value => value === 'light' || value === 'dark', 'string');
+const cssColorField = createFieldValidator('Color', value => isValidCSSValue(value, 'color'), 'string');
 
 const credentialsFields: FieldTable = {
-  sdkAppId: positiveInteger,
-  userId: nonEmptyString,
-  userSig: nonEmptyString,
-  userName: optional(string),
-  avatarUrl: optional(string),
+  sdkAppId: positiveIntegerField,
+  userId: nonEmptyStringField,
+  userSig: nonEmptyStringField,
+  userName: optional(stringField),
+  avatarUrl: optional(stringField),
 };
 
 const containerFields: FieldTable = {
   appendTo: validateMountTarget,
-  width: size('width'),
-  height: size('height'),
+  width: sizeField('width'),
+  height: sizeField('height'),
 };
 
 const themeFields: FieldTable = {
-  themeStyle: optional(themeName),
-  primaryColor: optional(cssColor),
-  backgroundColor: optional(cssColor),
-  textColor: optional(cssColor),
+  themeStyle: optional(themeNameField),
+  primaryColor: optional(cssColorField),
+  backgroundColor: optional(cssColorField),
+  textColor: optional(cssColorField),
 };
 
 const widgetVisibleFields: FieldTable = Object.fromEntries(
-  Object.values(RoomWidget).map(widget => [widget, optional(boolean)]),
+  Object.values(RoomWidget).map(widget => [widget, optional(booleanField)]),
 );
 
 const uiConfigFields: FieldTable = {
@@ -134,71 +138,65 @@ const uiConfigFields: FieldTable = {
       validateFields(value, themeFields, api, field);
       return;
     }
-    themeName(value, api, field);
+    themeNameField(value, api, field);
   }),
-  language: optional(check('Language', value => value === 'zh-CN' || value === 'en-US', 'string')),
-  fontFamily: optional(check('Font', value => isValidCSSValue(value, 'font-family'), 'string')),
-  icons: optional(check('Object', isObject, 'object')),
-  participantViewUI: optional(check('Component', value => isObject(value) || typeof value === 'function')),
-  shareLink: optional(check('ShareLink', value => typeof value === 'string' || typeof value === 'function')),
-  contactList: optional(check('ContactProvider', value => typeof value === 'function', 'function')),
+  language: optional(createFieldValidator('Language', value => value === 'zh-CN' || value === 'en-US', 'string')),
+  fontFamily: optional(createFieldValidator('Font', value => isValidCSSValue(value, 'font-family'), 'string')),
+  icons: optional(createFieldValidator('Object', isObject, 'object')),
+  participantViewUI: optional(createFieldValidator('Component', value => isObject(value) || typeof value === 'function')),
+  shareLink: optional(createFieldValidator('ShareLink', value => typeof value === 'string' || typeof value === 'function')),
+  contactList: optional(createFieldValidator('ContactProvider', value => typeof value === 'function', 'function')),
   widgetVisible: optional((value, api, field) => validateFields(value, widgetVisibleFields, api, field)),
 };
 
 const mediaPreferenceFields: FieldTable = {
-  preferMicrophoneOn: optional(boolean),
-  preferCameraOn: optional(boolean),
+  preferMicrophoneOn: optional(booleanField),
+  preferCameraOn: optional(booleanField),
 };
 
 const joinFields: FieldTable = {
-  roomId,
-  password: optional(password),
-  scene: optional(scene),
+  roomId: roomIdField,
+  password: optional(passwordField),
+  scene: optional(sceneField),
   mediaPreference: optional((value, api, field) => validateFields(value, mediaPreferenceFields, api, field)),
   container: (value, api, field) => validateFields(value, containerFields, api, field),
 };
 
 const createAndJoinFields: FieldTable = {
   ...joinFields,
-  roomName: optional(nonEmptyString),
-  isAllMicrophoneDisabled: optional(boolean),
-  isAllCameraDisabled: optional(boolean),
-  isAllScreenShareDisabled: optional(boolean),
-  isAllMessageDisabled: optional(boolean),
+  roomName: optional(nonEmptyStringField),
+  isAllMicrophoneDisabled: optional(booleanField),
+  isAllCameraDisabled: optional(booleanField),
+  isAllScreenShareDisabled: optional(booleanField),
+  isAllMessageDisabled: optional(booleanField),
 };
 
-function validateMountTarget(value: unknown, api: string): void {
+function validateMountTarget(value: unknown, api: string, field: string): void {
   if (typeof document === 'undefined') {
     throwInvalidParameter(api, t('RoomKitDeveloper.BrowserOnly'), t('RoomKitDeveloper.BrowserSolution'));
   }
+  const rejectMountTarget = (reasonKey: string, solutionKey: string): never => (
+    throwInvalidParameter(api, t(`RoomKitDeveloper.${reasonKey}`), t(`RoomKitDeveloper.${solutionKey}`), field)
+  );
   let mountTarget: unknown = value;
   if (typeof value === 'string') {
     assertParameter(isNonEmptyString(value), {
-      api,
-      field: 'container.appendTo',
-      expected: t('RoomKitDeveloper.Selector'),
-      actual: value,
-      expectedType: 'string',
+      api, field, expected: t('RoomKitDeveloper.Selector'), actual: value, expectedType: 'string',
     });
     try {
       mountTarget = document.querySelector(value);
     } catch {
-      throwInvalidParameter(api, t('RoomKitDeveloper.InvalidSelector'), t('RoomKitDeveloper.SelectorSolution'), 'container.appendTo');
+      rejectMountTarget('InvalidSelector', 'SelectorSolution');
+    }
+    if (mountTarget === null) {
+      rejectMountTarget('ElementNotFound', 'ElementNotFoundSolution');
     }
   }
-  if (typeof value === 'string' && mountTarget === null) {
-    throwInvalidParameter(api, t('RoomKitDeveloper.ElementNotFound'), t('RoomKitDeveloper.ElementNotFoundSolution'), 'container.appendTo');
-  }
   if (!(mountTarget instanceof HTMLElement)) {
-    throwInvalidParameter(
-      api,
-      value === undefined ? t('RoomKitDeveloper.MissingContainer') : t('RoomKitDeveloper.InvalidContainer'),
-      t('RoomKitDeveloper.ContainerSolution'),
-      'container.appendTo',
-    );
+    rejectMountTarget(value === undefined ? 'MissingContainer' : 'InvalidContainer', 'ContainerSolution');
   }
   if (!mountTarget.isConnected) {
-    throwInvalidParameter(api, t('RoomKitDeveloper.DetachedElement'), t('RoomKitDeveloper.DetachedSolution'), 'container.appendTo');
+    rejectMountTarget('DetachedElement', 'DetachedSolution');
   }
 }
 
@@ -224,15 +222,43 @@ export function validateJoinOptions(value: unknown, api: 'join' | 'createAndJoin
 }
 
 export function validateEventListener(event: unknown, handler: unknown, api: 'on' | 'off'): void {
-  check('Event', value => value === 'exited', 'string')(event, api, 'event');
-  check('Handler', value => typeof value === 'function', 'function')(handler, api, 'handler');
+  createFieldValidator('Event', value => value === 'exited', 'string')(event, api, 'event');
+  createFieldValidator('Handler', value => typeof value === 'function', 'function')(handler, api, 'handler');
 }
 
 export function validateInterceptor(action: unknown, handler: unknown): void {
-  check('InterceptorAction', value => value === 'startScreenShare', 'string')(action, 'onWill', 'action');
-  check('Interceptor', value => typeof value === 'function', 'function')(handler, 'onWill', 'handler');
+  createFieldValidator('InterceptorAction', value => value === 'startScreenShare', 'string')(action, 'onWill', 'action');
+  createFieldValidator('Interceptor', value => typeof value === 'function', 'function')(handler, 'onWill', 'handler');
+}
+
+export function validateScreenSourceProvider(value: unknown): void {
+  const provider = value as Record<string, unknown> | null;
+  if (provider === null) {
+    return;
+  }
+  const functionField = createFieldValidator('Function', val => typeof val === 'function', 'function');
+  createFieldValidator('Object', isObject, 'object')(value, 'setScreenSourceProvider', 'provider');
+  functionField(provider?.getSources, 'setScreenSourceProvider', 'provider.getSources');
+  functionField(provider?.selectSource, 'setScreenSourceProvider', 'provider.selectSource');
 }
 
 export function validateUIConfig(value: unknown): asserts value is UIConfig {
   validateFields(value, uiConfigFields, 'setUIConfig', 'options');
+}
+
+export function validateCoursewareList(value: unknown): void {
+  const api = 'setCoursewareList';
+  createFieldValidator('Array', Array.isArray, 'array')(value, api, 'coursewareList');
+  const nonEmptyString = createFieldValidator('NonEmptyString', isNonEmptyString, 'string');
+  (value as unknown[]).forEach((item, index) => {
+    const field = `coursewareList[${index}]`;
+    createFieldValidator('Object', isObject, 'object')(item, api, field);
+    const courseware = item as Record<string, unknown>;
+    nonEmptyString(courseware.coursewareId, api, `${field}.coursewareId`);
+    nonEmptyString(courseware.url, api, `${field}.url`);
+    nonEmptyString(courseware.name, api, `${field}.name`);
+    if (courseware.ext !== undefined) {
+      stringField(courseware.ext, api, `${field}.ext`);
+    }
+  });
 }

@@ -1,44 +1,44 @@
 <template>
   <div class="grid-layout">
-    <div
-      ref="streamListContainerRef"
-      class="grid-layout-body"
-    >
+    <div ref="bodyRef" class="grid-layout-body">
       <div
         class="grid-layout-content"
-        :class="{ 'is-center-last': !showTurnPageControl }"
-        :style="streamListContentStyle"
+        :class="{ 'is-center-last': !isPaged }"
+        :style="contentStyle"
       >
         <div
-          v-for="streamInfo in currentPageStreamInfoList"
+          v-for="streamInfo in currentPageStreamList"
           :key="`${streamInfo.participant.userId}_${streamInfo.streamType}`"
           class="grid-layout-tile"
-          :style="streamItemStyle"
           @dblclick="emit('stream-double-click', streamInfo)"
         >
           <RoomParticipantView
             class="grid-layout-video"
-            :class="{ 'is-hidden': isCameraOff(streamInfo), 'is-screen': streamInfo.streamType === VideoStreamType.Screen }"
+            :class="{ 'is-screen': streamInfo.streamType === VideoStreamType.Screen }"
             :participant="streamInfo.participant"
             :stream-type="streamInfo.streamType"
             :fill-mode="FillMode.Fit"
             :lazy-load="streamInfo.streamType === VideoStreamType.Screen ? { enable: false } : undefined"
-          />
-          <slot
-            name="participantViewUI"
-            :participant="streamInfo.participant"
-            :stream-type="streamInfo.streamType"
-            tile-role="thumb"
-          />
+          >
+            <template #participantViewUI="{ isStreamStopped }">
+              <slot
+                name="participantViewUI"
+                :participant="streamInfo.participant"
+                :stream-type="streamInfo.streamType"
+                :is-stream-stopped="isStreamStopped"
+                tile-role="thumb"
+              />
+            </template>
+          </RoomParticipantView>
         </div>
       </div>
 
-      <div v-if="showTurnPageControl" class="grid-layout-pager">
+      <div v-if="isPaged" class="grid-layout-pager">
         <button
           class="grid-layout-page-btn"
           type="button"
           :aria-label="t('RoomView.PrevPage')"
-          :disabled="!showTurnPageLeftArrow"
+          :disabled="currentPageIndex <= 0"
           @click="currentPageIndex -= 1"
         >
           <IconChevron class="grid-layout-page-icon is-prev" :size="14" />
@@ -47,113 +47,86 @@
           class="grid-layout-page-btn"
           type="button"
           :aria-label="t('RoomView.NextPage')"
-          :disabled="!showTurnPageRightArrow"
+          :disabled="currentPageIndex >= pageCount - 1"
           @click="currentPageIndex += 1"
         >
           <IconChevron class="grid-layout-page-icon is-next" :size="14" />
         </button>
       </div>
     </div>
-    <div v-if="showTurnPageControl" class="grid-layout-page-ind">
-      {{ currentPageIndex + 1 }} / {{ totalPageNumber }}
+    <div v-if="isPaged" class="grid-layout-page-ind">
+      {{ currentPageIndex + 1 }} / {{ pageCount }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
   FillMode,
   RoomParticipantView,
   VideoStreamType,
 } from 'tuikit-atomicx-vue3/room';
 import { IconChevron, t } from '../../../base';
-import { isCameraOff, useParticipantStreams } from '../useParticipantStreams';
-import { useStreamItemDimensions } from './useStreamItemDimensions';
+import { fitTileSize } from '../layoutRules';
+import { useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo } from '../useParticipantStreams';
 
 const emit = defineEmits<{
   'stream-double-click': [streamInfo: StreamInfo];
 }>();
 
+const MAX_COLUMN = 3;
+const MAX_ROW = 3;
+const PAGE_SIZE = MAX_COLUMN * MAX_ROW;
+const GAP = 8;
+const TILE_RATIO = 16 / 9;
+
 const { participantStreamList } = useParticipantStreams();
 
-const maxColumn = 3;
-const maxRow = 3;
 const currentPageIndex = ref(0);
-const maxCountEveryPage = maxColumn * maxRow;
-const gap = 8;
-
-const gridStreamInfoList = participantStreamList;
-
-const totalPageNumber = computed(() =>
-  Math.max(1, Math.ceil(gridStreamInfoList.value.length / maxCountEveryPage)),
+const pageCount = computed(() => Math.max(1, Math.ceil(participantStreamList.value.length / PAGE_SIZE)));
+const isPaged = computed(() => pageCount.value > 1);
+const currentPageStreamList = computed(() =>
+  participantStreamList.value.slice(currentPageIndex.value * PAGE_SIZE, (currentPageIndex.value + 1) * PAGE_SIZE),
 );
 
-const currentPageStreamInfoList = computed(() =>
-  gridStreamInfoList.value.slice(
-    currentPageIndex.value * maxCountEveryPage,
-    (currentPageIndex.value + 1) * maxCountEveryPage,
-  ),
-);
-
-const gridColumns = computed(() => {
-  const count = Math.min(gridStreamInfoList.value.length, maxCountEveryPage);
-  if (count <= 0) {
-    return 1;
-  }
-  return Math.min(Math.ceil(Math.sqrt(count)), maxColumn);
+/** A page that empties out moves the viewer back to the last page left. */
+watch(pageCount, (count) => {
+  currentPageIndex.value = Math.min(currentPageIndex.value, count - 1);
 });
 
-const gridRows = computed(() => {
-  const count = Math.min(gridStreamInfoList.value.length, maxCountEveryPage);
-  if (count <= 0) {
-    return 1;
-  }
-  return Math.min(Math.ceil(count / gridColumns.value), maxRow);
+const bodyRef = ref<HTMLElement | null>(null);
+const bodySize = ref({ width: 0, height: 0 });
+let resizeObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+  resizeObserver = new ResizeObserver(([entry]) => {
+    bodySize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
+  });
+  resizeObserver.observe(bodyRef.value as HTMLElement);
 });
 
-const streamListContainerRef = ref<HTMLElement | null>(null);
-const { itemStyle: streamItemStyle } = useStreamItemDimensions({
-  containerRef: streamListContainerRef,
-  columns: gridColumns,
-  rows: gridRows,
-  itemCount: computed(() => currentPageStreamInfoList.value.length),
-  gap,
-  aspectRatio: 16 / 9,
-  watchDependencies: [
-    () => gridColumns.value,
-    () => gridRows.value,
-    () => currentPageStreamInfoList.value.length,
-  ],
-});
+onUnmounted(() => resizeObserver?.disconnect());
 
-const streamListContentStyle = computed(() => {
-  const { width, height } = streamItemStyle.value;
-  if (!width || !height) {
+/** The grid is sized to its tiles, so a short last row can center. */
+const contentStyle = computed(() => {
+  const count = Math.max(1, Math.min(participantStreamList.value.length, PAGE_SIZE));
+  const columns = Math.min(Math.ceil(Math.sqrt(count)), MAX_COLUMN);
+  const rows = Math.min(Math.ceil(count / columns), MAX_ROW);
+  const { width: tileWidth, height: tileHeight } = fitTileSize(
+    bodySize.value.width, bodySize.value.height, columns, rows, GAP, TILE_RATIO,
+  );
+  if (!tileWidth) {
     return {};
   }
   return {
-    width: `${Math.ceil(parseInt(width, 10) * gridColumns.value + (gridColumns.value - 1) * gap)}px`,
-    height: `${Math.ceil(parseInt(height, 10) * gridRows.value + (gridRows.value - 1) * gap)}px`,
+    '--grid-layout-tile-width': `${tileWidth}px`,
+    '--grid-layout-tile-height': `${tileHeight}px`,
+    'width': `${tileWidth * columns + (columns - 1) * GAP}px`,
+    'height': `${tileHeight * rows + (rows - 1) * GAP}px`,
   };
 });
-
-watch(
-  () => gridStreamInfoList.value.length,
-  (length) => {
-    const lastPage = Math.max(0, Math.ceil(length / maxCountEveryPage) - 1);
-    if (currentPageIndex.value > lastPage) {
-      currentPageIndex.value = lastPage;
-    }
-  },
-);
-
-const showTurnPageControl = computed(() => totalPageNumber.value > 1);
-const showTurnPageLeftArrow = computed(() => currentPageIndex.value > 0);
-const showTurnPageRightArrow = computed(
-  () => currentPageIndex.value < totalPageNumber.value - 1,
-);
 </script>
 
 <style scoped lang="scss">
@@ -194,12 +167,10 @@ const showTurnPageRightArrow = computed(
 .grid-layout-tile {
   position: relative;
   flex: 0 0 auto;
+  width: var(--grid-layout-tile-width);
+  height: var(--grid-layout-tile-height);
   background: var(--room-view-tile-bg);
   border-radius: var(--rk-radius-lg);
-}
-
-.grid-layout-video.is-hidden {
-  opacity: 0;
 }
 
 .grid-layout-pager {

@@ -43,12 +43,12 @@
     >
       <img
         v-if="kind === 'image'"
+        ref="fullImageRef"
         class="chat-media-preview-full"
         :src="src"
         alt=""
         draggable="false"
         :style="{ transform: `scale(${scale}) translate(${offsetX}px, ${offsetY}px)` }"
-        @mousedown.prevent="onDragStart"
       >
       <video
         v-else
@@ -64,8 +64,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
-import { IconChatVideo, TUIDialog, TUIToast, t } from '../../../base';
+import { computed, ref } from 'vue';
+import { IconChatVideo, TUIDialog, TUIToast, t, useDrag } from '../../../base';
 
 defineOptions({ name: 'MediaPreview' });
 
@@ -88,9 +88,7 @@ const open = ref(false);
 const scale = ref(1);
 const offsetX = ref(0);
 const offsetY = ref(0);
-let dragging = false;
-let dragStartX = 0;
-let dragStartY = 0;
+const fullImageRef = ref<HTMLImageElement>();
 let dragOriginX = 0;
 let dragOriginY = 0;
 
@@ -98,6 +96,22 @@ const thumbSrc = computed(() => props.poster || props.src);
 const dialogTitle = computed(() => (
   props.kind === 'video' ? t('RoomChat.video_preview') : t('RoomChat.image_preview')
 ));
+
+/**
+ * Pan the zoomed image with pointer deltas. `translate` runs inside `scale` in
+ * the transform chain, so one screen pixel is `1 / scale` translate pixels.
+ */
+useDrag(fullImageRef, {
+  handle: () => scale.value > 1,
+  onStart: () => {
+    dragOriginX = offsetX.value;
+    dragOriginY = offsetY.value;
+  },
+  onDrag: ({ dx, dy }) => {
+    offsetX.value = dragOriginX + dx / scale.value;
+    offsetY.value = dragOriginY + dy / scale.value;
+  },
+});
 
 function resetView() {
   scale.value = 1;
@@ -128,31 +142,6 @@ function onWheel(event: WheelEvent) {
     offsetY.value = 0;
   }
 }
-
-function onDragStart(event: MouseEvent) {
-  if (scale.value === 1) return;
-  dragging = true;
-  dragStartX = event.clientX;
-  dragStartY = event.clientY;
-  dragOriginX = offsetX.value;
-  dragOriginY = offsetY.value;
-  window.addEventListener('mousemove', onDragMove);
-  window.addEventListener('mouseup', onDragEnd);
-}
-
-function onDragMove(event: MouseEvent) {
-  if (!dragging) return;
-  offsetX.value = dragOriginX + (event.clientX - dragStartX) / scale.value;
-  offsetY.value = dragOriginY + (event.clientY - dragStartY) / scale.value;
-}
-
-function onDragEnd() {
-  dragging = false;
-  window.removeEventListener('mousemove', onDragMove);
-  window.removeEventListener('mouseup', onDragEnd);
-}
-
-onBeforeUnmount(onDragEnd);
 </script>
 
 <style scoped lang="scss">
@@ -207,7 +196,7 @@ onBeforeUnmount(onDragEnd);
     border-radius: 50%;
   }
 
-  :deep(svg) {
+  .rk-icon {
     position: relative;
     z-index: 1;
   }
@@ -263,6 +252,7 @@ onBeforeUnmount(onDragEnd);
 .chat-media-preview-full {
   max-width: 100%;
   max-height: 100%;
+  touch-action: none;
   cursor: grab;
   user-select: none;
   object-fit: contain;

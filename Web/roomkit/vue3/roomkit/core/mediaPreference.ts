@@ -38,34 +38,19 @@ export async function applyMediaPreference(preference: MediaPreference | undefin
   const { currentRoom } = useRoomState();
   const { openLocalMicrophone, openLocalCamera } = useDeviceState();
   const { unmuteMicrophone } = useRoomParticipantState();
+  async function openDevice(isPreferred: boolean | undefined, isAllDisabled: boolean | undefined, open: () => Promise<void>) {
+    if (!isPreferred || (isAllDisabled && !await isHostOrAdmin()) || signal.aborted) {
+      return;
+    }
+    await open();
+  }
+
   const warn = (error: unknown) => console.warn('[RoomKit.mediaPreference]', error);
-
-  async function openMicrophone() {
-    if (!preference?.preferMicrophoneOn) {
-      return;
-    }
-    if (currentRoom.value?.isAllMicrophoneDisabled && !await isHostOrAdmin()) {
-      return;
-    }
-    if (signal.aborted) {
-      return;
-    }
-    await openLocalMicrophone();
-    await unmuteMicrophone();
-  }
-
-  async function openCamera() {
-    if (!preference?.preferCameraOn) {
-      return;
-    }
-    if (currentRoom.value?.isAllCameraDisabled && !await isHostOrAdmin()) {
-      return;
-    }
-    if (signal.aborted) {
-      return;
-    }
-    await openLocalCamera();
-  }
-
-  await Promise.all([openMicrophone().catch(warn), openCamera().catch(warn)]);
+  await Promise.all([
+    openDevice(preference?.preferMicrophoneOn, currentRoom.value?.isAllMicrophoneDisabled, async () => {
+      await openLocalMicrophone();
+      await unmuteMicrophone();
+    }).catch(warn),
+    openDevice(preference?.preferCameraOn, currentRoom.value?.isAllCameraDisabled, () => openLocalCamera()).catch(warn),
+  ]);
 }

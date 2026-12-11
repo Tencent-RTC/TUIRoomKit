@@ -117,7 +117,7 @@
           </template>
           <EduRosterRow
             v-for="row in rows"
-            :key="row.participant.userId"
+            :key="row.userId"
             :row="row"
             :columns="columns"
             :viewer-is-teacher="viewerIsTeacher"
@@ -145,7 +145,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import {
   IconClose,
@@ -160,13 +160,8 @@ import {
   t,
   useI18n,
 } from '../../../base';
-import {
-  DeviceStatus,
-  useDeviceState,
-  useRoomParticipantState,
-  useRoomState,
-} from 'tuikit-atomicx-vue3/room';
-import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
+import { useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import type { RoomParticipant, RoomUser } from 'tuikit-atomicx-vue3/room';
 import { readTrophyCount } from '../../EduTools/Trophy/trophyActions';
 import {
   matchesParticipantQuery,
@@ -193,7 +188,7 @@ import type { EduRosterColumnKey, EduRosterRowData } from './EduRosterRow.vue';
  * the scrolling rows.
  */
 
-defineProps<{
+const props = defineProps<{
   open: boolean;
   /** Small-class roster only. Students still stay hidden behind canManageMembers. */
   showMuteAll?: boolean;
@@ -215,9 +210,8 @@ function onOpenChange(open: boolean): void {
 }
 
 useParticipantAutoLoad();
-const { currentRoom } = useRoomState();
+const { currentRoom, getScheduledAttendees } = useRoomState();
 const { localParticipant, participantList } = useRoomParticipantState();
-const { microphoneStatus, cameraStatus } = useDeviceState();
 const { isLocal, isRoomOwner, canManageMembers } = useParticipantPermission();
 const { microphoneControl } = useRoomControls();
 const { toggleAllMicrophone } = useRoomControlActions({ education: true });
@@ -264,6 +258,43 @@ function setSort(key: EduRosterSortKey, direction?: 'asc' | 'desc') {
   sortAsc.value = key !== 'trophy';
 }
 
+/**
+ * Booked users for this class. Loaded while the roster is open so students
+ * who have not entered can still be listed (ClassRoster-edu offline rows).
+ */
+const scheduledAttendees = ref<RoomUser[]>([]);
+let attendeeRequest = 0;
+
+async function loadScheduledAttendees(roomId: string) {
+  const request = ++attendeeRequest;
+  const collected: RoomUser[] = [];
+  try {
+    let cursor = '';
+    do {
+      // The next page cursor comes back from this request, so the pages cannot run together.
+      // eslint-disable-next-line no-await-in-loop
+      const page = await getScheduledAttendees({ roomId, cursor });
+      if (request !== attendeeRequest) return;
+      collected.push(...page.attendees);
+      cursor = page.cursor;
+    } while (cursor);
+    if (request === attendeeRequest) scheduledAttendees.value = collected;
+  } catch (error) {
+    console.error('[EduRoster] Failed to load scheduled attendees:', error);
+    if (request === attendeeRequest) scheduledAttendees.value = [];
+  }
+}
+
+watch(
+  () => [props.open, currentRoom.value?.roomId ?? ''] as const,
+  ([open, roomId], previous) => {
+    if (!open || !roomId) return;
+    if (previous && previous[1] !== roomId) scheduledAttendees.value = [];
+    void loadScheduledAttendees(roomId);
+  },
+  { immediate: true },
+);
+
 /** The room owner (teacher) is pinned on top; students follow below. */
 const teacherId = computed(() => currentRoom.value?.roomOwner?.userId ?? '');
 const members = computed(() => {
@@ -286,29 +317,72 @@ function compareMembers(left: RoomParticipant, right: RoomParticipant): number {
   return sortAsc.value ? result : -result;
 }
 
+/** Placeholder ids left behind when a booked profile cannot be resolved. */
+const INVALID_USER_ID = /#|not[_-]?found/i;
+
+/** Booked students still outside the room. Joining removes them from this list. */
+const absentMembers = computed(() => {
+  const present = new Set(members.value.map(item => item.userId));
+  const ownerId = teacherId.value;
+  const seen = new Set<string>();
+  return scheduledAttendees.value.flatMap((user) => {
+    const userId = user.userId.trim();
+    if (!userId || seen.has(userId) || present.has(userId) || userId === ownerId) return [];
+    if (INVALID_USER_ID.test(userId)) return [];
+    seen.add(userId);
+    return [{
+      userId,
+      name: (user.userName || userId).trim() || userId,
+      avatarUrl: user.avatarUrl || '',
+    }];
+  });
+});
+
 const rows = computed<EduRosterRowData[]>(() => {
   const toRow = (participant: RoomParticipant, isTeacher = false): EduRosterRowData => {
     const isSelf = isLocal(participant);
     return {
       participant,
+      userId: participant.userId,
       name: participantDisplayName(participant),
+      avatarUrl: participant.avatarUrl || '',
       isSelf,
       isTeacher,
+      isOffline: false,
       trophyCount: readTrophyCount(participant),
-      isMicOn: (isSelf ? microphoneStatus.value : participant.microphoneStatus) === DeviceStatus.On,
-      isCamOn: (isSelf ? cameraStatus.value : participant.cameraStatus) === DeviceStatus.On,
     };
   };
   const studentRows = students.value
     .filter(participant => matchesParticipantQuery(participant, searchKeyword.value))
     .sort(compareMembers)
     .map(participant => toRow(participant));
+  // Offline students stay under everyone in the room. Sorting only reorders
+  // that group; it never pulls a missing student above one who has joined.
+  const absentRows = absentMembers.value
+    .filter((member) => {
+      const keyword = searchKeyword.value.trim().toLowerCase();
+      if (!keyword) return true;
+      return member.name.toLowerCase().includes(keyword) || member.userId.toLowerCase().includes(keyword);
+    })
+    .sort((left, right) => {
+      const result = left.name.localeCompare(right.name, 'zh');
+      return sortAsc.value ? result : -result;
+    })
+    .map((member): EduRosterRowData => ({
+      userId: member.userId,
+      name: member.name,
+      avatarUrl: member.avatarUrl,
+      isSelf: false,
+      isTeacher: false,
+      isOffline: true,
+      trophyCount: 0,
+    }));
   // The teacher stays pinned first and is exempt from the column sorting.
   const teacher = teacherParticipant.value;
   const teacherRows = teacher && matchesParticipantQuery(teacher, searchKeyword.value)
     ? [toRow(teacher, true)]
     : [];
-  return [...teacherRows, ...studentRows];
+  return [...teacherRows, ...studentRows, ...absentRows];
 });
 
 const isSearchEmpty = computed(() => Boolean(searchKeyword.value.trim()) && rows.value.length === 0);
@@ -328,15 +402,14 @@ const searchEmptyCopy = computed(() => {
     after: text.slice(splitAt + marker.length),
   };
 });
-const joinedCount = computed(() => members.value.length);
-/* Everyone in the roster is online, so both figures come from the same count;
-   the design's tab shows the online/total pair (ClassRoster-edu __count). */
-const joinedCountLabel = computed(() => `(${joinedCount.value}/${joinedCount.value})`);
-const attendanceLabel = computed(() => {
-  // Everyone in the room is online, so both figures come from the same count.
-  const count = members.value.length;
-  return t('Education.Roster.Attendance', { online: count, total: count });
-});
+/** In-room members over in-room plus booked students who have not entered. */
+const onlineCount = computed(() => members.value.length);
+const totalCount = computed(() => onlineCount.value + absentMembers.value.length);
+const joinedCountLabel = computed(() => `(${onlineCount.value}/${totalCount.value})`);
+const attendanceLabel = computed(() => t('Education.Roster.Attendance', {
+  online: onlineCount.value,
+  total: totalCount.value,
+}));
 
 /** Footer: the room owner record carries name and avatar. */
 const teacher = computed(() => ({

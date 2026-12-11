@@ -5,7 +5,7 @@ import { KickedOutOfRoomReason } from 'tuikit-atomicx-vue3/room';
 import { TUIMessageBox, i18n } from '../base';
 import type { RoomEntryKind } from './session';
 import { RoomScene } from './types';
-import type { RoomContainer } from './types';
+import type { CoursewareItem, RoomContainer } from './types';
 
 /** Session-exit alerts outlive the conference tree. */
 const EXIT_NOTICE_TARGET = 'body';
@@ -123,9 +123,10 @@ export interface MountOptions {
   container: RoomContainer;
   roomName: string;
   scene?: RoomScene;
+  coursewareList?: CoursewareItem[];
 }
 
-export class RoomKitMount {
+export class SceneViewMount {
   private hostElement?: HTMLElement;
   private app?: App;
   private restorePageScroll?: () => void;
@@ -136,26 +137,24 @@ export class RoomKitMount {
     return this.app !== undefined;
   }
 
-  mount({ mountTarget, container, roomName, scene = RoomScene.Conference }: MountOptions): void {
+  mount({ mountTarget, container, roomName, scene = RoomScene.Conference, coursewareList }: MountOptions): void {
     this.unmount();
 
     const host = createHostElement(container);
-    if (mountTarget === document.body) {
-      const isFullscreen = isFullSize(container.width) && isFullSize(container.height);
+    const isOverlay = mountTarget === document.body;
+    const isFullscreen = isOverlay && isFullSize(container.width) && isFullSize(container.height);
+    if (isOverlay) {
       applyOverlayStyle(host, isFullscreen);
-      mountTarget.appendChild(host);
-      if (isFullscreen) {
-        this.restorePageScroll = lockPageScroll();
-      }
-    } else {
-      mountTarget.appendChild(host);
+    }
+    mountTarget.appendChild(host);
+    if (isFullscreen) {
+      this.restorePageScroll = lockPageScroll();
     }
     this.hostElement = host;
-
     this.scene = scene;
 
     try {
-      this.app = createApp(getSceneView(scene), { roomName });
+      this.app = createApp(getSceneView(scene), { roomName, coursewareList });
       this.app.mount(host);
     } catch (error) {
       this.unmount();
@@ -175,32 +174,24 @@ export class RoomKitMount {
     }
   }
 
-  /** Notices are raised while the view tears down, so they read the scene namespace directly. */
-  private get t() {
-    return i18n.getFixedT(null, this.scene);
-  }
-
   notifyEnterFailed(kind: RoomEntryKind, messageKey: string): void {
-    TUIMessageBox.alert({
-      title: this.t(kind === 'create' ? 'RoomEntry.CreateFailed' : 'RoomEntry.JoinFailed'),
-      message: this.t(messageKey),
-      closable: false,
-      appendTo: EXIT_NOTICE_TARGET,
-    });
+    this.alertNotice(kind === 'create' ? 'RoomEntry.CreateFailed' : 'RoomEntry.JoinFailed', messageKey);
   }
 
   notifyKickedOut(reason: KickedOutOfRoomReason): void {
-    this.alertNotice(KICKED_OUT_NOTICE_KEYS[reason] ?? DEFAULT_KICKED_OUT_NOTICE_KEY);
+    this.alertNotice('Room.Notify', KICKED_OUT_NOTICE_KEYS[reason] ?? DEFAULT_KICKED_OUT_NOTICE_KEY);
   }
 
   notifyRoomEnded(): void {
-    this.alertNotice('Room.RoomEnded');
+    this.alertNotice('Room.Notify', 'Room.RoomEnded');
   }
 
-  private alertNotice(messageKey: string): void {
+  /** Notices are raised while the view tears down, so they read the scene namespace directly. */
+  private alertNotice(titleKey: string, messageKey: string): void {
+    const t = i18n.getFixedT(null, this.scene);
     TUIMessageBox.alert({
-      title: this.t('Room.Notify'),
-      message: this.t(messageKey),
+      title: t(titleKey),
+      message: t(messageKey),
       closable: false,
       appendTo: EXIT_NOTICE_TARGET,
     });

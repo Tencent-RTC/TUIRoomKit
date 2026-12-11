@@ -15,6 +15,7 @@
       :target-language="targetLanguage"
       :caption-mode="captionDisplayMode"
       :keyword="keyword"
+      mobile
     />
   </div>
 </template>
@@ -47,34 +48,5 @@ const {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-}
-
-.transcript-mobile :deep(.transcript-list .transcript-log) {
-  padding: 8px 16px 4px;
-}
-
-.transcript-mobile :deep(.transcript-empty) {
-  font-size: var(--rk-fs-sm);
-}
-
-.transcript-mobile :deep(.rk-list-jump) {
-  color: #fff;
-  background: rgb(44 44 46);
-  border: 0;
-  box-shadow: none;
-}
-
-.transcript-mobile :deep(.transcript-entry-name),
-.transcript-mobile :deep(.transcript-entry-time) {
-  font-size: var(--rk-fs-sm);
-  line-height: 16px;
-}
-
-.transcript-mobile :deep(.transcript-entry-text) {
-  font-size: var(--rk-fs-md);
-}
-
-.transcript-mobile :deep(.transcript-entry-trans) {
-  font-size: var(--rk-fs-sm);
 }
 </style>

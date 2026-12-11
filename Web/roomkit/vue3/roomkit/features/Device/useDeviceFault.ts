@@ -6,6 +6,8 @@ import {
   watch,
 } from 'vue';
 import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
+import { isElectron } from '../../utils/environment';
+import { appHost } from '../../platform/appHost';
 import { getPlatform } from '@tencentcloud/universal-api';
 import { DeviceError, DeviceType, useDeviceState } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t, resolveOverlayHost } from '../../base';
@@ -137,8 +139,12 @@ function classifyCaptureError(
  */
 function classifyShareError(error: unknown): DeviceFaultKind | null {
   const { name, message } = readError(error);
-  if (name === 'NotReadableError') {
-    return 'system-blocked';
+  if (name === 'NotReadableError' || message?.includes('NotReadableError')) {
+    /* Windows has no system grant for screen recording, so an unreadable source there is
+       the source refusing capture or another app holding it — the occupied copy, not the
+       permission copy. The engine also wraps the browser's NotReadableError into its
+       message in some builds (code 5300, name lost), so both shapes are read here. */
+    return isWindows ? 'occupied' : 'system-blocked';
   }
   if (name === 'NotAllowedError' && message?.includes('Permission denied by system')) {
     return 'system-blocked';
@@ -172,7 +178,6 @@ export function classifyDeviceFault(
 /* The fault state is one for the whole page, so the buttons can act on it directly. */
 const cameraFault = ref<DeviceFaultKind>();
 const microphoneFault = ref<DeviceFaultKind>();
-const screenFault = ref<DeviceFaultKind>();
 const faultDialogOpen = ref(false);
 /** The fault the last click asked the dialog to explain. */
 const dialogFault = ref<{ kind: DeviceFaultKind; target: DeviceFaultTarget } | null>(null);
@@ -184,16 +189,46 @@ function closeDialog() {
   dialogFault.value = null;
 }
 
-/* Leaves the dialog open: the user has to come back from the settings pane and act on
-   it again, and its body is the instruction for doing so. */
+/* The web dialog stays open so its instructions are still there when the user comes back.
+   Electron follows the desktop app: the dialog closes and the toast is all that stays. */
 function openSystemSettings() {
-  const url = getPermissionSettingsUrl(dialogFault.value?.target ?? 'camera');
-  if (url) {
-    window.open(url);
+  const host = appHost;
+  if (host) {
+    // Follows the native app: the sheet closes and the toast says what to do there.
+    TUIToast.info(t('Device.Fault.OpenSettingsToast'));
+    closeDialog();
+    // A shell that fails to open settings leaves the toast as the instruction.
+    Promise.resolve().then(() => host.openAppSettings()).catch(() => {});
     return;
   }
-  // Platforms without a deep link open nothing, so say so rather than look broken.
+  const target = dialogFault.value?.target ?? 'camera';
+  const url = getPermissionSettingsUrl(target);
+  if (url) {
+    window.open(url);
+  }
+  if (!isElectron) {
+    // The web dialog stays open: the user comes back and acts on it again.
+    if (!url) {
+      TUIToast.info(t('Device.Fault.OpenSettingsToast'));
+    }
+    return;
+  }
+  // The desktop app leaves only the toast behind.
   TUIToast.info(t('Device.Fault.OpenSettingsToast'));
+  closeDialog();
+}
+
+/** Electron only: a plugged-in device closes the no-device dialog, as its body promises. */
+function startElectronNoDeviceWatch() {
+  const { cameraList, microphoneList } = useDeviceState();
+  (['camera', 'microphone'] as const).forEach((target) => {
+    const list = target === 'camera' ? cameraList : microphoneList;
+    watch(list, (devices) => {
+      if (dialogFault.value?.kind === 'no-device' && dialogFault.value.target === target && devices.length > 0) {
+        closeDialog();
+      }
+    });
+  });
 }
 
 function reloadPage() {
@@ -222,12 +257,21 @@ const INSECURE_COPY: FaultCopy = {
 
 /**
  * Stands in for the share faults the engine cannot actually report — it has no notion of
- * a missing or occupied screen, and a share is never blocked at the site-permission
- * level. Reached only if that ever changes, so it says no more than it knows.
+ * a missing screen, and a share is never blocked at the site-permission level. Reached
+ * only if that ever changes, so it says no more than it knows.
  */
 const SHARE_FAILED_COPY: FaultCopy = {
   titleKey: 'Device.Fault.ScreenFailedTitle',
   bodyKey: 'Device.Fault.ScreenFailedDialogBody',
+  actions: [CLOSE],
+};
+
+/* Windows reports a share that would not start as the source refusing capture (protected
+   windows) or being held by another app (recorders, streamers); no system setting can fix
+   either, so the copy only asks the user to try another target. */
+const SCREEN_OCCUPIED_COPY: FaultCopy = {
+  titleKey: 'Device.Fault.ScreenOccupiedTitle',
+  bodyKey: 'Device.Fault.ScreenOccupiedDialogBody',
   actions: [CLOSE],
 };
 
@@ -298,7 +342,7 @@ const COPY: Record<DeviceFaultKind, Record<DeviceFaultTarget, FaultCopy>> = {
   'occupied': {
     camera: { ...OCCUPIED_TEXT, actions: [REFRESH, CONTINUE_CAM] },
     microphone: { ...OCCUPIED_TEXT, actions: [REFRESH, CONTINUE_MIC] },
-    screen: SHARE_FAILED_COPY,
+    screen: SCREEN_OCCUPIED_COPY,
   },
   'start-failed': {
     camera: { ...START_FAILED_TEXT, actions: [REFRESH, CONTINUE_CAM] },
@@ -387,6 +431,66 @@ const H5_COPY: Record<DeviceFaultKind, Record<'camera' | 'microphone', FaultCopy
   'start-failed': h5Pair(H5_START_CAM_TEXT, H5_START_MIC_TEXT, H5_RETRY),
 };
 
+/**
+ * Electron talks like the desktop app where it can act at all: permission faults point at
+ * system settings, a missing device at the plug, a start failure at an app restart. Every
+ * other fault keeps the web wording.
+ */
+const ELECTRON_SETTINGS_ACTIONS: DeviceFaultAction[] = [OPEN_SETTINGS, NOT_NOW];
+const ELECTRON_ACK_ACTIONS: DeviceFaultAction[] = [CLOSE];
+
+const ELECTRON_SYSTEM_TEXT: FaultText = {
+  titleKey: 'Device.Fault.MobileSystemTitle',
+  bodyKey: 'Device.Fault.DesktopSystemBody',
+};
+const ELECTRON_NO_DEVICE_TEXT: FaultText = {
+  titleKey: 'Device.Fault.NoDeviceTitle',
+  bodyKey: 'Device.Fault.DesktopNoDeviceBody',
+};
+
+/* A page reload tears the room down in Electron, so a start failure drops the web's
+   refresh action and says to retry the device itself, then restart the app. */
+const ELECTRON_START_FAILED_TEXT: FaultText = {
+  titleKey: 'Device.Fault.StartFailedTitle',
+  bodyKey: 'Device.Fault.DesktopStartFailedBody',
+};
+
+const ELECTRON_COPY: Record<DeviceFaultKind, Record<DeviceFaultTarget, FaultCopy>> = {
+  'insecure': COPY.insecure,
+  /* No address bar to fix, so a page-level refusal is still the system's to grant. */
+  'browser-blocked': {
+    camera: { ...ELECTRON_SYSTEM_TEXT, actions: ELECTRON_SETTINGS_ACTIONS },
+    microphone: { ...ELECTRON_SYSTEM_TEXT, actions: ELECTRON_SETTINGS_ACTIONS },
+    screen: COPY['browser-blocked'].screen,
+  },
+  'system-blocked': {
+    camera: { ...ELECTRON_SYSTEM_TEXT, actions: ELECTRON_SETTINGS_ACTIONS },
+    microphone: { ...ELECTRON_SYSTEM_TEXT, actions: ELECTRON_SETTINGS_ACTIONS },
+    screen: {
+      titleKey: 'Device.Fault.DesktopScreenTitle',
+      bodyKey: 'Device.Fault.DesktopScreenBody',
+      actions: [OPEN_SETTINGS, CLOSE],
+    },
+  },
+  'no-device': {
+    camera: { ...ELECTRON_NO_DEVICE_TEXT, actions: ELECTRON_ACK_ACTIONS },
+    microphone: { ...ELECTRON_NO_DEVICE_TEXT, actions: ELECTRON_ACK_ACTIONS },
+    screen: COPY['no-device'].screen,
+  },
+  'occupied': COPY.occupied,
+  'start-failed': {
+    camera: { ...ELECTRON_START_FAILED_TEXT, actions: [CONTINUE_CAM] },
+    microphone: { ...ELECTRON_START_FAILED_TEXT, actions: [CONTINUE_MIC] },
+    /* The only non-permission share failure the engine reports is an unsupported
+       environment; the desktop wording sends an outdated app to update, not reload. */
+    screen: {
+      titleKey: 'Device.Fault.DesktopScreenUnsupportedTitle',
+      bodyKey: 'Device.Fault.DesktopScreenUnsupportedBody',
+      actions: [CLOSE],
+    },
+  },
+};
+
 /** Landscape H5 uses the centered dialog. Portrait H5 keeps the sheet. */
 function isH5Landscape(root: HTMLElement | null): boolean {
   if (!isH5 || !root) {
@@ -395,10 +499,46 @@ function isH5Landscape(root: HTMLElement | null): boolean {
   return resolveOrientation(root.clientWidth, root.clientHeight) === Orientation.Landscape;
 }
 
+/**
+ * Inside an app's WebView the page has no address bar, private mode, or other browser to
+ * switch to, so the copy follows the native app instead: a refusal is the app's system
+ * permission, which the shell opens. A reload would take the user out of the room, so no
+ * fault offers one.
+ */
+const APP_SYSTEM_TEXT: FaultText = {
+  titleKey: 'Device.Fault.MobileSystemTitle',
+  bodyKey: 'Device.Fault.AppSystemBody',
+};
+const APP_START_CAM_TEXT: FaultText = {
+  titleKey: 'Device.Fault.H5StartTitleCam',
+  bodyKey: 'Device.Fault.AppStartFailedBody',
+};
+const APP_START_MIC_TEXT: FaultText = {
+  titleKey: 'Device.Fault.H5StartTitleMic',
+  bodyKey: 'Device.Fault.AppStartFailedBody',
+};
+
+function resolveAppCopy(kind: DeviceFaultKind, target: 'camera' | 'microphone'): FaultCopy {
+  if (kind === 'browser-blocked' || kind === 'system-blocked') {
+    return { ...APP_SYSTEM_TEXT, actions: [OPEN_SETTINGS, NOT_NOW] };
+  }
+  if (kind === 'start-failed') {
+    return { ...(target === 'camera' ? APP_START_CAM_TEXT : APP_START_MIC_TEXT), actions: H5_ACK };
+  }
+  // Insecure, missing, and occupied devices read the same as on a phone browser.
+  return H5_COPY[kind][target];
+}
+
 export function resolveDeviceFaultView(
   kind: DeviceFaultKind,
   target: DeviceFaultTarget,
 ): DeviceFaultView {
+  if (isElectron) {
+    return { kind, target, ...ELECTRON_COPY[kind][target] };
+  }
+  if (appHost && target !== 'screen') {
+    return { kind, target, ...resolveAppCopy(kind, target) };
+  }
   if (isH5 && target !== 'screen') {
     return { kind, target, ...H5_COPY[kind][target] };
   }
@@ -437,7 +577,9 @@ async function handleDeviceError(
   const target = deviceType === DeviceType.Camera ? 'camera' : 'microphone';
   const kind = classifyDeviceFault(error, target, {
     insecure: checkInsecureContext(),
-    browserPermission: await queryBrowserPermission(target),
+    /* The shell grants the page itself, so in an app a refusal is the system's. Its
+       Permissions API is not asked: Android WebView answers "denied" even when granted. */
+    browserPermission: appHost ? 'granted' : await queryBrowserPermission(target),
   });
   if (kind === null) {
     return;
@@ -462,7 +604,6 @@ function handleScreenShareError(error: unknown): boolean {
   if (kind === null) {
     return false;
   }
-  screenFault.value = kind;
   openFaultDialog({ kind, target: 'screen' });
   return true;
 }
@@ -551,12 +692,9 @@ function renderDialog() {
 function startWatching() {
   const { cameraLastError, microphoneLastError } = useDeviceState();
 
-  // No device state backs a share fault, so closing the dialog is what ends it.
-  watch(faultDialogOpen, (open) => {
-    if (!open) {
-      screenFault.value = undefined;
-    }
-  });
+  if (isElectron) {
+    startElectronNoDeviceWatch();
+  }
 
   /* lastError recovering only clears the matching fault; opening a dialog still goes
      through handleDeviceError with the thrown error from the caller's catch. */

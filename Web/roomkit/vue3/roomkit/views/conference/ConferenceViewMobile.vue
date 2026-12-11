@@ -242,7 +242,7 @@ watch(phase, (value) => {
     return;
   }
   password.value = '';
-  passwordErrorKey.value = roomEntry.passwordChallenge.value === 'incorrect' ? 'RoomEntry.WrongPassword' : '';
+  passwordErrorKey.value = roomEntry.isPasswordIncorrect.value ? 'RoomEntry.WrongPassword' : '';
 });
 
 function onPasswordInput(value: string | number | null) {

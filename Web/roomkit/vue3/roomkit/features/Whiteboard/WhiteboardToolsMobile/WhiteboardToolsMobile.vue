@@ -69,7 +69,7 @@ import { useWhiteboardState } from '../WhiteboardState';
 
 type DrawingTool = 'pen' | 'eraser';
 
-/** Pen panel: four widths, then the twelve classroom colors. White and medium start selected. */
+/** Pen panel: four widths, then the twelve classroom colors. Brand green and the third width start selected. */
 const STROKE_WIDTHS = [
   { value: 1.6, dot: 4 },
   { value: 3, dot: 7 },
@@ -100,8 +100,8 @@ const visible = computed(() => isWhiteboardOn.value || isAnnotationOn.value);
 const collapsed = ref(false);
 const tool = ref<DrawingTool>('pen');
 const penPanelOpen = ref(false);
-const penColor = ref<string>(PEN_COLORS[0]);
-const penWidth = ref<number>(STROKE_WIDTHS[1].value);
+const penColor = ref<string>('#00c853');
+const penWidth = ref<number>(STROKE_WIDTHS[2].value);
 
 function run(options: Parameters<typeof updatePlugin>[0], action: string) {
   updatePlugin(options).catch((error: unknown) => {

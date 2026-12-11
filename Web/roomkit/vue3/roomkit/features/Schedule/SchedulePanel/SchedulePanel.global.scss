@@ -1,0 +1,33 @@
+.rk-dialog-mask .rk-dialog:has(.schedule-body) {
+  height: auto;
+  max-height: min(88vh, calc(100% - 48px));
+  border-radius: 12px;
+}
+.rk-dialog-mask .rk-dialog:has(.schedule-body) .rk-dialog-header {
+  padding: 0 0 8px;
+  margin-bottom: 0;
+}
+.rk-dialog-mask .rk-dialog:has(.schedule-body) .rk-dialog-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: var(--rk-fs-xl);
+}
+.rk-dialog-mask .rk-dialog:has(.schedule-body) .rk-dialog-title::before {
+  flex: none;
+  width: 3px;
+  height: 16px;
+  content: '';
+  background: var(--rk-brand);
+  border-radius: 2px;
+}
+.rk-dialog-mask .rk-dialog:has(.schedule-body) .rk-dialog-footer {
+  justify-content: flex-end;
+  padding: 0;
+  margin-top: 0;
+}
+.rk-dialog-mask .rk-dialog:has(.schedule-body) .rk-dialog-footer .rk-btn {
+  flex: none;
+  width: auto;
+  height: 36px;
+}

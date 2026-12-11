@@ -54,13 +54,7 @@ const options = [
 const open = ref(false);
 
 function handleCommand(command: string | number) {
-  if (
-    command === RoomLayoutTemplate.GridLayout
-    || command === RoomLayoutTemplate.SidebarLayout
-    || command === RoomLayoutTemplate.CinemaLayout
-  ) {
-    emit('update:layoutTemplate', command);
-  }
+  emit('update:layoutTemplate', command as RoomLayoutTemplate);
 }
 </script>
 

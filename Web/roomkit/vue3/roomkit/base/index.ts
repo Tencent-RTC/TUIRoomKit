@@ -13,7 +13,9 @@ export type {
 } from './uiConfig';
 export { default as TUIAvatar } from './components/Avatar/index.vue';
 export { default as TUIButton } from './components/Button/index.vue';
+export { default as TUICopyButton } from './components/CopyButton/index.vue';
 export { default as TUIIcon } from './components/Icon/index.vue';
+export { default as TUIIconButton } from './components/IconButton/index.vue';
 export { default as TUILoading } from './components/Loading/index.vue';
 export { default as TUIBadge } from './components/Badge/index.vue';
 export { default as TUIInput } from './components/Input/index.vue';
@@ -25,6 +27,8 @@ export { default as TUISlider } from './components/Slider/index.vue';
 export { default as TUIActionSheet } from './components/ActionSheet/index.vue';
 export type { ActionSheetAction } from './components/ActionSheet/index.vue';
 export { default as TUIDialog } from './components/Dialog/index.vue';
+export { default as TUIDragContainer } from './components/DragContainer/index.vue';
+export type { DragContainerEdge, DragContainerPosition } from './components/DragContainer/types';
 export { default as TUIPopover } from './components/Popover/index.vue';
 export { default as TUIPopup } from './components/Popup/index.vue';
 export { default as TUITooltip } from './components/Tooltip/index.vue';

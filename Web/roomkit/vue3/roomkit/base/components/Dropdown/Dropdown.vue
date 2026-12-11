@@ -2,6 +2,7 @@
   <span
     ref="referenceRef"
     class="rk-dropdown-anchor"
+    :class="{ 'is-fit-content': fitContent }"
     @click="onClick"
     @contextmenu="onContextMenu"
     @mouseenter="onEnter"
@@ -69,6 +70,7 @@ const props = withDefaults(defineProps<{
   /** Right-click opens the menu at the pointer. A later click anchors it to the trigger. */
   contextmenu?: boolean;
   virtualReference?: { x: number; y: number } | null;
+  fitContent?: boolean;
 }>(), {
   trigger: 'click',
   placement: 'bottom-start',
@@ -76,6 +78,7 @@ const props = withDefaults(defineProps<{
   closeOnSelect: true,
   showArrow: false,
   contextmenu: false,
+  fitContent: false,
 });
 
 const emit = defineEmits<{
@@ -203,11 +206,23 @@ function onLeave() {
   if (props.trigger !== 'hover') return;
   leaveTimer = window.setTimeout(() => setOpen(false), 120);
 }
+
+/**
+ * Exposed for parents that need the anchor element (e.g. overflow-menu drill-in).
+ * `$el` is only a fragment node because the template is multi-root.
+ */
+defineExpose({ anchor: referenceRef });
 </script>
 
 <style scoped lang="scss">
 .rk-dropdown-anchor {
   display: inline-flex;
+}
+
+.rk-dropdown-anchor.is-fit-content {
+  display: flex;
+  min-width: 0;
+  max-width: none;
 }
 
 .rk-dropdown {
@@ -228,6 +243,18 @@ function onLeave() {
   box-shadow: none;
 }
 
+.rk-dropdown-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(var(--rk-float-max) - 2 * var(--rk-dropdown-pad) - 2px);
+  overflow-y: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 .rk-root .rk-float.rk-dropdown.has-arrow .rk-dropdown-body {
   box-sizing: border-box;
   max-height: var(--rk-float-max);
@@ -242,20 +269,12 @@ function onLeave() {
   background: var(--rk-h5-popover-bg);
 }
 
-.rk-root.is-h5 .rk-float.rk-dropdown.has-arrow .rk-dropdown-arrow-fill {
-  fill: var(--rk-h5-popover-bg);
+.rk-dropdown-arrow-fill {
+  fill: var(--rk-bg-surface);
 }
 
-.rk-dropdown-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: calc(var(--rk-float-max) - 2 * var(--rk-dropdown-pad) - 2px);
-  overflow-y: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+.rk-root.is-h5 .rk-float.rk-dropdown.has-arrow .rk-dropdown-arrow-fill {
+  fill: var(--rk-h5-popover-bg);
 }
 
 .rk-dropdown-arrow {
@@ -272,10 +291,6 @@ function onLeave() {
   width: 16px;
   height: 8px;
   overflow: visible;
-}
-
-.rk-dropdown-arrow-fill {
-  fill: var(--rk-bg-surface);
 }
 
 .rk-dropdown-arrow-stroke {

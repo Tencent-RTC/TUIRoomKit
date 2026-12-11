@@ -3,8 +3,7 @@ import { TUIToast, t } from '../../../base';
 import { copyTextToClipboard } from '../../../utils/clipboard';
 
 type TranscriptLogHandle = {
-  copyText: () => string;
-  entryCount: () => number;
+  getLogSnapshot: () => { text: string; count: number };
 };
 
 /**
@@ -29,8 +28,7 @@ export function useTranscriptToolbar() {
   }
 
   async function copyLog() {
-    const text = listRef.value?.copyText() ?? '';
-    const count = listRef.value?.entryCount() ?? 0;
+    const { text, count } = listRef.value?.getLogSnapshot() ?? { text: '', count: 0 };
     try {
       await copyTextToClipboard(text);
       const key = keyword.value.trim() ? 'AITools.CopiedSearch' : 'AITools.CopiedTranscript';

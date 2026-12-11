@@ -1,6 +1,5 @@
 import { readonly, ref } from 'vue';
-import { createAbortError } from '../abort';
-import type { PasswordChallenge } from './roomEntryError';
+import { createEntryAbortError } from '../abort';
 
 export type RoomEntryStep = 'login' | 'profile' | 'joining';
 export type RoomEntryPhase = 'idle' | RoomEntryStep | 'password';
@@ -9,21 +8,18 @@ export type RoomEntryKind = 'join' | 'create';
 /** Module scoped so the kit and the conference overlays share one entry flow. */
 const phase = ref<RoomEntryPhase>('idle');
 const kind = ref<RoomEntryKind>('join');
-const passwordChallenge = ref<PasswordChallenge>();
+/** The last password was wrong, so the prompt asks for it again. */
+const isPasswordIncorrect = ref(false);
 
 let passwordWaiter: {
   resolve: (password: string) => void;
   reject: (reason: unknown) => void;
 } | null = null;
 
-function entryAbortError(): DOMException {
-  return createAbortError('Room entry was cancelled.');
-}
-
-function rejectPasswordWaiter(reason: unknown): void {
+function cancelPassword(): void {
   const waiter = passwordWaiter;
   passwordWaiter = null;
-  waiter?.reject(reason);
+  waiter?.reject(createEntryAbortError());
 }
 
 function begin(nextKind: RoomEntryKind = 'join', nextStep: RoomEntryStep = 'joining'): void {
@@ -37,30 +33,30 @@ function setStep(nextStep: RoomEntryStep): void {
 }
 
 function finish(): void {
-  rejectPasswordWaiter(entryAbortError());
-  passwordChallenge.value = undefined;
+  cancelPassword();
+  isPasswordIncorrect.value = false;
   phase.value = 'idle';
 }
 
-function requestPassword(signal: AbortSignal, challenge: PasswordChallenge = 'required'): Promise<string> {
+function requestPassword(signal: AbortSignal, isIncorrect = false): Promise<string> {
   if (signal.aborted) {
-    return Promise.reject(entryAbortError());
+    return Promise.reject(createEntryAbortError());
   }
-  rejectPasswordWaiter(entryAbortError());
+  cancelPassword();
   return new Promise((resolve, reject) => {
-    const onAbort = () => rejectPasswordWaiter(entryAbortError());
+    const removeAbortListener = () => signal.removeEventListener('abort', cancelPassword);
     passwordWaiter = {
       resolve: (password) => {
-        signal.removeEventListener('abort', onAbort);
+        removeAbortListener();
         resolve(password);
       },
       reject: (reason) => {
-        signal.removeEventListener('abort', onAbort);
+        removeAbortListener();
         reject(reason);
       },
     };
-    signal.addEventListener('abort', onAbort, { once: true });
-    passwordChallenge.value = challenge;
+    signal.addEventListener('abort', cancelPassword, { once: true });
+    isPasswordIncorrect.value = isIncorrect;
     phase.value = 'password';
   });
 }
@@ -71,18 +67,14 @@ function submitPassword(password: string): void {
     return;
   }
   passwordWaiter = null;
-  passwordChallenge.value = undefined;
+  isPasswordIncorrect.value = false;
   phase.value = 'joining';
   waiter.resolve(password);
 }
 
-function cancelPassword(): void {
-  rejectPasswordWaiter(entryAbortError());
-}
-
 /**
  * Headless entry phase machine. The kit drives the steps; the app reads
- * `phase` / `passwordChallenge` and maps them to copy.
+ * `phase` / `isPasswordIncorrect` and maps them to copy.
  *
  * A singleton rather than a `use*` hook: it holds no per-caller state and its
  * main caller is the `RoomKit` class, which runs outside any component setup.
@@ -90,7 +82,7 @@ function cancelPassword(): void {
 export const roomEntry = {
   phase: readonly(phase),
   kind: readonly(kind),
-  passwordChallenge: readonly(passwordChallenge),
+  isPasswordIncorrect: readonly(isPasswordIncorrect),
   begin,
   setStep,
   finish,

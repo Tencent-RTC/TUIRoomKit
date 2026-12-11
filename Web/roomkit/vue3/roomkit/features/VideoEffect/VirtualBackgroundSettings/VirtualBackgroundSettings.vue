@@ -1,5 +1,9 @@
 <template>
-  <div class="virtual-background-settings" role="tabpanel">
+  <div
+    class="virtual-background-settings"
+    :class="{ 'is-compact': compact }"
+    role="tabpanel"
+  >
     <div class="virtual-background-grid">
       <button
         v-for="option in options"
@@ -41,8 +45,14 @@ import backdrop from './assets/backdrop.jpeg';
 import cafe from './assets/cafe.jpeg';
 import classroom from './assets/classroom.jpeg';
 import cityscape from './assets/cityscape.jpeg';
+import lectureHall from './assets/lecture-hall.jpeg';
+import library from './assets/library.jpeg';
 import livingRoom from './assets/living-room.jpeg';
+import mathClassroom from './assets/math-classroom.jpeg';
 import meetingRoom from './assets/meeting-room.jpeg';
+import readingCorner from './assets/reading-corner.jpeg';
+import scienceLab from './assets/science-lab.jpeg';
+import studyRoom from './assets/study-room.jpeg';
 import {
   cachedBackgroundImage,
   createDefaultBackgroundOptions,
@@ -59,10 +69,11 @@ defineOptions({ name: 'VirtualBackgroundSettings' });
 
 const props = withDefaults(defineProps<{
   previewReady?: boolean;
-  /** Replaces the built-in photo set. Ids must be unique across sets: the image cache is keyed by id. */
-  virtualBackgroundImgList?: BackgroundPhoto[];
+  /** Narrow column: 3-up tiles with an 8px gutter. The settings dialog stays 5-up. */
+  compact?: boolean;
 }>(), {
   previewReady: true,
+  compact: false,
 });
 
 const {
@@ -75,6 +86,7 @@ const {
   unsubscribeEvent,
 } = useVirtualBackgroundState();
 
+/** One photo set for every scene: the conference mock set plus the classroom set. */
 const BACKGROUND_PHOTOS: BackgroundPhoto[] = [
   { id: 'g1', imagePath: meetingRoom },
   { id: 'g2', imagePath: cafe },
@@ -82,10 +94,15 @@ const BACKGROUND_PHOTOS: BackgroundPhoto[] = [
   { id: 'g4', imagePath: livingRoom },
   { id: 'g5', imagePath: classroom },
   { id: 'g6', imagePath: backdrop },
+  { id: 'e1', imagePath: readingCorner },
+  { id: 'e2', imagePath: mathClassroom },
+  { id: 'e3', imagePath: studyRoom },
+  { id: 'e4', imagePath: library },
+  { id: 'e5', imagePath: lectureHall },
+  { id: 'e6', imagePath: scienceLab },
 ];
 
-const backgroundPhotos = props.virtualBackgroundImgList ?? BACKGROUND_PHOTOS;
-const options = ref<BackgroundOption[]>(hydratePhotoPaths(createDefaultBackgroundOptions(backgroundPhotos)));
+const options = ref<BackgroundOption[]>(hydratePhotoPaths(createDefaultBackgroundOptions(BACKGROUND_PHOTOS)));
 const selectedId = ref('none');
 const isReady = ref(false);
 
@@ -222,6 +239,11 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
+}
+
+.virtual-background-settings.is-compact .virtual-background-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .virtual-background-item {

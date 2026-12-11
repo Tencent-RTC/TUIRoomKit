@@ -1,89 +1,136 @@
-import { computed, onScopeDispose, reactive, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref } from 'vue';
 import type { Ref } from 'vue';
-import { useRoomState } from 'tuikit-atomicx-vue3/room';
-import { resolveShareLink, t } from '../../../base';
-import { copyTextToClipboard } from '../../../utils/clipboard';
+import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
+import { resolveShareLink, t, useCopyFeedback } from '../../../base';
+import { formatCopyFields } from '../../../utils/clipboard';
 
-/** Copy bounce-back for field rows; the invitation button asks for a longer hold. */
-export const COPY_RESET_MS = 1800;
+/** The invitation button holds its copied state longer than the field rows. */
+const INVITATION_COPY_RESET_MS = 2000;
 
 /** Room ID with the 3-3-3 digit spacing both info cards print. */
 export function formatRoomId(roomId: string): string {
   return roomId.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
 }
 
-/** Room identity the info surfaces read: id, display name, and share link. */
-export function useRoomIdentity(
-  roomName: Ref<string | undefined>,
-  inviteUrl: Ref<string | undefined>,
-) {
+/** hh:mm:ss past one hour, mm:ss below it. */
+function formatElapsed(elapsedMs: number): string {
+  const seconds = Math.max(0, Math.floor(elapsedMs / 1000));
+  const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
+  if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
+  return parts.map(value => String(value).padStart(2, '0')).join(':');
+}
+
+/** Current time, refreshed every second for the chip timers. */
+function useNow() {
+  const now = ref(Date.now());
+  const tickTimer = setInterval(() => {
+    now.value = Date.now();
+  }, 1000);
+  onScopeDispose(() => clearInterval(tickTimer));
+  return now;
+}
+
+/**
+ * Room identity the info surfaces read: id, display name, and share link.
+ * `roomName` is the H5 fallback shown before the room record carries one.
+ */
+export function useRoomIdentity(roomName?: Ref<string | undefined>) {
   const { currentRoom } = useRoomState();
   const roomId = computed(() => currentRoom.value?.roomId ?? '');
   const displayRoomName = computed(() =>
-    currentRoom.value?.roomName || roomName.value || '',
+    currentRoom.value?.roomName || roomName?.value || '',
   );
-  const shareLink = computed(() => {
-    if (inviteUrl.value) return inviteUrl.value;
-    if (!roomId.value) return '';
-    return resolveShareLink(roomId.value) ?? window.location.href;
-  });
+  const shareLink = computed(() =>
+    (roomId.value ? resolveShareLink(roomId.value) ?? window.location.href : ''),
+  );
   return { roomId, displayRoomName, shareLink };
 }
 
-/** Class timer counting from the room's create time; hh:mm:ss past one hour. */
+/** Meeting timer counting from the room's create time. */
 export function useRoomElapsed() {
   const { currentRoom } = useRoomState();
-  const now = ref(Date.now());
-  const clock = setInterval(() => {
-    now.value = Date.now();
-  }, 1000);
-  onScopeDispose(() => clearInterval(clock));
+  const now = useNow();
   return computed(() => {
-    const start = currentRoom.value?.createTime;
-    const seconds = start ? Math.max(0, Math.floor((now.value - start) / 1000)) : 0;
-    const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
-    if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
-    return parts.map(value => String(value).padStart(2, '0')).join(':');
+    const createTime = currentRoom.value?.createTime;
+    return formatElapsed(createTime ? now.value - createTime : 0);
   });
 }
 
 /**
- * Copy state machine for the info cards: per-key copied flags with a
- * bounce-back timer, a shared error line, and a reset on room change.
- * The card decides what a key copies; this owns the feedback.
+ * Class timer for education rooms, shared by the PC and Mobile chips.
+ * The booked start time is the source of truth: the room's create time only
+ * records when the teacher walked in. `currentRoom` carries the booked
+ * seconds for scheduled classes; ad-hoc rooms have none. A class entered
+ * early shows no timer until the booked time arrives; ad-hoc classes keep
+ * the create-time clock.
  */
-export function useRoomInfoCopy(roomId: Ref<string>) {
-  const copiedKeys = reactive(new Set<string>());
-  const copyError = ref('');
-  const resetTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
-  async function copy(key: string, text: string, resetMs = COPY_RESET_MS) {
-    if (!text) return;
-    try {
-      await copyTextToClipboard(text);
-    } catch {
-      copyError.value = t('RoomInfo.CopyFailed');
-      return;
+export function useEduClassTimer() {
+  const { currentRoom } = useRoomState();
+  const now = useNow();
+  return computed(() => {
+    const scheduledStartMs = (currentRoom.value?.scheduledStartTime ?? 0) * 1000;
+    if (scheduledStartMs && now.value < scheduledStartMs) {
+      return '';
     }
-    copyError.value = '';
-    copiedKeys.add(key);
-    clearTimeout(resetTimers.get(key));
-    resetTimers.set(key, setTimeout(() => {
-      copiedKeys.delete(key);
-      resetTimers.delete(key);
-    }, resetMs));
+    const classStartMs = scheduledStartMs || currentRoom.value?.createTime;
+    return classStartMs ? formatElapsed(now.value - classStartMs) : '00:00';
+  });
+}
+
+/**
+ * Meeting info shared by the PC card and the H5 sheet: host, the copyable
+ * fields (room id / password / link), and the invitation copy.
+ * `value` is the PC display form; `raw` is what gets copied.
+ */
+export function useMeetingInfo(roomName?: Ref<string | undefined>) {
+  const { currentRoom } = useRoomState();
+  const { loginUserInfo } = useLoginState();
+  const { roomId, displayRoomName, shareLink } = useRoomIdentity(roomName);
+  const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
+
+  const owner = computed(() => currentRoom.value?.roomOwner);
+  const ownerName = computed(() => {
+    const name = owner.value?.userName || owner.value?.userId || '—';
+    return owner.value?.userId && owner.value.userId === loginUserInfo.value?.userId
+      ? `${name}${t('RoomInfo.Me')}`
+      : name;
+  });
+
+  const fields = computed(() => {
+    const password = currentRoom.value?.password ?? '';
+    return [
+      { key: 'id', label: t('Invitation.RoomId'), value: formatRoomId(roomId.value), raw: roomId.value },
+      ...(password
+        ? [{ key: 'password', label: t('Invitation.Password'), value: password, raw: password }]
+        : []),
+      ...(shareLink.value
+        ? [{
+          key: 'link',
+          label: t('Invitation.Link'),
+          value: shareLink.value.replace(/^https?:\/\//, ''),
+          raw: shareLink.value,
+        }]
+        : []),
+    ];
+  });
+
+  function copyInvitation() {
+    const invitationText = formatCopyFields([
+      { label: t('Invitation.RoomName'), value: displayRoomName.value },
+      ...fields.value.map(field => ({ label: field.label, value: field.raw })),
+    ]);
+    return copy('invitation', invitationText, INVITATION_COPY_RESET_MS);
   }
 
-  /** Clears pending timers and copied flags; also clears the error line. */
-  function reset() {
-    resetTimers.forEach(clearTimeout);
-    resetTimers.clear();
-    copiedKeys.clear();
-    copyError.value = '';
-  }
-
-  watch(roomId, reset);
-  onScopeDispose(reset);
-
-  return { copiedKeys, copyError, copy, reset };
+  return {
+    roomId,
+    displayRoomName,
+    owner,
+    ownerName,
+    fields,
+    copiedKeys,
+    isCopyFailed,
+    copyField: copy,
+    copyInvitation,
+  };
 }

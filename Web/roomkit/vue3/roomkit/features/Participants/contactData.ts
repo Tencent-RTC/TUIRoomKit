@@ -1,4 +1,4 @@
-import { computed, ref, toValue } from 'vue';
+import { computed, onScopeDispose, ref, toValue, watch } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
 import { useContactListState, useContactStore } from 'tuikit-atomicx-vue3/chat';
 import { useLoginState } from 'tuikit-atomicx-vue3/room';
@@ -37,6 +37,54 @@ export function isResolvableUserId(userId: string): boolean {
   }
   /* IM profile misses come back as YLS#NOT_FOUND / NOT_FOUND, not real users. */
   return !/#/.test(next) && !/not[_-]?found/i.test(next);
+}
+
+/** IM userId format: letters, digits, `_` and `-`, up to 32 characters. */
+export function isValidUserId(userId: string): boolean {
+  return /^[A-Za-z0-9_-]{1,32}$/.test(userId);
+}
+
+export type UserIdLookupStatus = 'idle' | 'invalid' | 'checking' | 'found' | 'missing';
+
+const USER_ID_LOOKUP_DELAY = 300;
+
+/** Checks with the IM profile service whether a typed userId is a real account. */
+export function useUserIdLookup(userId: MaybeRefOrGetter<string>) {
+  const { getContactInfo } = useContactStore();
+  const lookupStatus = ref<UserIdLookupStatus>('idle');
+  let lookupToken = 0;
+  let lookupTimer: ReturnType<typeof setTimeout> | undefined;
+
+  watch(() => toValue(userId).trim(), (nextUserId) => {
+    lookupToken += 1;
+    clearTimeout(lookupTimer);
+    if (!nextUserId) {
+      lookupStatus.value = 'idle';
+      return;
+    }
+    if (!isValidUserId(nextUserId)) {
+      lookupStatus.value = 'invalid';
+      return;
+    }
+    lookupStatus.value = 'checking';
+    const currentToken = lookupToken;
+    lookupTimer = setTimeout(async () => {
+      let isFound = false;
+      try {
+        const profiles = await getContactInfo([nextUserId]);
+        isFound = profiles.some(profile => profile.userID === nextUserId && isResolvableUserId(profile.userID));
+      } catch {
+        /* A failed lookup reads as not found. */
+      }
+      if (currentToken === lookupToken) {
+        lookupStatus.value = isFound ? 'found' : 'missing';
+      }
+    }, USER_ID_LOOKUP_DELAY);
+  }, { immediate: true });
+
+  onScopeDispose(() => clearTimeout(lookupTimer));
+
+  return lookupStatus;
 }
 
 export function keepResolvedContacts(
@@ -161,10 +209,11 @@ export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>>
   const pickedIds = ref(new Set<string>());
 
   const visibleContacts = computed(() => filterContacts(contacts.value, searchKeyword.value));
-  /** Selection order, so a newly picked contact lands at the end. */
-  const picked = computed(() => {
+  /** Selection order, so a newly picked contact lands at the end. Ids outside the contacts show as themselves. */
+  const picked = computed<PickerContact[]>(() => {
     const byId = new Map(contacts.value.map(item => [item.userId, item]));
-    return [...pickedIds.value].flatMap(userId => byId.get(userId) ?? []);
+    return [...pickedIds.value].map(userId => byId.get(userId)
+      ?? { userId, userName: userId, occupied: false, avatarUrl: '' });
   });
   const emptyText = computed(() => (
     t(searchKeyword.value.trim() ? 'Participants.ContactNotFound' : 'Participants.ContactEmpty')
@@ -176,9 +225,14 @@ export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>>
 
   function toggle(userId: string) {
     const contact = contacts.value.find(item => item.userId === userId);
-    if (contact) {
-      pickedIds.value = toggleSelectedId(pickedIds.value, userId, contact.occupied);
+    if (contact || pickedIds.value.has(userId)) {
+      pickedIds.value = toggleSelectedId(pickedIds.value, userId, contact?.occupied ?? false);
     }
+  }
+
+  /** Picks an account that is not in the contacts, by its userId. */
+  function addUserId(userId: string) {
+    pickedIds.value = new Set([...pickedIds.value, userId]);
   }
 
   /** Starts a fresh pick: clears the search, preselects ids, and reloads friends. */
@@ -206,6 +260,7 @@ export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>>
     emptyText,
     isPicked,
     toggle,
+    addUserId,
     reset,
     clear,
     pickedContacts,

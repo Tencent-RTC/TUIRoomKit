@@ -28,6 +28,34 @@ export function isDateInRange(iso: string, min?: string, max?: string): boolean 
   return (!min || iso >= min) && (!max || iso <= max);
 }
 
+/** `iso` plus `days`, in local time. */
+export function addDaysToKey(iso: string, days: number): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  return toDateKey(new Date(year, month - 1, day + days));
+}
+
+/** Sunday of the week that contains `iso`. */
+export function startOfWeek(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  return addDaysToKey(iso, -new Date(year, month - 1, day).getDay());
+}
+
+/** Seven days starting at `start`. `start` may be any weekday. */
+export function weekCells(start: string): CalendarCell[] {
+  return Array.from({ length: 7 }, (_, index) => {
+    const iso = addDaysToKey(start, index);
+    return { iso, day: Number(iso.slice(-2)), muted: false };
+  });
+}
+
+/** True when the destination week still overlaps [min, max]. */
+export function canShiftWeek(start: string, offset: number, min?: string, max?: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return false;
+  const next = addDaysToKey(start, offset * 7);
+  const end = addDaysToKey(next, 6);
+  return (!max || next <= max) && (!min || end >= min);
+}
+
 /** True when the target month still overlaps [min, max]. */
 export function canShiftMonth(
   year: number,

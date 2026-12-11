@@ -31,7 +31,6 @@
         :actions="actions"
         :mobile="mobile"
         :is-hide-timestamp="isHideTimestamp"
-        :is-highlight-owner="isHighlightOwner"
       >
         <template v-if="$slots.meta" #meta="slotProps">
           <slot name="meta" v-bind="slotProps" />
@@ -49,22 +48,13 @@
       <span>{{ newMessageLabel }}</span>
       <IconCollapse :size="12" />
     </button>
-    <!-- The pill tally rides the same counter the chat badges use, with
-         "watching" meaning the list is pinned to the bottom: rows that land
-         while the reader is scrolled away count, reaching the bottom clears. -->
-    <ChatContextSync
-      v-if="isShowNewMessages"
-      :channel="channel"
-      :is-active="stickToBottom"
-      @unread-change="newMessageCount = $event"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, toRef } from 'vue';
 import { IconChatEmpty, IconCollapse, TUIList, t } from '../../../base';
-import ChatContextSync from '../ChatButton/ChatContextSync.vue';
+import { useChatChannel } from '../useChatChannel';
 import ChatMessage from './ChatMessage.vue';
 import { useMessageList } from './useMessageList';
 import type { MessageAction } from './useMessageActions';
@@ -79,8 +69,6 @@ const props = withDefaults(defineProps<{
   isHideTimestamp?: boolean;
   /** The panel is on screen. Opening it pins the list to the latest message. */
   active?: boolean;
-  /** Tints the room owner's bubbles with the self-message accent. */
-  isHighlightOwner?: boolean;
   /** Swaps the jump circle for an "N new messages" pill while rows land unread. */
   isShowNewMessages?: boolean;
 }>(), {
@@ -90,7 +78,6 @@ const props = withDefaults(defineProps<{
   isShowMemberNotice: false,
   isHideTimestamp: false,
   active: false,
-  isHighlightOwner: false,
   isShowNewMessages: false,
 });
 
@@ -104,7 +91,10 @@ const {
   onScroll,
 } = useMessageList(props);
 
-const newMessageCount = ref(0);
+const newMessageCount = useChatChannel({
+  channel: toRef(props, 'channel'),
+  isActive: stickToBottom,
+});
 const showNewMessages = computed(() => props.isShowNewMessages && newMessageCount.value > 0);
 const newMessageLabel = computed(() => (
   t('RoomChat.new_messages', { count: newMessageCount.value > 99 ? '99+' : newMessageCount.value })
@@ -118,6 +108,8 @@ function jumpToNewMessages() {
 </script>
 
 <style scoped lang="scss">
+@use '../mixin' as *;
+
 .message-list {
   position: relative;
   height: 100%;
@@ -127,16 +119,6 @@ function jumpToNewMessages() {
 
 .message-list-scroller {
   height: 100%;
-}
-
-.message-list-scroller :deep(.rk-list-scroller) {
-  display: flex;
-  flex-direction: column;
-}
-
-.message-list-scroller :deep(.rk-list-empty) {
-  flex: 1;
-  min-height: 0;
 }
 
 .message-list-empty {
@@ -167,11 +149,6 @@ function jumpToNewMessages() {
   padding: 10px 12px;
 }
 
-.message-list-mobile .message-list-scroller :deep(.rk-list-row) {
-  align-items: flex-start;
-  width: 100%;
-}
-
 .message-list-mobile .message-list-empty {
   min-height: max(180px, 100%);
 }
@@ -188,42 +165,7 @@ function jumpToNewMessages() {
   bottom: 12px;
   left: 16px;
   z-index: 6;
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  height: 28px;
-  padding: 0 12px 0 14px;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 26px;
-  color: var(--rk-brand);
-  white-space: nowrap;
-  cursor: pointer;
-  background: var(--rk-bg-raised);
-  border: 0;
-  border-radius: 999px;
-  box-shadow: 0 2px 8px color-mix(in srgb, #1c1b1c 18%, transparent);
-  animation: message-list-new-messages-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
 
-[data-rk-theme='dark'] .message-list-new-messages {
-  box-shadow: 0 2px 8px color-mix(in srgb, #000 18%, transparent);
-}
-
-.message-list-new-messages:active {
-  transform: scale(0.96);
-}
-
-@keyframes message-list-new-messages-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  @include chat-new-messages-btn(28px, 13px);
 }
 </style>

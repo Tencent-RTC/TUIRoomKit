@@ -10,22 +10,15 @@
         <IconChat :size="20" />
       </TUIBadge>
     </ToolbarButtonMobile>
-    <ChatContextSync
-      v-if="channel"
-      :key="channel"
-      :channel="channel"
-      :is-active="isChatActive"
-      @unread-change="unreadCount = $event"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
 import { IconChat, TUIBadge, t } from '../../../base';
 import ToolbarButtonMobile from '../../../layouts/ToolbarButtonMobile/ToolbarButtonMobile.vue';
-import ChatContextSync from './ChatContextSync.vue';
+import { useChatChannel } from '../useChatChannel';
 
 const props = withDefaults(defineProps<{
   active?: boolean;
@@ -39,7 +32,6 @@ defineEmits<{ click: [] }>();
 
 const { currentRoom } = useRoomState();
 const { loginUserInfo } = useLoginState();
-const unreadCount = ref(0);
 const isChatActive = computed(() => props.isChatActive ?? props.active);
 const channel = computed(() => (
   currentRoom.value?.roomId && loginUserInfo.value?.userId
@@ -47,18 +39,7 @@ const channel = computed(() => (
     : ''
 ));
 
-watch(
-  isChatActive,
-  (isOpen) => {
-    if (isOpen) {
-      unreadCount.value = 0;
-    }
-  },
-);
-
-watch(channel, () => {
-  unreadCount.value = 0;
-});
+const unreadCount = useChatChannel({ channel, isActive: isChatActive });
 </script>
 
 <style scoped lang="scss">

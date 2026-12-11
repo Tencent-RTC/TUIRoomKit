@@ -1,11 +1,10 @@
 <template>
   <div
-    ref="rootRef"
     class="grid-layout-mobile"
     :class="{ 'is-chrome': chromeVisible }"
-    @pointerdown="onChromePointerDown"
-    @pointerup="onChromePointerUp"
-    @pointercancel="onChromePointerCancel"
+    @pointerdown="pagerTap.onPointerDown"
+    @pointerup="pagerTap.onPointerUp"
+    @pointercancel="pagerTap.onPointerCancel"
   >
     <div
       ref="stageRef"
@@ -16,10 +15,10 @@
         v-model="requestedPage"
         :indicator="false"
         :gap="8"
-        @change="revealChrome"
+        @change="chromeVisible = isPaged"
       >
         <TUISwiperItem
-          v-for="pageView in pages"
+          v-for="pageView in pageList"
           :key="pageView.page"
         >
           <div class="grid-layout-mobile-page">
@@ -32,7 +31,7 @@
               <div
                 v-for="(streamInfo, index) in pageView.items"
                 :key="`${pageView.page}_${streamInfo.participant.userId}_${streamInfo.streamType}`"
-                :ref="(tile) => bindScreenTile(tile, streamInfo, pageView.page === view.page)"
+                :ref="(tile) => bindScreenTile(tile as HTMLElement, streamInfo, pageView.page === view.page)"
                 class="grid-layout-mobile-tile"
                 :class="{
                   'is-centered': pageView.centerLast && index === pageView.items.length - 1,
@@ -42,30 +41,34 @@
               >
                 <RoomParticipantView
                   class="grid-layout-mobile-video"
-                  :class="{ 'is-hidden': isCameraOff(streamInfo), 'is-screen': streamInfo.streamType === VideoStreamType.Screen }"
+                  :class="{ 'is-screen': streamInfo.streamType === VideoStreamType.Screen }"
                   :participant="streamInfo.participant"
                   :stream-type="streamInfo.streamType"
                   :fill-mode="streamInfo.streamType === VideoStreamType.Screen ? FillMode.Fit : FillMode.Fill"
                   :lazy-load="tileLazyLoad(pageView.page)"
-                />
-                <slot
-                  name="participantViewUI"
-                  :participant="streamInfo.participant"
-                  :stream-type="streamInfo.streamType"
-                />
+                >
+                  <template #participantViewUI="{ isStreamStopped }">
+                    <slot
+                      name="participantViewUI"
+                      :participant="streamInfo.participant"
+                      :stream-type="streamInfo.streamType"
+                      :is-stream-stopped="isStreamStopped"
+                    />
+                  </template>
+                </RoomParticipantView>
               </div>
             </div>
           </div>
         </TUISwiperItem>
       </TUISwiper>
 
-      <div v-if="paged" class="grid-layout-mobile-pager">
+      <div v-if="isPaged" class="grid-layout-mobile-pager">
         <button
           class="grid-layout-mobile-page-btn"
           type="button"
           :aria-label="t('RoomView.PrevPage')"
           :disabled="view.page <= 0"
-          @click="shiftPage(-1)"
+          @click="swiperRef?.slideTo(view.page - 1)"
           @pointerdown.stop
         >
           <IconChevron class="grid-layout-mobile-page-icon is-prev" :size="14" />
@@ -75,60 +78,35 @@
           type="button"
           :aria-label="t('RoomView.NextPage')"
           :disabled="view.page >= view.pages - 1"
-          @click="shiftPage(1)"
+          @click="swiperRef?.slideTo(view.page + 1)"
           @pointerdown.stop
         >
           <IconChevron class="grid-layout-mobile-page-icon is-next" :size="14" />
         </button>
       </div>
     </div>
-    <div v-if="paged" class="grid-layout-mobile-page-ind">
+    <div v-if="isPaged" class="grid-layout-mobile-page-ind">
       {{ view.page + 1 }} / {{ view.pages }}
     </div>
 
-    <template v-if="view.sharePage && sharer">
+    <template v-if="view.sharePage && screenStream">
       <div class="grid-layout-mobile-share-who">
         <IconShare :size="12" />
-        <span class="grid-layout-mobile-share-who-text">{{ t('RoomView.SharingBy', { name: sharerName }) }}</span>
+        <span class="grid-layout-mobile-share-who-text">{{ t('RoomView.SharingBy', { name: participantDisplayName(screenStream.participant) }) }}</span>
       </div>
 
-      <div
-        v-if="pipParticipant"
-        ref="pipRef"
-        class="grid-layout-mobile-pip"
-        :class="{ 'is-snapping': pipSnapping }"
-        role="group"
-        :style="pipStyle"
-        :aria-label="pipName"
-        @pointerdown.stop="handlePipPointerDown"
-        @pointermove="handlePipPointerMove"
-        @pointerup="handlePipPointerUp"
-        @pointercancel="handlePipPointerUp"
-        @transitionend.self="pipSnapping = false"
-      >
-        <RoomParticipantView
-          :key="pipParticipant.userId"
-          class="grid-layout-mobile-video"
-          :class="{ 'is-hidden': isCameraOff({ participant: pipParticipant, streamType: VideoStreamType.Camera }) }"
-          :participant="pipParticipant"
-          :stream-type="VideoStreamType.Camera"
-          :fill-mode="FillMode.Fill"
-          :lazy-load="{ enable: false }"
-        />
-        <slot
-          name="participantViewUI"
-          :participant="pipParticipant"
-          :stream-type="VideoStreamType.Camera"
-          :in-pip="true"
-        />
-      </div>
+      <!-- Keyed by the sharer, so a new share brings the window back to its corner. -->
+      <SharePipWindow v-if="pipParticipant" :key="remoteSharerId" :participant="pipParticipant">
+        <template #default="slotProps">
+          <slot name="participantViewUI" v-bind="slotProps" />
+        </template>
+      </SharePipWindow>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { ComponentPublicInstance } from 'vue';
 import {
   FillMode,
   RoomParticipantView,
@@ -136,16 +114,17 @@ import {
   useLoginState,
 } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
-import { IconChevron, IconShare, TUISwiper, TUISwiperItem, t, usePinchZoom } from '../../../base';
-import { isCameraOff, useParticipantStreams } from '../useParticipantStreams';
+import { IconChevron, IconShare, TUISwiper, TUISwiperItem, t, usePinchZoom, useTap } from '../../../base';
+import { participantDisplayName } from '../../Participants/participantData';
+import { useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo } from '../useParticipantStreams';
+import SharePipWindow from './SharePipWindow.vue';
 import {
-  fitMobileTile,
+  fitTileSize,
   pageAfterRosterChange,
-  pageAfterSharerChange,
   paginateMobileStreams,
-} from './mobileGallery';
-import type { MobilePage } from './mobileGallery';
+} from '../layoutRules';
+import type { MobilePage } from '../layoutRules';
 
 const props = defineProps<{
   /** Drawing on the share owns its touches: no zoom, no page swipe. */
@@ -154,72 +133,52 @@ const props = defineProps<{
   pipParticipant?: RoomParticipant | null;
 }>();
 
-const gap = 4;
-/** A press that moves less than this is a tap, not a swipe. */
-const tapSlop = 10;
-/** Smallest distance the sharer's camera window keeps from the stage edge while dragged. */
-const pipInset = 16;
+const GAP = 4;
+/** Width over height of a phone tile. */
+const TILE_RATIO = 9 / 16;
 
 const { loginUserInfo } = useLoginState();
-const { participantWithScreen, sortedParticipantCameraList } = useParticipantStreams();
+const { cameraStreamList, screenStream } = useParticipantStreams();
 
 const requestedPage = ref(0);
 const stageRef = ref<HTMLDivElement | null>(null);
 const swiperRef = ref<InstanceType<typeof TUISwiper> | null>(null);
 const stageSize = ref({ width: 0, height: 0 });
 const chromeVisible = ref(false);
-let chromeTap: { x: number; y: number; id: number } | null = null;
-
-const screenStream = computed<StreamInfo | null>(() =>
-  participantWithScreen.value
-    ? { participant: participantWithScreen.value, streamType: VideoStreamType.Screen }
-    : null,
-);
 
 /** Empty for no share or a local share; the sharer's id for a remote share. */
 const remoteSharerId = computed(() => {
-  const sharerId = participantWithScreen.value?.userId || '';
-  const selfId = loginUserInfo.value?.userId || '';
-  return sharerId && selfId && sharerId !== selfId ? sharerId : '';
+  const sharerId = screenStream.value?.participant.userId ?? '';
+  return sharerId === loginUserInfo.value?.userId ? '' : sharerId;
 });
 
-const view = computed(() => paginateMobileStreams<StreamInfo>({
-  cameras: sortedParticipantCameraList.value,
-  screen: screenStream.value,
-  remoteShare: !!remoteSharerId.value,
-  page: requestedPage.value,
-}));
-
-const paged = computed(() => view.value.pages > 1);
-
-function galleryAt(page: number) {
+function buildPage(page: number) {
   return paginateMobileStreams<StreamInfo>({
-    cameras: sortedParticipantCameraList.value,
+    cameras: cameraStreamList.value,
     screen: screenStream.value,
     remoteShare: !!remoteSharerId.value,
     page,
   });
 }
 
-const pages = computed(() => Array.from({ length: view.value.pages }, (_, page) => galleryAt(page)));
+const view = computed(() => buildPage(requestedPage.value));
+const isPaged = computed(() => view.value.pages > 1);
+const pageList = computed(() => Array.from({ length: view.value.pages }, (_, page) => buildPage(page)));
 
 function tileStyle(pageView: MobilePage<StreamInfo>) {
-  const { width, height } = fitMobileTile(
-    stageSize.value.width,
-    stageSize.value.height,
-    pageView.columns,
-    pageView.rows,
-    gap,
-  );
-  if (pageView.fill || !width || !height) {
+  if (pageView.fill) {
+    return {};
+  }
+  const { width, height } = fitTileSize(stageSize.value.width, stageSize.value.height, pageView.columns, pageView.rows, GAP, TILE_RATIO);
+  if (!width) {
     return {};
   }
   return {
     '--grid-layout-mobile-tile-width': `${width}px`,
-    '--grid-layout-mobile-gap': `${gap}px`,
+    '--grid-layout-mobile-gap': `${GAP}px`,
     'gridTemplateColumns': `repeat(${pageView.columns}, ${width}px)`,
     'gridTemplateRows': `repeat(${pageView.rows}, ${height}px)`,
-    'gap': `${gap}px`,
+    'gap': `${GAP}px`,
   };
 }
 
@@ -235,62 +194,27 @@ function tileLazyLoad(page: number) {
 
 const screenTileRef = ref<HTMLElement | null>(null);
 
-function bindScreenTile(
-  tile: Element | ComponentPublicInstance | null,
-  streamInfo: StreamInfo,
-  current: boolean,
-) {
-  if (!current || streamInfo.streamType !== VideoStreamType.Screen) {
-    return;
+function bindScreenTile(tile: HTMLElement | null, streamInfo: StreamInfo, isCurrentPage: boolean) {
+  if (isCurrentPage && streamInfo.streamType === VideoStreamType.Screen) {
+    screenTileRef.value = tile;
   }
-  const el = tile && '$el' in tile ? tile.$el : tile;
-  screenTileRef.value = el instanceof HTMLElement ? el : null;
 }
 
 const pinchZoom = usePinchZoom(screenTileRef, {
   enabled: computed(() => view.value.sharePage && !props.shareLocked),
 });
 
-const sharer = computed(() => participantWithScreen.value);
-
-const sharerName = computed(() =>
-  sharer.value?.nameCard || sharer.value?.userName || sharer.value?.userId || '',
-);
-
-const pipParticipant = computed(() => props.pipParticipant ?? null);
-
-const pipName = computed(() =>
-  pipParticipant.value?.nameCard || pipParticipant.value?.userName || pipParticipant.value?.userId || '',
-);
-
-const rootRef = ref<HTMLElement | null>(null);
-const pipRef = ref<HTMLElement | null>(null);
-/** Null keeps the window at its top-right corner; a drag pins it to a stage offset. */
-const pipPosition = ref<{ x: number; y: number } | null>(null);
-let pipDrag: { id: number; dx: number; dy: number } | null = null;
-/** Animates the release onto the nearer side edge; the drag itself follows the finger. */
-const pipSnapping = ref(false);
-/** Matches the `.is-snapping` transition, in case `transitionend` never fires. */
-const pipSnapDuration = 220;
-let pipSnapTimer = 0;
-
-const pipStyle = computed(() => (pipPosition.value
-  ? { left: `${pipPosition.value.x}px`, top: `${pipPosition.value.y}px`, right: 'auto' }
-  : {}));
-
 watch(remoteSharerId, (next, previous) => {
-  requestedPage.value = pageAfterSharerChange(previous || '', next, requestedPage.value);
-  pinchZoom.reset();
+  // A different remote sharer sends the viewer back to the share page.
   if (next && next !== previous) {
-    pipPosition.value = null;
+    requestedPage.value = 0;
   }
+  pinchZoom.reset();
 });
 
 /** Keep the requested page in range, so a page that empties out does not leave a stale index. */
 watch(() => view.value.page, (page) => {
-  if (page !== requestedPage.value) {
-    requestedPage.value = page;
-  }
+  requestedPage.value = page;
 });
 
 /** Drawing only happens on the share page, and a share pages away from stops playing. */
@@ -300,137 +224,25 @@ watch(() => props.shareLocked, (locked) => {
   }
 });
 
-watch(paged, (isPaged) => {
-  if (!isPaged) {
+watch(isPaged, (paged) => {
+  if (!paged) {
     chromeVisible.value = false;
   }
 });
 
 /** Someone joining nudges the pager into view, so a new page is not missed. */
-watch(() => sortedParticipantCameraList.value.length, (next, previous) => {
+watch(() => cameraStreamList.value.length, (next, previous) => {
   requestedPage.value = pageAfterRosterChange(previous, next, !!screenStream.value, requestedPage.value);
   if (next === previous + 1) {
-    revealChrome();
+    chromeVisible.value = isPaged.value;
   }
 });
 
-function handlePipPointerDown(event: PointerEvent) {
-  if (event.pointerType === 'mouse' && event.button !== 0) {
-    return;
-  }
-  event.preventDefault();
-  const pip = event.currentTarget as HTMLElement;
-  const rect = pip.getBoundingClientRect();
-  pipDrag = { id: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
-  window.clearTimeout(pipSnapTimer);
-  pipSnapping.value = false;
-  try {
-    pip.setPointerCapture(event.pointerId);
-  } catch {
-    // The pointer may already be gone.
-  }
-}
-
-function pipElement() {
-  const node = pipRef.value as HTMLElement | HTMLElement[] | null;
-  if (Array.isArray(node)) {
-    return node[0] ?? null;
-  }
-  return node;
-}
-
-function pipStageRect(pip: HTMLElement) {
-  return (pip.offsetParent instanceof HTMLElement ? pip.offsetParent : rootRef.value)?.getBoundingClientRect() ?? null;
-}
-
-function handlePipPointerMove(event: PointerEvent) {
-  const pip = pipElement();
-  if (!pipDrag || event.pointerId !== pipDrag.id || !pip) {
-    return;
-  }
-  const stage = pipStageRect(pip);
-  if (!stage) {
-    return;
-  }
-  const maxX = stage.width - pip.offsetWidth - pipInset;
-  const maxY = stage.height - pip.offsetHeight - pipInset;
-  pipPosition.value = {
-    x: Math.max(pipInset, Math.min(maxX, event.clientX - stage.left - pipDrag.dx)),
-    y: Math.max(pipInset, Math.min(maxY, event.clientY - stage.top - pipDrag.dy)),
-  };
-}
-
-/** A released window settles on the nearer side edge and keeps its height. */
-function snapPip() {
-  const pip = pipElement();
-  const position = pipPosition.value;
-  if (!pip || !position) {
-    return;
-  }
-  const stage = pipStageRect(pip);
-  if (!stage) {
-    return;
-  }
-  const rightX = stage.width - pip.offsetWidth - pipInset;
-  const x = position.x + pip.offsetWidth / 2 < stage.width / 2 ? pipInset : rightX;
-  if (x === position.x) {
-    return;
-  }
-  pipSnapping.value = true;
-  pipPosition.value = { x, y: position.y };
-  window.clearTimeout(pipSnapTimer);
-  pipSnapTimer = window.setTimeout(() => {
-    pipSnapping.value = false;
-  }, pipSnapDuration + 50);
-}
-
-function handlePipPointerUp(event: PointerEvent) {
-  if (pipDrag && event.pointerId === pipDrag.id) {
-    pipDrag = null;
-    snapPip();
-  }
-}
-
-/** Show the pager and leave it up until the next tap on empty stage. */
-function revealChrome() {
-  chromeVisible.value = paged.value;
-}
-
-/* Any control on the stage stops its own pointerdown, so a press on it never reaches
-   here and does not toggle the pager. */
-function onChromePointerDown(event: PointerEvent) {
-  if (event.pointerType === 'mouse' && event.button !== 0) {
-    return;
-  }
-  chromeTap = { x: event.clientX, y: event.clientY, id: event.pointerId };
-}
-
-function onChromePointerUp(event: PointerEvent) {
-  if (!chromeTap || event.pointerId !== chromeTap.id) {
-    return;
-  }
-  const dx = event.clientX - chromeTap.x;
-  const dy = event.clientY - chromeTap.y;
-  chromeTap = null;
-  if (Math.hypot(dx, dy) > tapSlop) {
-    return;
-  }
-  if (!paged.value) {
-    chromeVisible.value = false;
-    return;
-  }
-  chromeVisible.value = !chromeVisible.value;
-}
-
-function onChromePointerCancel(event: PointerEvent) {
-  if (chromeTap && event.pointerId === chromeTap.id) {
-    chromeTap = null;
-  }
-}
-
-function shiftPage(direction: number) {
-  swiperRef.value?.slideTo(view.value.page + direction);
-}
+/* A tap on empty stage shows the pager, and the next one hides it. Any control on the
+   stage stops its own pointerdown, so a press on it never toggles the pager. */
+const pagerTap = useTap(() => {
+  chromeVisible.value = isPaged.value && !chromeVisible.value;
+});
 
 /** A zoomed or annotated share takes one finger; the swiper must not turn that into a page change. */
 function holdZoomedShare(event: PointerEvent) {
@@ -441,32 +253,15 @@ function holdZoomedShare(event: PointerEvent) {
 
 let resizeObserver: ResizeObserver | null = null;
 
-function measureStage() {
-  const el = stageRef.value;
-  if (!el) {
-    return;
-  }
-  const { width, height } = el.getBoundingClientRect();
-  if (width !== stageSize.value.width || height !== stageSize.value.height) {
-    stageSize.value = { width, height };
-    pinchZoom.reset();
-  }
-}
-
 onMounted(() => {
-  measureStage();
-  if (stageRef.value) {
-    resizeObserver = new ResizeObserver(measureStage);
-    resizeObserver.observe(stageRef.value);
-  }
+  resizeObserver = new ResizeObserver(([entry]) => {
+    stageSize.value = { width: entry.contentRect.width, height: entry.contentRect.height };
+    pinchZoom.reset();
+  });
+  resizeObserver.observe(stageRef.value as HTMLElement);
 });
 
-onUnmounted(() => {
-  resizeObserver?.disconnect();
-  resizeObserver = null;
-  chromeTap = null;
-  window.clearTimeout(pipSnapTimer);
-});
+onUnmounted(() => resizeObserver?.disconnect());
 </script>
 
 <style scoped lang="scss">
@@ -519,10 +314,6 @@ onUnmounted(() => {
   background: var(--room-view-tile-bg);
   isolation: isolate;
   border-radius: 12px;
-}
-
-.grid-layout-mobile-video.is-hidden {
-  opacity: 0;
 }
 
 .grid-layout-mobile-tile.is-centered {
@@ -656,35 +447,5 @@ onUnmounted(() => {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* The speaker's camera rides on the share page; dragging stays inside the stage. */
-.grid-layout-mobile-pip {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 13;
-  width: 112px;
-  aspect-ratio: 9 / 16;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-  background: var(--room-view-tile-bg);
-  isolation: isolate;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-}
-
-.grid-layout-mobile-pip:active {
-  cursor: grabbing;
-}
-
-.grid-layout-mobile-pip.is-snapping {
-  transition: left 220ms var(--rk-ease), top 220ms var(--rk-ease);
-}
-
-/* The speaking ring and the camera-off mask inherit their corners from the view. */
-.grid-layout-mobile-pip > :deep(.atomicx-participant-view) {
-  border-radius: inherit;
 }
 </style>

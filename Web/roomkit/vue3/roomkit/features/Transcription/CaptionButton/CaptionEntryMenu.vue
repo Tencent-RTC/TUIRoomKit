@@ -10,53 +10,30 @@
     </div>
     <TUIDropdownSeparator v-if="showWaitHint" />
 
-    <TUIDropdownItem
-      v-if="canManageASR"
-      command="transcription"
-      :class="{ 'is-on': asrOn }"
-    >
-      <IconAI :size="14" />
-      <span>{{ transcriptionLabel }}</span>
-    </TUIDropdownItem>
-
-    <TUIDropdownSeparator v-if="canManageASR" />
-
-    <TUIDropdownItem
-      command="caption"
-      :disabled="captionDisabled"
-    >
-      <IconAISubtitleCC :size="14" />
-      <span>{{ captionLabel }}</span>
-    </TUIDropdownItem>
-
-    <TUIDropdownItem
-      command="transcript"
-      :disabled="transcriptDisabled"
-    >
-      <IconAITranscription :size="14" />
-      <span>{{ recordLabel }}</span>
-    </TUIDropdownItem>
+    <template v-for="(item, index) in items" :key="item.command ?? `divider-${index}`">
+      <TUIDropdownSeparator v-if="item.divider" />
+      <TUIDropdownItem
+        v-else
+        :command="item.command"
+        :disabled="item.disabled"
+        :class="{ 'is-on': item.checked }"
+      >
+        <component :is="item.icon" :size="14" />
+        <span>{{ item.label }}</span>
+      </TUIDropdownItem>
+    </template>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { IconAI, IconAISubtitleCC, IconAITranscription, IconInfo, TUIDropdownItem, TUIDropdownSeparator, t } from '../../../base';
+import { IconInfo, TUIDropdownItem, TUIDropdownSeparator, t } from '../../../base';
 import { useCaptionEntryMenu } from './useCaptionEntryMenu';
 
 const props = defineProps<{
   transcriptOpen: boolean;
 }>();
 
-const {
-  asrOn,
-  canManageASR,
-  showWaitHint,
-  captionDisabled,
-  transcriptDisabled,
-  transcriptionLabel,
-  captionLabel,
-  recordLabel,
-} = useCaptionEntryMenu(
+const { showWaitHint, items } = useCaptionEntryMenu(
   () => props.transcriptOpen,
   () => {},
 );
@@ -76,9 +53,9 @@ const {
   gap: 8px;
   align-items: center;
   padding: 8px 12px;
-  color: var(--rk-text-secondary);
   font-size: var(--rk-fs-sm);
   line-height: 1.4;
+  color: var(--rk-text-secondary);
   white-space: nowrap;
 }
 

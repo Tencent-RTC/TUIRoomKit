@@ -19,6 +19,7 @@
           size="sm"
           clearable
           :placeholder="t('Participants.SearchPlaceholder')"
+          @enter="addTypedUserId"
         >
           <template #prefix>
             <IconSearch :size="14" />
@@ -61,7 +62,31 @@
               <IconCheck :size="10" />
             </div>
           </div>
-          <div v-if="visibleContacts.length === 0" class="user-picker-pc-empty">
+          <template v-if="canAddTypedUserId">
+            <div v-if="visibleContacts.length" class="user-picker-pc-uid-sep" />
+            <p v-else class="user-picker-pc-uid-hint">
+              {{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}
+            </p>
+            <div
+              class="user-picker-pc-row user-picker-pc-uid-action"
+              role="button"
+              tabindex="0"
+              @click="addTypedUserId"
+              @keydown.enter.prevent="addTypedUserId"
+            >
+              <span class="user-picker-pc-uid-icon"><IconUserPlus :size="18" /></span>
+              <div class="user-picker-pc-meta">
+                <div class="user-picker-pc-name">
+                  {{ t('UserPicker.UserIdAddTitle') }}<code class="user-picker-pc-uid-code">{{ typedUserId }}</code>
+                </div>
+                <div class="user-picker-pc-sub">
+                  {{ t('UserPicker.UserIdAddDesc') }}
+                </div>
+              </div>
+              <span class="user-picker-pc-uid-btn">{{ t('UserPicker.UserIdAdd') }}</span>
+            </div>
+          </template>
+          <div v-else-if="visibleContacts.length === 0" class="user-picker-pc-empty">
             {{ emptyText }}
           </div>
         </div>
@@ -115,12 +140,14 @@ import {
   TUIButton,
   TUIDialog,
   TUIInput,
+  TUIToast,
   IconCheck,
   IconClose,
   IconSearch,
+  IconUserPlus,
   t,
 } from '../../../base';
-import { useContactPicker } from '../contactData';
+import { useContactPicker, useUserIdLookup } from '../contactData';
 import type { PickedContact, PickerContact } from '../contactData';
 
 const props = withDefaults(defineProps<{
@@ -129,10 +156,13 @@ const props = withDefaults(defineProps<{
   mode?: 'meeting' | 'schedule';
   occupiedIds?: string[];
   selectedIds?: string[];
+  /** Lets the search add a real account that is not in the contacts, by its userId. */
+  canAddByUserId?: boolean;
 }>(), {
   mode: 'meeting',
   occupiedIds: () => [],
   selectedIds: () => [],
+  canAddByUserId: false,
 });
 
 const emit = defineEmits<{
@@ -143,16 +173,36 @@ const emit = defineEmits<{
 const mainRef = ref<HTMLElement | null>(null);
 const sideListRef = ref<HTMLElement | null>(null);
 const {
+  contacts,
   searchKeyword,
   visibleContacts,
   picked,
-  emptyText,
+  emptyText: contactEmptyText,
   isPicked,
   toggle,
+  addUserId,
   reset,
   clear,
   pickedContacts,
 } = useContactPicker(() => props.occupiedIds);
+
+const typedUserId = computed(() => searchKeyword.value.trim());
+const isTypedUserIdTaken = computed(() => isPicked(typedUserId.value)
+  || contacts.value.some(contact => contact.userId === typedUserId.value));
+const userIdLookupStatus = useUserIdLookup(() => (
+  props.canAddByUserId && !isTypedUserIdTaken.value ? typedUserId.value : ''
+));
+const canAddTypedUserId = computed(() => userIdLookupStatus.value === 'found');
+/* A missing userId falls through to the plain "not found" text. */
+const emptyText = computed(() => {
+  if (userIdLookupStatus.value === 'invalid') {
+    return t('UserPicker.UserIdInvalid');
+  }
+  if (userIdLookupStatus.value === 'checking') {
+    return t('Schedule.AttendeeSearch');
+  }
+  return contactEmptyText.value;
+});
 
 const isMeeting = computed(() => props.mode === 'meeting');
 const confirmText = computed(() => {
@@ -183,13 +233,29 @@ function pick(contact: PickerContact) {
   const adding = !isPicked(contact.userId);
   toggle(contact.userId);
   if (adding) {
-    void nextTick(() => {
-      const element = sideListRef.value;
-      if (element) {
-        element.scrollTop = element.scrollHeight;
-      }
-    });
+    scrollSideListToEnd();
   }
+}
+
+function addTypedUserId() {
+  if (!canAddTypedUserId.value) {
+    return;
+  }
+  const userId = typedUserId.value;
+  addUserId(userId);
+  TUIToast.success(t('UserPicker.UserIdAdded', { name: userId }));
+  searchKeyword.value = '';
+  mainRef.value?.querySelector<HTMLInputElement>('.user-picker-pc-search input')?.focus();
+  scrollSideListToEnd();
+}
+
+function scrollSideListToEnd() {
+  void nextTick(() => {
+    const element = sideListRef.value;
+    if (element) {
+      element.scrollTop = element.scrollHeight;
+    }
+  });
 }
 </script>
 

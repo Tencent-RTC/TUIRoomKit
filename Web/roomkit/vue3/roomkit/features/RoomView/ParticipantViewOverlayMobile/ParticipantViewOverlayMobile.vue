@@ -4,15 +4,15 @@
     :class="{ 'is-speaking': isSpeaking, 'is-pip': inPip }"
   >
     <div
-      v-if="showCameraOffMask"
+      v-if="showVideoMask"
       class="participant-view-overlay-mask"
       aria-hidden="true"
     >
       <div class="participant-view-overlay-avatar">
         <img
-          v-if="avatarUrl"
+          v-if="participant.avatarUrl"
           class="participant-view-overlay-avatar-img"
-          :src="avatarUrl"
+          :src="participant.avatarUrl"
           alt=""
           draggable="false"
         >
@@ -23,7 +23,7 @@
     </div>
 
     <button
-      v-if="showFlipCamera"
+      v-if="isSelf && participant.cameraStatus === DeviceStatus.On && !isScreenStream"
       class="participant-view-overlay-flip"
       :class="{ 'is-pending': flipPending }"
       type="button"
@@ -36,7 +36,7 @@
     </button>
 
     <span
-      v-if="showNetworkBars"
+      v-if="!inPip && isNetworkPoor"
       class="participant-view-overlay-network"
       aria-hidden="true"
     >
@@ -46,14 +46,14 @@
     <div class="participant-view-overlay-stack">
       <div class="participant-view-overlay-pill">
         <span class="participant-view-overlay-mic" aria-hidden="true">
-          <IconMic v-if="micOn" :size="14" />
+          <IconMic v-if="isMicOn" :size="14" />
           <IconMicOff v-else :size="14" />
           <svg
             v-if="isSpeaking"
             class="participant-view-overlay-mic-core"
             viewBox="0 0 16 16"
             aria-hidden="true"
-            :style="{ clipPath: `inset(${waveInset}% 0 0 0)` }"
+            :style="{ clipPath: `inset(${(MIC_CAPSULE_TOP + (1 - micLevel) * MIC_CAPSULE_HEIGHT).toFixed(1)}% 0 0 0)` }"
           >
             <rect x="5.5" y="2" width="5" height="8.5" rx="2.5" />
           </svg>
@@ -62,7 +62,7 @@
         <span
           v-if="roleLabel"
           class="participant-view-overlay-role-mark"
-          :class="roleClass"
+          :class="isOwner ? 'is-owner' : 'is-admin'"
           role="img"
           :aria-label="roleLabel"
         >
@@ -79,20 +79,17 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import {
-  DeviceStatus,
-  NetworkQuality,
-  RoomParticipantRole,
-  VideoStreamType,
-  useLoginState,
-  useRoomParticipantState,
-} from 'tuikit-atomicx-vue3/room';
+import { DeviceStatus, VideoStreamType } from 'tuikit-atomicx-vue3/room';
 import { IconFlipCamera, IconMic, IconMicOff, IconRoleUser, t } from '../../../base';
+import { useParticipantStatus } from '../useParticipantStatus';
+import { isCameraOff } from '../useParticipantStreams';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 
 const props = defineProps<{
   participant: RoomParticipant;
   streamType: VideoStreamType;
+  /** From RoomParticipantView's slot: the stream shows no picture. */
+  isStreamStopped: boolean;
   /** The camera window on the share page: no signal bars, and a smaller flip. */
   inPip?: boolean;
   /** A camera flip is still running; the flip button stays dimmed until it lands. */
@@ -105,78 +102,31 @@ const emit = defineEmits<{
   'flip-camera': [];
 }>();
 
-const { speakingUsers, networkQualities } = useRoomParticipantState();
-const { loginUserInfo } = useLoginState();
+/** The fill is a viewBox rect of the capsule (y 2, height 8.5 of 16), so the cut is
+    measured on the whole icon, in percent. */
+const MIC_CAPSULE_TOP = 12.5;
+const MIC_CAPSULE_HEIGHT = 53.125;
 
-const displayName = computed(() =>
-  props.participant.nameCard
-  || props.participant.userName
-  || props.participant.userId,
-);
+const {
+  displayName,
+  initial,
+  isSelf,
+  isMicOn,
+  isSpeaking: isVoiceActive,
+  micLevel,
+  isOwner,
+  roleLabel,
+  isNetworkPoor,
+} = useParticipantStatus(() => props.participant);
 
-const initial = computed(() => {
-  const name = displayName.value.trim();
-  return name ? name.charAt(0).toUpperCase() : '?';
-});
-
-const avatarUrl = computed(() => props.participant.avatarUrl || '');
-
-const isSelf = computed(() =>
-  !!loginUserInfo.value?.userId
-  && loginUserInfo.value.userId === props.participant.userId,
-);
-
-const micOn = computed(() => props.participant.microphoneStatus === DeviceStatus.On);
-const cameraOn = computed(() => props.participant.cameraStatus === DeviceStatus.On);
 const isScreenStream = computed(() => props.streamType === VideoStreamType.Screen);
-
-const showCameraOffMask = computed(() => !isScreenStream.value && !cameraOn.value);
-
-const showFlipCamera = computed(() =>
-  isSelf.value && cameraOn.value && !isScreenStream.value,
-);
-
-const volume = computed(() => speakingUsers.value.get(props.participant.userId) ?? 0);
-
-const SPEECH_PEAK = 40;
-const WAVE_MIN_SCALE = 0.3;
-const WAVE_MAX_SCALE = 1;
-
-/* A share tile carries the sharer's volume; the halo belongs on their camera tile. */
-const isSpeaking = computed(() => !isScreenStream.value && micOn.value && volume.value > 0);
-
-/**
- * Top inset of the whole icon. The fill is a viewBox rect of the capsule
- * (y 2, height 8.5), so the cut is measured on the icon, not on the rect.
- */
-const waveInset = computed(() => {
-  const level = Math.min(volume.value / SPEECH_PEAK, 1);
-  const scale = WAVE_MIN_SCALE + (WAVE_MAX_SCALE - WAVE_MIN_SCALE) * level;
-  const capsuleTop = 12.5;
-  const capsuleHeight = 53.125;
-  return (capsuleTop + (1 - scale) * capsuleHeight).toFixed(1);
-});
-
-const isOwner = computed(() => props.participant.role === RoomParticipantRole.Owner);
-
-const roleLabel = computed(() => {
-  if (isOwner.value) {
-    return t('Participants.Owner');
-  }
-  if (props.participant.role === RoomParticipantRole.Admin) {
-    return t('Participants.Admin');
-  }
-  return '';
-});
-
-const roleClass = computed(() => (isOwner.value ? 'is-owner' : 'is-admin'));
-
-const networkQuality = computed(() =>
-  networkQualities.value.get(props.participant.userId)?.quality
-  ?? NetworkQuality.Unknown,
-);
-
-const showNetworkBars = computed(() => !props.inPip && networkQuality.value >= NetworkQuality.Poor);
+/* Camera only: until its first frame lands the tile reads as camera off. Paused keeps the
+   last frame (network jitter, a view moving between tiles), so only Stopped falls back. */
+const showVideoMask = computed(() => isCameraOff(props)
+  || (!isScreenStream.value && props.isStreamStopped));
+/* A share tile carries the sharer's volume, but a halo around a desktop says nothing
+   about the desktop: their camera tile is where their speaking reads. */
+const isSpeaking = computed(() => !isScreenStream.value && isVoiceActive.value);
 </script>
 
 <style scoped lang="scss">
@@ -235,12 +185,8 @@ const showNetworkBars = computed(() => !props.inPip && networkQuality.value >= N
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: color-mix(in srgb, var(--rk-brand) 1.6%, #f8f7f9);
+  background: var(--room-view-tile-bg);
   border-radius: inherit;
-}
-
-.rk-root[data-rk-theme='dark'] .participant-view-overlay-mask {
-  background: color-mix(in srgb, var(--rk-brand) 2%, #141414);
 }
 
 .participant-view-overlay-avatar {

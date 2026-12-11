@@ -12,7 +12,7 @@
     <div
       ref="floatingRef"
       class="rk-float rk-popover"
-      :class="{ 'rk-popover-flush': !padded, 'has-arrow': showArrow }"
+      :class="{ 'rk-popover-flush': !padded, 'rk-popover-unstyled': unstyled, 'has-arrow': showArrow }"
       :data-placement="placement"
       :style="{
         left: `${x}px`,
@@ -67,6 +67,11 @@ const props = withDefaults(defineProps<{
   reference?: HTMLElement | null;
   /** Set to false to let the content own its padding and width */
   padded?: boolean;
+  /**
+   * Drops the float chrome (fill, border, radius, shadow, padding) so the content
+   * draws its own card. Not combined with `showArrow`.
+   */
+  unstyled?: boolean;
 }>(), {
   trigger: 'click',
   placement: 'bottom-start',
@@ -184,6 +189,17 @@ function onLeave() {
   min-width: 0;
   padding: 0;
   border-radius: var(--rk-radius-lg);
+}
+
+/* `.rk-root` lifts this over the theme `.rk-float` rules, including the education radius. */
+.rk-root .rk-float.rk-popover.rk-popover-unstyled {
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* Phone browsers clip a transformed child to an ancestor border-radius.

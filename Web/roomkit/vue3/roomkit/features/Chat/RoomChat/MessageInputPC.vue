@@ -148,6 +148,9 @@ const {
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as *;
+@use '../mixin' as *;
+
 .message-input {
   display: flex;
   flex-direction: column;
@@ -167,16 +170,9 @@ const {
 }
 
 .message-input-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
+  @include icon-button(32px);
+
   color: inherit;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   border-radius: 8px;
 
   &:disabled {
@@ -198,29 +194,8 @@ const {
 }
 
 .message-input-field {
-  flex: 1;
-  min-width: 0;
-  min-height: 34px;
-  max-height: 96px;
-  padding: 7px 14px;
-  overflow-y: auto;
-  font-family: inherit;
-  font-size: var(--rk-fs-md);
-  line-height: var(--rk-lh-md, 1.4);
-  color: var(--rk-text-primary);
-  resize: none;
-  scrollbar-width: none;
-  background: color-mix(in srgb, var(--rk-brand) 1.6%, var(--rk-bg-page));
-  border: 0;
-  border-radius: 17px;
-  outline: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-
-  &::placeholder {
-    color: var(--rk-text-tertiary);
+  @include chat-textarea {
+    background: color-mix(in srgb, var(--rk-brand) 1.6%, var(--rk-bg-page));
   }
 }
 
@@ -228,55 +203,8 @@ const {
   color: var(--rk-text-disabled);
 }
 
-/* Classroom compose (views-edu [classroom] .rk-chat-compose / .rk-input__field):
-   a 36px neutral pill with 18px radius and 10px cells. */
-.rk-scene-education .message-input-composer {
-  padding: 10px 12px;
-}
-
-.rk-scene-education .message-input-field {
-  min-height: 36px;
-  padding: 10px 14px;
-  background: color-mix(in srgb, var(--rk-text-primary) 6%, transparent);
-  border-radius: 18px;
-}
-
 .message-input-send {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  color: var(--rk-on-accent);
-  cursor: pointer;
-  background: var(--rk-brand);
-  border: 0;
-  border-radius: 50%;
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.38;
-  }
-}
-
-/* EDU class chat (views-edu [classroom] rules): the input rides the neutral
-   hover tint instead of the brand-tinted page wash, and the send button is
-   the soft accent chip instead of the solid brand disc. */
-:global(.rk-scene-education .message-input-field) {
-  background: var(--rk-bg-hover);
-}
-
-:global(.rk-scene-education .message-input-send) {
-  box-sizing: border-box;
-  color: var(--rk-brand);
-  background: var(--rk-brand-soft);
-  border: 1px solid color-mix(in srgb, var(--rk-brand) 28%, transparent);
-}
-
-:global(.rk-scene-education .message-input-send:hover:not(:disabled)) {
-  background: color-mix(in srgb, var(--rk-brand) 16%, transparent);
-  border-color: var(--rk-brand);
+  @include chat-send-btn(34px);
 }
 
 .message-input-hidden {
@@ -284,34 +212,37 @@ const {
 }
 
 .message-input-emoji {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
-  gap: 0;
-  width: 336px;
-  max-height: 196px;
-  padding: 8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  @include chat-emoji-grid(336px);
 }
 
 .message-input-emoji-item {
-  width: 100%;
-  height: 32px;
-  padding: 0;
-  font-size: var(--rk-fs-xl);
-  line-height: 32px;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
+  @include chat-emoji-item;
+}
 
-  &:hover {
-    background: var(--rk-bg-hover);
+/* Classroom compose (views-edu [classroom] .rk-chat-compose / .rk-input__field):
+   a 36px neutral pill with 18px radius and 10px cells; the input rides the
+   neutral hover tint instead of the brand-tinted page wash, and the send
+   button is the soft accent chip instead of the solid brand disc. */
+.rk-scene-education .message-input-composer {
+  padding: 10px 12px;
+}
+
+.rk-scene-education .message-input-field {
+  min-height: 36px;
+  padding: 10px 14px;
+  background: var(--rk-bg-hover);
+  border-radius: 18px;
+}
+
+.rk-scene-education .message-input-send {
+  box-sizing: border-box;
+  color: var(--rk-brand);
+  background: var(--rk-brand-soft);
+  border: 1px solid color-mix(in srgb, var(--rk-brand) 28%, transparent);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--rk-brand) 16%, transparent);
+    border-color: var(--rk-brand);
   }
 }
 </style>

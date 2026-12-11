@@ -31,17 +31,21 @@
         <span>{{ t('Education.Notice.TitleLabel') }}</span>
         <TUIInput
           v-model="draftTitle"
+          variant="filled"
           :maxlength="NOTICE_TITLE_MAX"
           :placeholder="t('Education.Notice.TitlePlaceholder')"
         />
       </label>
-      <label class="chat-notice-edit-field chat-notice-edit-content">
+      <label class="chat-notice-edit-field">
         <span>{{ t('Education.Notice.ContentLabel') }}</span>
         <TUIInput
           v-model="draftContent"
+          variant="filled"
           type="textarea"
           :rows="3"
           :maxlength="NOTICE_CONTENT_MAX"
+          max-height="72px"
+          resize="none"
         />
       </label>
     </TUIDialog>
@@ -55,7 +59,7 @@ import { useRoomState } from 'tuikit-atomicx-vue3/room';
 import { IconEduNoticeEdit, TUIDialog, TUIInput, t } from '../../../base';
 import { useParticipantPermission } from '../../Participants/participantData';
 import { EDU_CLASS_EVENT_ID, latestProtocolEvent, sendNotice } from '../customMessage';
-import { selfDisplayName } from './memberNotice';
+import { selfDisplayName } from '../memberNotice';
 
 /** Classroom notice content shown on the card. */
 interface ClassroomNotice {
@@ -91,16 +95,16 @@ function defaultClassroomNotice(): ClassroomNotice {
 
 // Read side: the latest `notice-update` class event in the loaded history
 // wins; a notice older than the history pages falls back to the welcome copy.
-const noticeEnvelope = computed(() => (
+const noticeProtocol = computed(() => (
   latestProtocolEvent(messageList.value ?? [], EDU_CLASS_EVENT_ID, ['notice-update'])
 ));
 const notice = computed<ClassroomNotice>(() => {
-  const envelope = noticeEnvelope.value;
-  return envelope
+  const protocol = noticeProtocol.value;
+  return protocol
     ? {
-      title: noticeTitle(String(envelope.data.title ?? '')),
-      lines: Array.isArray(envelope.data.lines)
-        ? envelope.data.lines.map(line => String(line))
+      title: noticeTitle(String(protocol.data.title ?? '')),
+      lines: Array.isArray(protocol.data.lines)
+        ? protocol.data.lines.map(line => String(line))
         : [],
     }
     : defaultClassroomNotice();
@@ -158,4 +162,110 @@ function onConfirm(): void {
 }
 </script>
 
-<style scoped lang="scss" src="./ChatNoticeCard.scss"></style>
+<style scoped lang="scss">
+@use '../../../base/styles/mixins' as *;
+
+/* Classroom notice card pinned above the chat message list
+   (views-edu [classroom] .rk-chat-notice). */
+.chat-notice-card {
+  position: relative;
+  flex-shrink: 0;
+  padding: 12px 14px;
+  margin: 10px 10px 0;
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-raised);
+  border: 1px solid var(--rk-border);
+  border-radius: 12px;
+}
+
+.chat-notice-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-right: 28px;
+  margin-bottom: 8px;
+}
+
+.chat-notice-badge {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  font-size: var(--rk-fs-xs);
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--rk-text-secondary);
+  background: var(--rk-border);
+  border-radius: var(--rk-radius-pill);
+}
+
+.chat-notice-title {
+  min-width: 0;
+  font-size: var(--rk-fs-md);
+  font-weight: 600;
+  line-height: var(--rk-lh-md, 1.5);
+  overflow-wrap: break-word;
+}
+
+.chat-notice-list-scroll {
+  max-height: 6em;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  font-size: var(--rk-fs-sm);
+  line-height: var(--rk-lh-sm, 1.5);
+  color: var(--rk-text-secondary);
+}
+
+.chat-notice-list {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.chat-notice-edit {
+  @include icon-button(28px);
+
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  overflow: hidden;
+  color: var(--rk-text-secondary);
+  pointer-events: none;
+  background: var(--rk-bg-hover);
+  border-radius: 8px;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+
+  &:hover {
+    color: var(--rk-text-primary);
+    background: var(--rk-border);
+  }
+}
+
+/* Revealed only while the card is in reach (views-edu behavior). */
+.chat-notice-card:hover .chat-notice-edit,
+.chat-notice-card:focus-within .chat-notice-edit {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+/* Notice editor dialog (views-edu #noticeEditDialog .edu-dialog-*). */
+.chat-notice-edit-hint {
+  margin: 0 0 14px;
+  font-size: var(--rk-fs-sm);
+  line-height: 1.5;
+  color: var(--rk-text-secondary);
+}
+
+.chat-notice-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.chat-notice-edit-field > span {
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--rk-text-secondary);
+}
+</style>

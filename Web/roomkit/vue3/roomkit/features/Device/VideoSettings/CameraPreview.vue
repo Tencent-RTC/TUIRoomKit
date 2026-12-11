@@ -15,7 +15,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { DeviceType, useDeviceState } from 'tuikit-atomicx-vue3/room';
-import { IconCamOff, TUILoading, t } from '../../../base';
+import { TUILoading, t } from '../../../base';
 import { useDeviceFault } from '../useDeviceFault';
 
 /* Exposed because effect panels can only apply to a running stream, and they need to
