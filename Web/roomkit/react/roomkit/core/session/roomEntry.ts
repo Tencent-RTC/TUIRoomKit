@@ -1,5 +1,4 @@
-import { createAbortError } from '../abort';
-import type { PasswordChallenge } from './roomEntryError';
+import { createEntryAbortError } from '../abort';
 
 export type RoomEntryStep = 'login' | 'profile' | 'joining';
 export type RoomEntryPhase = 'idle' | RoomEntryStep | 'password';
@@ -9,15 +8,15 @@ export type RoomEntryKind = 'join' | 'create';
 export interface RoomEntrySnapshot {
   phase: RoomEntryPhase;
   kind: RoomEntryKind;
-  passwordChallenge: PasswordChallenge | undefined;
+  isPasswordIncorrect: boolean;
 }
 
-let snapshot: RoomEntrySnapshot = { phase: 'idle', kind: 'join', passwordChallenge: undefined };
+let snapshot: RoomEntrySnapshot = { phase: 'idle', kind: 'join', isPasswordIncorrect: false };
 const listeners = new Set<() => void>();
 
 function update(patch: Partial<RoomEntrySnapshot>): void {
   const next = { ...snapshot, ...patch };
-  if (next.phase === snapshot.phase && next.kind === snapshot.kind && next.passwordChallenge === snapshot.passwordChallenge) {
+  if (next.phase === snapshot.phase && next.kind === snapshot.kind && next.isPasswordIncorrect === snapshot.isPasswordIncorrect) {
     return;
   }
   snapshot = next;
@@ -40,14 +39,10 @@ let passwordWaiter: {
   reject: (reason: unknown) => void;
 } | null = null;
 
-function entryAbortError(): DOMException {
-  return createAbortError('Room entry was cancelled.');
-}
-
-function rejectPasswordWaiter(reason: unknown): void {
+function cancelPassword(): void {
   const waiter = passwordWaiter;
   passwordWaiter = null;
-  waiter?.reject(reason);
+  waiter?.reject(createEntryAbortError());
 }
 
 function begin(nextKind: RoomEntryKind = 'join', nextStep: RoomEntryStep = 'joining'): void {
@@ -60,29 +55,29 @@ function setStep(nextStep: RoomEntryStep): void {
 }
 
 function finish(): void {
-  rejectPasswordWaiter(entryAbortError());
-  update({ passwordChallenge: undefined, phase: 'idle' });
+  cancelPassword();
+  update({ isPasswordIncorrect: false, phase: 'idle' });
 }
 
-function requestPassword(signal: AbortSignal, challenge: PasswordChallenge = 'required'): Promise<string> {
+function requestPassword(signal: AbortSignal, isIncorrect = false): Promise<string> {
   if (signal.aborted) {
-    return Promise.reject(entryAbortError());
+    return Promise.reject(createEntryAbortError());
   }
-  rejectPasswordWaiter(entryAbortError());
+  cancelPassword();
   return new Promise((resolve, reject) => {
-    const onAbort = () => rejectPasswordWaiter(entryAbortError());
+    const removeAbortListener = () => signal.removeEventListener('abort', cancelPassword);
     passwordWaiter = {
       resolve: (password) => {
-        signal.removeEventListener('abort', onAbort);
+        removeAbortListener();
         resolve(password);
       },
       reject: (reason) => {
-        signal.removeEventListener('abort', onAbort);
+        removeAbortListener();
         reject(reason);
       },
     };
-    signal.addEventListener('abort', onAbort, { once: true });
-    update({ passwordChallenge: challenge, phase: 'password' });
+    signal.addEventListener('abort', cancelPassword, { once: true });
+    update({ isPasswordIncorrect: isIncorrect, phase: 'password' });
   });
 }
 
@@ -92,17 +87,13 @@ function submitPassword(password: string): void {
     return;
   }
   passwordWaiter = null;
-  update({ passwordChallenge: undefined, phase: 'joining' });
+  update({ isPasswordIncorrect: false, phase: 'joining' });
   waiter.resolve(password);
-}
-
-function cancelPassword(): void {
-  rejectPasswordWaiter(entryAbortError());
 }
 
 /**
  * Headless entry phase machine. The kit drives the steps; the app reads
- * `phase` / `passwordChallenge` and maps them to copy. React components
+ * `phase` / `isPasswordIncorrect` and maps them to copy. React components
  * subscribe with `useSyncExternalStore(roomEntry.subscribe, roomEntry.getSnapshot)`.
  *
  * A singleton rather than a `use*` hook: it holds no per-caller state and its
@@ -115,8 +106,8 @@ export const roomEntry = {
   get kind(): RoomEntryKind {
     return snapshot.kind;
   },
-  get passwordChallenge(): PasswordChallenge | undefined {
-    return snapshot.passwordChallenge;
+  get isPasswordIncorrect(): boolean {
+    return snapshot.isPasswordIncorrect;
   },
   subscribe,
   getSnapshot,

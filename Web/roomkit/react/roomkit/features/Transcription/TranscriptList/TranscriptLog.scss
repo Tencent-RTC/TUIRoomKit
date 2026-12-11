@@ -1,3 +1,5 @@
+@use '../../../base/theme/mixins' as *;
+
 .transcript-list {
   position: relative;
   display: flex;
@@ -28,17 +30,17 @@
 }
 
 .transcript-log .rk-list-item {
-  align-items: flex-start;
   gap: 8px;
+  align-items: flex-start;
   height: auto;
   padding: 10px 0 0;
 }
 
 .transcript-empty {
   padding: 40px 12px;
-  color: var(--rk-text-tertiary);
   font-size: var(--rk-fs-sm);
   line-height: 1.7;
+  color: var(--rk-text-tertiary);
   text-align: center;
 }
 
@@ -83,27 +85,25 @@
 }
 
 .transcript-entry-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--rk-text-primary);
+  @include ellipsis;
+
   font-size: var(--rk-fs-sm);
   font-weight: 600;
   line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--rk-text-primary);
 }
 
 .transcript-entry-time {
   flex: none;
-  color: var(--rk-text-tertiary);
   font-size: var(--rk-fs-sm);
-  line-height: 18px;
   font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  color: var(--rk-text-tertiary);
 }
 
 .transcript-entry-bubble {
-  display: inline-block;
   box-sizing: border-box;
+  display: inline-block;
   max-width: 100%;
   padding: 8px 12px;
   background: color-mix(in srgb, var(--rk-text-primary) 4%, var(--rk-bg-surface));
@@ -112,67 +112,42 @@
 }
 
 .transcript-entry-text {
-  color: var(--rk-text-primary);
   font-size: var(--rk-fs-md);
   line-height: 1.55;
+  color: var(--rk-text-primary);
   word-break: break-word;
 }
 
 .transcript-entry-trans {
-  margin-top: 5px;
   padding-top: 5px;
-  color: var(--rk-text-secondary);
+  margin-top: 5px;
   font-size: var(--rk-fs-sm);
   line-height: 1.5;
+  color: var(--rk-text-secondary);
   word-break: break-word;
   border-top: 1px solid var(--rk-border);
 }
 
 .transcript-typing {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
   margin-left: 4px;
+  color: var(--rk-text-tertiary);
   vertical-align: middle;
 }
 
-.transcript-typing i {
-  width: 3px;
-  height: 3px;
-  background: var(--rk-text-tertiary);
-  border-radius: 50%;
-  animation: transcript-typing-dot 1.4s ease-in-out infinite;
-}
-
-.transcript-typing i:nth-child(2) {
-  animation-delay: 0.18s;
-}
-
-.transcript-typing i:nth-child(3) {
-  animation-delay: 0.36s;
-}
-
-@keyframes transcript-typing-dot {
-  0%,
-  100% {
-    opacity: 0.28;
-    transform: translateY(0.75px);
+.transcript-list-mobile {
+  .transcript-log {
+    padding: 8px 16px 4px;
   }
 
-  50% {
-    opacity: 1;
-    transform: translateY(-0.75px);
+  .transcript-entry-name,
+  .transcript-entry-time {
+    line-height: 16px;
   }
-}
 
-.transcript-hit {
-  background: color-mix(in srgb, var(--rk-brand) 28%, transparent);
-  border-radius: 4px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .transcript-typing i {
-    animation: none;
-    opacity: 0.6;
+  .rk-list-jump {
+    color: #fff;
+    background: rgb(44, 44, 46);
+    border: 0;
+    box-shadow: none;
   }
 }

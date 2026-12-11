@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoginStatus, useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
-import { RoomKit, RoomKitProvider, t } from '@tencentcloud/roomkit-web-react';
-import { Preconference } from '../../features/Preconference';
+import { PreConferenceView, RoomKit, RoomKitProvider, t } from '@tencentcloud/roomkit-web-react';
+import { clearAutoLoginRecord } from '../../features/Login/hooks/useLoginSession';
 import { RoomInvitation, useRoomInvitation } from '../../features/Invitation';
 import { generateRoomId } from '../../utils/generateRoomId';
 import './HomeView.scss';
+
+const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+const isReload = navigation?.type === 'reload';
 
 function readCredentials() {
   const user = JSON.parse(sessionStorage.getItem('tuiRoom-userInfo') || '{}');
@@ -15,7 +18,9 @@ function readCredentials() {
 export function HomeView() {
   const [credentials] = useState(readCredentials);
   const navigate = useNavigate();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  /** An invite link or a refresh inside a meeting lands here with `?roomId=`. */
+  const linkRoomId = searchParams.get('roomId') || '';
   const { login, logout: logoutUser, loginStatus, loginUserInfo } = useLoginState();
   const { getRoomInfo } = useRoomState();
   const { isCameraTesting, isMicrophoneTesting } = useDeviceState();
@@ -75,6 +80,7 @@ export function HomeView() {
 
   async function logout() {
     sessionStorage.removeItem('tuiRoom-userInfo');
+    clearAutoLoginRecord();
     await logoutUser().catch(() => {});
     navigate('/login', { replace: true });
   }
@@ -104,11 +110,14 @@ export function HomeView() {
     >
       <div className="home-view">
         {!showConference && (
-          <Preconference
+          <PreConferenceView
             className="home-preconference"
+            defaultRoomId={linkRoomId}
+            resumeRoomId={isReload ? linkRoomId : ''}
             onCreate={createMeeting}
             onJoin={joinMeeting}
             onLogout={logout}
+            onResumeDismiss={() => setRoomQuery()}
           />
         )}
         <div

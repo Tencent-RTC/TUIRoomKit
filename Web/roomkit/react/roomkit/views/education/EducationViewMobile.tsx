@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FillMode, RoomParticipantView, VideoStreamType, useRoomState } from 'tuikit-atomicx-react/room';
 import {
   IconChevronRightMobile,
+  IconEduStageEmpty,
   RoomKitProvider,
+  TUIButton,
   TUIDialog,
   TUIInput,
   TUILoading,
@@ -18,25 +20,22 @@ import { roomEntry } from '../../core/session';
 import type { RoomEntryPhase } from '../../core/session';
 import {
   CameraButtonMobile,
-  ChatOverlayMobile,
+  ChatBullet,
   CurrentEduRoomInfoMobile,
   LocalNetworkInfoMobile,
   MicButtonMobile,
-  RoomChatMobile,
+  RoomChat,
   Trophy,
   WhiteboardToolsMobile,
   WhiteboardView,
 } from '../../features';
 import { useAutoPlayDialog } from './hooks/useAutoPlayDialog';
 import { useRoomExit } from './hooks/useRoomExit';
-import { useRoomTips } from './hooks/useRoomTips';
+import { useClassroomNotices } from './hooks/useClassroomNotices';
 import { useClassroomBoard } from './hooks/useClassroomBoard';
-import { ClassMode, padStudentSeats, useClassroom } from './classroomData';
-import { useParticipantPermission } from '../../features/Participants/participantData';
+import EducationParticipantOverlay from './EducationParticipantOverlay';
+import { ClassMode, padStudentSeats, useClassroom } from './hooks/useClassroom';
 import { EDU_CLASS_EVENT_ID, useMemberNoticeSender } from '../../features/Chat/customMessage';
-import EduStageEmptyArt from './EduStageEmptyArt';
-import EduLeaveCard from './EduLeaveCard';
-import ParticipantTileEduMobile from './ParticipantTileEduMobile';
 import './EducationViewMobile.scss';
 
 export interface EducationViewMobileProps {
@@ -69,8 +68,11 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
   const { uiConfig } = useUIConfig();
 
   const { phase } = useSyncExternalStore(roomEntry.subscribe, roomEntry.getSnapshot, roomEntry.getSnapshot);
+  // The class-wide swap rides the teacher's metaData; the board and the teacher trade seats.
+  const classroom = useClassroom();
+  const { teacher, students, sharer, isShareInMain, classMode, isTeacher, isSelfDrawingAllowed } = classroom;
   // Mounted before the join runs, so tips catch events a late joiner receives.
-  useRoomTips({ onLeave: () => onLeave?.() });
+  useClassroomNotices(classroom, { onLeave: () => onLeave?.() });
   useAutoPlayDialog();
   useMemberNoticeSender(EDU_CLASS_EVENT_ID);
 
@@ -85,7 +87,7 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
       return;
     }
     setPassword('');
-    setPasswordErrorKey(roomEntry.passwordChallenge === 'incorrect' ? 'RoomEntry.WrongPassword' : '');
+    setPasswordErrorKey(roomEntry.isPasswordIncorrect ? 'RoomEntry.WrongPassword' : '');
   }, [phase]);
 
   function onPasswordInput(value: string | number | null) {
@@ -113,11 +115,11 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
   }
 
   const hostRef = useRef<RoomKitProviderExpose | null>(null);
-  const rootRef = useMemo<ElementRef>(() => ({
+  const rootRef = useRef<ElementRef>({
     get current() {
       return hostRef.current?.context.root ?? null;
     },
-  }), []);
+  }).current;
   const { orientation } = useOrientation(rootRef);
 
   /* Freeze the box while typing (the board keeps its slot, the keyboard may
@@ -130,28 +132,25 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
   useKeyboardAvoidance(rootRef, { enabled: () => orientation === 'portrait' });
 
   const { currentRoom } = useRoomState();
-  const chatChannel = currentRoom?.roomId || '';
-  const { isHostOrAdmin: canModerate } = useParticipantPermission();
+  const roomId = currentRoom?.roomId || '';
 
-  // The class-wide swap rides the teacher's metaData; the board and the teacher trade seats.
-  const { sharer, teacher, teacherTile, studentTiles, stage, classMode, isTeacher, selfBoardAuthorized } = useClassroom();
   const isSmall = classMode === ClassMode.Small;
-  const railStudentTiles = isSmall && orientation === 'portrait' ? padStudentSeats(studentTiles) : studentTiles;
-  const boardOnStage = isSmall || stage.main === 'board';
-  const teacherId = teacher?.userId || '';
+  const isPortrait = orientation === 'portrait';
+  const railStudents = isSmall && isPortrait ? padStudentSeats(students) : students;
 
+  /** Keyed on the room owner, so the teacher's earlier lines keep the tag while they are away. */
   function isTeacherMessage(message: { from?: { userID?: string } }) {
-    return Boolean(message.from?.userID) && message.from?.userID === teacherId;
+    return Boolean(message.from?.userID) && message.from?.userID === currentRoom?.roomOwner?.userId;
   }
   // The classroom dock replaces the plugin bar on H5, so the session starts without it.
-  useClassroomBoard(boardOnStage, rootRef, false);
+  useClassroomBoard(classroom, rootRef, false);
 
   return (
     <RoomKitProvider ref={hostRef} className="education-mobile-root" scene="education">
       <div
         className="education-mobile"
         data-orient={orientation}
-        data-mode={classMode}
+        data-mode={isSmall ? ClassMode.Small : ClassMode.OneToOne}
         data-browser={isIOSChrome ? 'ios-chrome' : undefined}
       >
         {phase === 'idle' && (
@@ -167,14 +166,22 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
                     padded={false}
                     onUpdateOpen={setLeaveMenuOpen}
                     contentSlot={(
-                      <EduLeaveCard
-                        title={t('Education.Leave.StudentTitle')}
-                        body={t('Education.Leave.StudentBody')}
-                        secondaryText={t('Education.Leave.StudentCancel')}
-                        confirmText={t('Education.Leave.StudentConfirm')}
-                        onSecondary={() => setLeaveMenuOpen(false)}
-                        onConfirm={exit}
-                      />
+                      <section className="education-leave-card" role="dialog" aria-label={t('Education.Leave.StudentTitle')}>
+                        <h3 className="education-leave-card-title">
+                          {t('Education.Leave.StudentTitle')}
+                        </h3>
+                        <p className="education-leave-card-body">
+                          {t('Education.Leave.StudentBody')}
+                        </p>
+                        <div className="education-leave-card-actions">
+                          <TUIButton size="sm" onClick={() => setLeaveMenuOpen(false)}>
+                            {t('Education.Leave.StudentCancel')}
+                          </TUIButton>
+                          <TUIButton variant="danger" size="sm" onClick={exit}>
+                            {t('Education.Leave.StudentConfirm')}
+                          </TUIButton>
+                        </div>
+                      </section>
                     )}
                   >
                     <button
@@ -201,8 +208,7 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
               {/* The swap only moves the board and the teacher between grid areas, so neither
                   the video element nor the board canvas is rebuilt. */}
               <div
-                className={['education-mobile-board', boardOnStage ? 'is-main' : 'is-side'].join(' ')}
-                data-tile-role={boardOnStage ? 'stage' : 'thumb'}
+                className={['education-mobile-board', isShareInMain ? 'is-main' : 'is-side'].join(' ')}
               >
                 <div className="education-mobile-board-frame">
                   {sharer
@@ -218,64 +224,97 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
                         </div>
                         <WhiteboardView participant={sharer} streamType={VideoStreamType.Screen} />
                         {/* Read-only in the side seat, so the dock only rides the stage board. */}
-                        {boardOnStage && (isTeacher || selfBoardAuthorized) && uiConfig.widgetVisible.AnnotationWidget !== false && <WhiteboardToolsMobile />}
+                        {isShareInMain && (isTeacher || isSelfDrawingAllowed) && uiConfig.widgetVisible.AnnotationWidget !== false && <WhiteboardToolsMobile />}
                       </>
                     )
                     : (
                       <div className="education-mobile-board-empty">
-                        <EduStageEmptyArt />
+                        <IconEduStageEmpty className="edu-stage-empty-art" />
                         <span className="education-mobile-board-empty-text">{t('Education.StageEmpty')}</span>
                       </div>
                     )}
                 </div>
               </div>
 
-              {chatChannel && uiConfig.widgetVisible.RoomChatWidget !== false && (
-                <div className="education-mobile-barrage">
-                  <ChatOverlayMobile
-                    key={chatChannel}
-                    channel={chatChannel}
-                    collapsible
-                    placeholderKey={isSmall ? 'Education.Chat.Placeholder' : 'Education.Chat.PlaceholderOnetoone'}
-                  />
-                </div>
+              {roomId && uiConfig.widgetVisible.RoomChatWidget !== false && (
+                <ChatBullet
+                  key={roomId}
+                  className="education-mobile-barrage"
+                  channel={roomId}
+                  collapsible
+                  placeholderKey={isSmall ? 'Education.Chat.Placeholder' : 'Education.Chat.PlaceholderOnetoone'}
+                />
               )}
 
               {isSmall
                 ? (
                   <div className="education-mobile-rail">
-                    <ParticipantTileEduMobile tile={teacherTile} tileRole="thumb" />
-                    {railStudentTiles.map((tile, index) => (
-                      <ParticipantTileEduMobile key={tile.participant?.userId ?? `empty-${index}`} tile={tile} tileRole="thumb" trophyLanding={tile.participant?.userId} />
+                    <div className="education-mobile-tile is-teacher">
+                      <RoomParticipantView participant={teacher} streamType={VideoStreamType.Camera} lazyLoad={{ enable: false }}>
+                        <EducationParticipantOverlay
+                          participant={teacher}
+                          role="teacher"
+                          faceSize={36}
+                          isMobile
+                          showSpeakingHalo
+                          hideLabel={isPortrait}
+                        />
+                      </RoomParticipantView>
+                    </div>
+                    {railStudents.map((student, index) => (
+                      <div
+                        key={student?.userId ?? `empty-${index}`}
+                        className="education-mobile-tile"
+                        data-trophy-landing={student?.userId}
+                      >
+                        <RoomParticipantView participant={student} streamType={VideoStreamType.Camera} lazyLoad={{ enable: false }}>
+                          <EducationParticipantOverlay
+                            participant={student}
+                            role="student"
+                            faceSize={36}
+                            isMobile
+                            showSpeakingHalo
+                            hideLabel={isPortrait}
+                          />
+                        </RoomParticipantView>
+                      </div>
                     ))}
                   </div>
                 )
                 : (
-                  <ParticipantTileEduMobile
-                    className={boardOnStage ? 'is-side' : 'is-main'}
-                    tile={teacherTile}
-                    tileRole={boardOnStage ? 'thumb' : 'stage'}
-                  />
+                  <div className={['education-mobile-tile', isShareInMain ? 'is-side' : 'is-main'].join(' ')}>
+                    <RoomParticipantView
+                      participant={teacher}
+                      streamType={VideoStreamType.Camera}
+                      fillMode={isShareInMain ? FillMode.Fill : FillMode.Fit}
+                      lazyLoad={{ enable: false }}
+                    >
+                      <EducationParticipantOverlay
+                        participant={teacher}
+                        role="teacher"
+                        faceSize={isShareInMain ? 36 : 72}
+                        isMobile
+                      />
+                    </RoomParticipantView>
+                  </div>
                 )}
-              {!isSmall && studentTiles[0] && (
-                <ParticipantTileEduMobile
-                  className="education-mobile-seat-student"
-                  tile={studentTiles[0]}
-                  tileRole="thumb"
-                  trophyLanding={studentTiles[0].participant?.userId || ''}
-                />
+              {!isSmall && (
+                <div className="education-mobile-tile education-mobile-seat-student" data-trophy-landing={students[0]?.userId || ''}>
+                  <RoomParticipantView participant={students[0]} streamType={VideoStreamType.Camera} lazyLoad={{ enable: false }}>
+                    <EducationParticipantOverlay participant={students[0]} role="student" faceSize={36} isMobile />
+                  </RoomParticipantView>
+                </div>
               )}
 
               {uiConfig.widgetVisible.RoomChatWidget !== false && (
                 <section className="education-mobile-chat">
-                  <RoomChatMobile
+                  <RoomChat
                     className="education-mobile-chat-body"
+                    mobile
                     isActive
                     isHideTimestamp
-                    isShowMemberNotice
                     isShowNewMessages
                     isShowNotice={isSmall && orientation === 'portrait'}
-                    canEditNotice={canModerate}
                     placeholder={t('Education.Chat.PlaceholderOnetoone')}
                     metaSlot={({ message }) => (isTeacherMessage(message)
                       ? <span className="education-mobile-teacher-tag">{t('Education.Teacher')}</span>

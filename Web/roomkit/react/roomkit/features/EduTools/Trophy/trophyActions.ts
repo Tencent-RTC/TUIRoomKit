@@ -3,7 +3,6 @@ import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import { useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
 import { getChannel } from 'tuikit-atomicx-react/chat';
 import { TUIToast, t } from '../../../base';
-import { toastRoomError } from '../../../utils/roomError';
 import { participantDisplayName } from '../../Participants/participantData';
 import { useWriteParticipantMetaData } from '../../Participants/participantMetaData';
 import { EDU_TROPHY_EVENT_ID, parseCustomEnvelope, sendProtocolMessage } from '../../Chat/customMessage';
@@ -31,12 +30,12 @@ import silentUnlockUrl from './assets/silent-unlock.wav';
  */
 
 /** Trophy count key inside `RoomParticipant.metaData`. */
-export const ROSTER_TROPHY_KEY = 'trophy';
+const ROSTER_TROPHY_KEY = 'trophy';
 
 /** One award celebration; the fx overlay removes itself after this. */
-export const TROPHY_FX_DURATION_MS = 3000;
+const TROPHY_FX_DURATION_MS = 3000;
 
-export interface TrophyFxItem {
+interface TrophyFxItem {
   seq: number;
   userId: string;
   name: string;
@@ -115,7 +114,7 @@ function playAwardChime(): void {
 }
 
 /** Read-only queue consumed by the Trophy celebration component. */
-export function useTrophyFxQueue(): TrophyFxItem[] {
+export function useTrophyFxQueue(): readonly TrophyFxItem[] {
   return useSyncExternalStore(subscribeFx, getFxQueue, getFxQueue);
 }
 
@@ -219,7 +218,12 @@ export function useSendTrophy() {
     const previous = sendQueues.get(userId) ?? Promise.resolve();
     const run = previous.then(async () => {
       const count = readSettledCount(userId) + 1;
-      await writeParticipantMetaData(userId, { [ROSTER_TROPHY_KEY]: String(count) });
+      if (!await writeParticipantMetaData(userId, { [ROSTER_TROPHY_KEY]: String(count) }, 'Education.Roster.TrophyFailure')) {
+        // A failed write never became an award; release the gap so the retry
+        // the failure toast asks for is not swallowed by the throttle.
+        lastAwardAt.delete(userId);
+        return;
+      }
       // The awarder is told here. Everyone else is told from the live message,
       // so a failed send still leaves the awarder with this toast.
       TUIToast.info(t('Education.Toast.Trophy', { name: participantDisplayName(participant) }));
@@ -234,12 +238,6 @@ export function useSendTrophy() {
         console.warn('[EduTools] trophy celebration message failed');
       });
       await waitForCountLanding(userId, count);
-    }).catch((error) => {
-      console.error('[EduTools] trophy write failed:', error);
-      toastRoomError(error, { fallback: 'Education.Roster.TrophyFailure' });
-      // A failed write never became an award; release the gap so the retry
-      // the failure toast asks for is not swallowed by the throttle.
-      lastAwardAt.delete(userId);
     });
     sendQueues.set(userId, run);
     void run.then(() => {

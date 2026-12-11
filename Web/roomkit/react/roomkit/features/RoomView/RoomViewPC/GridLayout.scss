@@ -35,6 +35,8 @@
 .grid-layout-tile {
   position: relative;
   flex: 0 0 auto;
+  width: var(--grid-layout-tile-width);
+  height: var(--grid-layout-tile-height);
   background: var(--room-view-tile-bg);
   border-radius: var(--rk-radius-lg);
 }
@@ -44,10 +46,6 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
-}
-
-.grid-layout-video.is-hidden {
-  opacity: 0;
 }
 
 .grid-layout-pager {

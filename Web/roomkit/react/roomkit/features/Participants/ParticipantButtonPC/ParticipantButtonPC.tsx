@@ -18,7 +18,7 @@ export function ParticipantButtonPC(props: ParticipantButtonPCProps) {
   const { t } = useI18n();
 
   const { refreshParticipants } = useParticipantAutoLoad();
-  const { count } = useParticipantCount();
+  const { count, countLabel } = useParticipantCount();
 
   /** The room watch can miss the first empty load if the engine is not ready yet. */
   function handleClick() {
@@ -34,11 +34,8 @@ export function ParticipantButtonPC(props: ParticipantButtonPCProps) {
       icon={IconMembers}
       active={active}
       onClick={handleClick}
-      iconSlot={(
-        <>
-          <IconMembers size={22} />
-          <span className="participant-button-badge">{count}</span>
-        </>
+      badgeSlot={count > 0 && (
+        <span className="participant-button-badge" aria-hidden="true">{countLabel}</span>
       )}
     />
   );

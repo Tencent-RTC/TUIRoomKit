@@ -1,0 +1,32 @@
+.share-pip-window {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 13;
+  width: 112px;
+  aspect-ratio: 9 / 16;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background: var(--room-view-tile-bg);
+  isolation: isolate;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.share-pip-window:active {
+  cursor: grabbing;
+}
+
+.share-pip-window.is-snapping {
+  transition: left 220ms var(--rk-ease), top 220ms var(--rk-ease);
+}
+
+/* The speaking ring and the camera-off mask inherit their corners from the view.
+   Vue targets the participant view root; the React view's class is hashed, so the
+   video wrapper inside the window carries the inherited radius instead. */
+.share-pip-window-video {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}

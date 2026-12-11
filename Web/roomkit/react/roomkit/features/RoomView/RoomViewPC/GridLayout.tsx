@@ -7,8 +7,8 @@ import {
 } from 'tuikit-atomicx-react/room';
 import { IconChevron } from '../../../base/icons';
 import { useI18n } from '../../../i18n';
-import { isCameraOff, useParticipantStreams } from '../useParticipantStreams';
-import { useStreamItemDimensions } from './useStreamItemDimensions';
+import { fitTileSize } from '../layoutRules';
+import { useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo, TileSlotScope } from '../useParticipantStreams';
 import './GridLayout.scss';
 
@@ -19,10 +19,11 @@ export interface GridLayoutProps {
   style?: CSSProperties;
 }
 
-const maxColumn = 3;
-const maxRow = 3;
-const maxCountEveryPage = maxColumn * maxRow;
-const gap = 8;
+const MAX_COLUMN = 3;
+const MAX_ROW = 3;
+const PAGE_SIZE = MAX_COLUMN * MAX_ROW;
+const GAP = 8;
+const TILE_RATIO = 16 / 9;
 
 export function GridLayout({
   onStreamDoubleClick,
@@ -34,94 +35,64 @@ export function GridLayout({
   const { participantStreamList } = useParticipantStreams();
 
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
-
-  const gridStreamInfoList = participantStreamList;
-
-  const totalPageNumber = Math.max(1, Math.ceil(gridStreamInfoList.length / maxCountEveryPage));
-
-  const currentPageStreamInfoList = gridStreamInfoList.slice(
-    currentPageIndex * maxCountEveryPage,
-    (currentPageIndex + 1) * maxCountEveryPage,
+  const pageCount = Math.max(1, Math.ceil(participantStreamList.length / PAGE_SIZE));
+  const isPaged = pageCount > 1;
+  const currentPageStreamList = participantStreamList.slice(
+    currentPageIndex * PAGE_SIZE,
+    (currentPageIndex + 1) * PAGE_SIZE,
   );
 
-  const gridColumns = (() => {
-    const count = Math.min(gridStreamInfoList.length, maxCountEveryPage);
-    if (count <= 0) {
-      return 1;
-    }
-    return Math.min(Math.ceil(Math.sqrt(count)), maxColumn);
-  })();
+  /** A page that empties out moves the viewer back to the last page left. */
+  useEffect(() => {
+    setCurrentPageIndex(index => Math.min(index, pageCount - 1));
+  }, [pageCount]);
 
-  const gridRows = (() => {
-    const count = Math.min(gridStreamInfoList.length, maxCountEveryPage);
-    if (count <= 0) {
-      return 1;
-    }
-    return Math.min(Math.ceil(count / gridColumns), maxRow);
-  })();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [bodySize, setBodySize] = useState({ width: 0, height: 0 });
 
-  const streamListContainerRef = useRef<HTMLDivElement>(null);
-  const { itemStyle: streamItemStyle } = useStreamItemDimensions({
-    containerRef: streamListContainerRef,
-    columns: gridColumns,
-    rows: gridRows,
-    itemCount: currentPageStreamInfoList.length,
-    gap,
-    aspectRatio: 16 / 9,
-    watchDependencies: [
-      gridColumns,
-      gridRows,
-      currentPageStreamInfoList.length,
-    ],
-  });
+  useEffect(() => {
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      setBodySize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    resizeObserver.observe(bodyRef.current as HTMLElement);
+    return () => resizeObserver.disconnect();
+  }, []);
 
-  const streamListContentStyle: CSSProperties = (() => {
-    const { width, height } = streamItemStyle;
-    if (!width || !height) {
+  /** The grid is sized to its tiles, so a short last row can center. */
+  const contentStyle = ((): CSSProperties => {
+    const count = Math.max(1, Math.min(participantStreamList.length, PAGE_SIZE));
+    const columns = Math.min(Math.ceil(Math.sqrt(count)), MAX_COLUMN);
+    const rows = Math.min(Math.ceil(count / columns), MAX_ROW);
+    const { width: tileWidth, height: tileHeight } = fitTileSize(
+      bodySize.width, bodySize.height, columns, rows, GAP, TILE_RATIO,
+    );
+    if (!tileWidth) {
       return {};
     }
     return {
-      width: `${Math.ceil(parseInt(width, 10) * gridColumns + (gridColumns - 1) * gap)}px`,
-      height: `${Math.ceil(parseInt(height, 10) * gridRows + (gridRows - 1) * gap)}px`,
-    };
+      '--grid-layout-tile-width': `${tileWidth}px`,
+      '--grid-layout-tile-height': `${tileHeight}px`,
+      'width': `${tileWidth * columns + (columns - 1) * GAP}px`,
+      'height': `${tileHeight * rows + (rows - 1) * GAP}px`,
+    } as CSSProperties;
   })();
-
-  const isFirstLengthWatchRef = useRef(true);
-  const streamCount = gridStreamInfoList.length;
-  useEffect(() => {
-    if (isFirstLengthWatchRef.current) {
-      isFirstLengthWatchRef.current = false;
-      return;
-    }
-    const lastPage = Math.max(0, Math.ceil(streamCount / maxCountEveryPage) - 1);
-    setCurrentPageIndex(index => (index > lastPage ? lastPage : index));
-  }, [streamCount]);
-
-  const showTurnPageControl = totalPageNumber > 1;
-  const showTurnPageLeftArrow = currentPageIndex > 0;
-  const showTurnPageRightArrow = currentPageIndex < totalPageNumber - 1;
 
   return (
     <div className={['grid-layout', className].filter(Boolean).join(' ')} style={style}>
-      <div
-        ref={streamListContainerRef}
-        className="grid-layout-body"
-      >
+      <div ref={bodyRef} className="grid-layout-body">
         <div
-          className={['grid-layout-content', showTurnPageControl ? '' : 'is-center-last'].filter(Boolean).join(' ')}
-          style={streamListContentStyle}
+          className={['grid-layout-content', isPaged ? '' : 'is-center-last'].filter(Boolean).join(' ')}
+          style={contentStyle}
         >
-          {currentPageStreamInfoList.map(streamInfo => (
+          {currentPageStreamList.map(streamInfo => (
             <div
               key={`${streamInfo.participant.userId}_${streamInfo.streamType}`}
               className="grid-layout-tile"
-              style={streamItemStyle}
               onDoubleClick={() => onStreamDoubleClick?.(streamInfo)}
             >
               <div
                 className={[
                   'grid-layout-video',
-                  isCameraOff(streamInfo) && 'is-hidden',
                   streamInfo.streamType === VideoStreamType.Screen && 'is-screen',
                 ].filter(Boolean).join(' ')}
               >
@@ -130,20 +101,24 @@ export function GridLayout({
                   streamType={streamInfo.streamType}
                   fillMode={FillMode.Fit}
                   lazyLoad={streamInfo.streamType === VideoStreamType.Screen ? { enable: false } : undefined}
+                  renderParticipantView={({ isStreamStopped }) => participantViewUISlot?.({
+                    ...streamInfo,
+                    tileRole: 'thumb',
+                    isStreamStopped,
+                  })}
                 />
               </div>
-              {participantViewUISlot?.({ ...streamInfo, tileRole: 'thumb' })}
             </div>
           ))}
         </div>
 
-        {showTurnPageControl && (
+        {isPaged && (
           <div className="grid-layout-pager">
             <button
               className="grid-layout-page-btn"
               type="button"
               aria-label={t('RoomView.PrevPage')}
-              disabled={!showTurnPageLeftArrow}
+              disabled={currentPageIndex <= 0}
               onClick={() => setCurrentPageIndex(index => index - 1)}
             >
               <IconChevron className="grid-layout-page-icon is-prev" size={14} />
@@ -152,7 +127,7 @@ export function GridLayout({
               className="grid-layout-page-btn"
               type="button"
               aria-label={t('RoomView.NextPage')}
-              disabled={!showTurnPageRightArrow}
+              disabled={currentPageIndex >= pageCount - 1}
               onClick={() => setCurrentPageIndex(index => index + 1)}
             >
               <IconChevron className="grid-layout-page-icon is-next" size={14} />
@@ -160,11 +135,11 @@ export function GridLayout({
           </div>
         )}
       </div>
-      {showTurnPageControl && (
+      {isPaged && (
         <div className="grid-layout-page-ind">
           {currentPageIndex + 1}
           {' / '}
-          {totalPageNumber}
+          {pageCount}
         </div>
       )}
     </div>

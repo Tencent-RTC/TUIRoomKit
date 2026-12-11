@@ -1,182 +1,114 @@
-import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { IconChevron } from '../../icons';
-import { TUIButton } from '../Button';
-import { TUIPopover } from '../Popover';
-import { calendarCells, canShiftMonth, isDateInRange, toDateKey } from './calendar';
+import { DatePickerMonth } from './DatePickerMonth';
+import { DatePickerWeek } from './DatePickerWeek';
 import './index.scss';
 
-const DEFAULT_WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
 export interface TUIDatePickerProps {
+  /**
+   * `popover` — trigger plus a dropdown month grid.
+   * `card` — always-visible month board.
+   * `week` — seven-day strip. Pass `weekStart` to own the window.
+   */
+  mode?: 'popover' | 'card' | 'week';
   /** `YYYY-MM-DD` in local time. */
   modelValue: string;
   min?: string;
   max?: string;
-  /** Raises `min` to the current day, re-read every time the panel opens. */
+  /** Raises `min` to the current day, re-read every time the dropdown opens. */
   disablePast?: boolean;
   disabled?: boolean;
-  /** Seven labels, Sunday first. */
+  /** Seven labels, Sunday first. Week chips use the label for that weekday. */
   weekdays?: string[];
+  /**
+   * Arrow labels. Month names in popover and card; pass week names in week mode.
+   */
   prevMonthLabel?: string;
   nextMonthLabel?: string;
   formatMonth?: (year: number, month: number) => string;
+  /** First day of the week strip. Controlled when set; otherwise the Sunday of `modelValue`. */
+  weekStart?: string;
+  /** Date keys that show a mark under the day (`mode="card"` or `mode="week"`). */
+  markedDays?: ReadonlySet<string> | readonly string[];
+  /** Shows the today chip in card and week mode. */
+  showToday?: boolean;
+  todayLabel?: string;
   onUpdateModelValue?: (value: string) => void;
   onChange?: (value: string) => void;
-  /** Anchor content; a function receives the panel open state. */
+  /** Week arrow moves the strip by one week. The month board turns its own page. */
+  onShift?: (delta: number) => void;
+  onUpdateWeekStart?: (value: string) => void;
+  onToday?: () => void;
+  /** Popover anchor. A function receives the panel open state. */
   children?: ReactNode | ((scope: { open: boolean }) => ReactNode);
 }
 
-export function TUIDatePicker(props: TUIDatePickerProps) {
-  const {
-    modelValue,
-    min,
-    max,
-    disablePast = false,
-    disabled = false,
-    weekdays = DEFAULT_WEEKDAYS,
-    prevMonthLabel = 'Previous month',
-    nextMonthLabel = 'Next month',
-    formatMonth,
-    onUpdateModelValue,
-    onChange,
-    children,
-  } = props;
-
-  const [isOpen, setOpen] = useState(false);
-  const [today, setToday] = useState(() => toDateKey(new Date()));
-  const [view, setView] = useState({ year: 0, month: 0 });
-
-  /** Raises `min` to the given day when `disablePast` is set. */
-  function resolveMinDate(todayKey: string): string | undefined {
-    if (!disablePast) return min;
-    return min && min > todayKey ? min : todayKey;
+export function TUIDatePicker({
+  mode = 'popover',
+  modelValue,
+  min,
+  max,
+  disablePast,
+  disabled,
+  weekdays,
+  prevMonthLabel,
+  nextMonthLabel,
+  formatMonth,
+  weekStart,
+  markedDays,
+  showToday,
+  todayLabel,
+  onUpdateModelValue,
+  onChange,
+  onShift,
+  onUpdateWeekStart,
+  onToday,
+  children,
+}: TUIDatePickerProps) {
+  if (mode === 'week') {
+    return (
+      <DatePickerWeek
+        modelValue={modelValue}
+        min={min}
+        max={max}
+        disablePast={disablePast}
+        weekdays={weekdays}
+        prevMonthLabel={prevMonthLabel}
+        nextMonthLabel={nextMonthLabel}
+        formatMonth={formatMonth}
+        weekStart={weekStart}
+        markedDays={markedDays}
+        showToday={showToday}
+        todayLabel={todayLabel}
+        onUpdateModelValue={onUpdateModelValue}
+        onChange={onChange}
+        onShift={onShift}
+        onUpdateWeekStart={onUpdateWeekStart}
+        onToday={onToday}
+      />
+    );
   }
-
-  const minDate = resolveMinDate(today);
-  const cells = calendarCells(view.year, view.month);
-  const canPrevMonth = canShiftMonth(view.year, view.month, -1, minDate, max);
-  const canNextMonth = canShiftMonth(view.year, view.month, 1, minDate, max);
-  const monthTitle = formatMonth
-    ? formatMonth(view.year, view.month)
-    : new Date(view.year, view.month - 1, 1).toLocaleDateString(undefined, {
-      month: 'long',
-      year: 'numeric',
-    });
-
-  function isSelectable(iso: string): boolean {
-    return isDateInRange(iso, minDate, max);
-  }
-
-  /** Shows the selected month, or the first selectable one when the value is out of range. */
-  function syncView(todayKey: string = today) {
-    const effectiveMin = resolveMinDate(todayKey);
-    const anchor = modelValue && isDateInRange(modelValue, effectiveMin, max)
-      ? modelValue
-      : effectiveMin ?? todayKey;
-    const [year, month] = anchor.split('-').map(Number);
-    setView({ year, month });
-  }
-
-  useEffect(() => {
-    syncView();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modelValue]);
-
-  function setOpenState(open: boolean) {
-    setOpen(open);
-    if (open) {
-      const nextToday = toDateKey(new Date());
-      setToday(nextToday);
-      syncView(nextToday);
-    }
-  }
-
-  function shiftMonth(offset: number) {
-    if (!canShiftMonth(view.year, view.month, offset, minDate, max)) return;
-    const cursor = new Date(view.year, view.month - 1 + offset, 1);
-    setView({ year: cursor.getFullYear(), month: cursor.getMonth() + 1 });
-  }
-
-  function pick(iso: string) {
-    if (!isSelectable(iso)) return;
-    onUpdateModelValue?.(iso);
-    onChange?.(iso);
-    setOpen(false);
-  }
-
-  const anchor = typeof children === 'function' ? children({ open: isOpen }) : children;
 
   return (
-    <div className="rk-date-picker">
-      <TUIPopover
-        open={isOpen}
-        placement="bottom-start"
-        offset={4}
-        padded={false}
-        disabled={disabled}
-        onUpdateOpen={setOpenState}
-        contentSlot={(
-          <div className="rk-date-picker-panel">
-            <div className="rk-date-picker-head">
-              <TUIButton
-                className="rk-date-picker-nav"
-                variant="ghost"
-                size="sm"
-                aria-label={prevMonthLabel}
-                disabled={!canPrevMonth}
-                onClick={() => shiftMonth(-1)}
-              >
-                <IconChevron
-                  className="rk-date-picker-prev"
-                  size={14}
-                />
-              </TUIButton>
-              <div className="rk-date-picker-title">
-                {monthTitle}
-              </div>
-              <TUIButton
-                className="rk-date-picker-nav"
-                variant="ghost"
-                size="sm"
-                aria-label={nextMonthLabel}
-                disabled={!canNextMonth}
-                onClick={() => shiftMonth(1)}
-              >
-                <IconChevron
-                  className="rk-date-picker-next"
-                  size={14}
-                />
-              </TUIButton>
-            </div>
-            <div className="rk-date-picker-week">
-              {weekdays.map((label, index) => (
-                <span key={index}>{label}</span>
-              ))}
-            </div>
-            <div className="rk-date-picker-grid">
-              {cells.map(cell => (
-                <div
-                  key={cell.iso}
-                  className={[
-                    'rk-date-picker-day',
-                    cell.muted ? 'is-muted' : '',
-                    !isSelectable(cell.iso) ? 'is-disabled' : '',
-                    cell.iso === today ? 'is-today' : '',
-                    cell.iso === modelValue ? 'is-active' : '',
-                  ].filter(Boolean).join(' ')}
-                  onClick={() => pick(cell.iso)}
-                >
-                  {cell.day}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      >
-        {anchor}
-      </TUIPopover>
-    </div>
+    <DatePickerMonth
+      popover={mode !== 'card'}
+      disabled={disabled}
+      modelValue={modelValue}
+      min={min}
+      max={max}
+      disablePast={disablePast}
+      weekdays={weekdays}
+      prevMonthLabel={prevMonthLabel}
+      nextMonthLabel={nextMonthLabel}
+      formatMonth={formatMonth}
+      markedDays={markedDays}
+      showToday={showToday}
+      todayLabel={todayLabel}
+      onUpdateModelValue={onUpdateModelValue}
+      onChange={onChange}
+      onToday={onToday}
+    >
+      {children}
+    </DatePickerMonth>
   );
 }
 

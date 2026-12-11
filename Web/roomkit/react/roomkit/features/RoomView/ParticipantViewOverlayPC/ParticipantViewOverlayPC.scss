@@ -56,7 +56,6 @@
   }
 }
 
-/* Camera-off mask — matches design tile: soft gray fill + centered avatar */
 .participant-view-overlay-mask {
   position: absolute;
   inset: 0;
@@ -65,12 +64,8 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: color-mix(in srgb, var(--rk-brand) 1.6%, #f8f7f9);
+  background: var(--room-view-tile-bg);
   border-radius: inherit;
-}
-
-.rk-root[data-rk-theme='dark'] .participant-view-overlay-mask {
-  background: color-mix(in srgb, var(--rk-brand) 2%, #141414);
 }
 
 .participant-view-overlay-avatar {
@@ -96,7 +91,8 @@
   object-fit: cover;
 }
 
-/* Matches design .pip-badge on the floating window, not the large share-stage chip. */
+/* Same height and color as the annotation button on the opposite corner. The mini window
+   shrinks it to its own scale. */
 .participant-view-overlay-share-badge {
   position: absolute;
   top: 8px;
@@ -106,16 +102,16 @@
   gap: 4px;
   align-items: center;
   max-width: calc(100% - 16px);
-  padding: 4px 9px;
-  font-size: var(--rk-fs-xs);
+  height: 28px;
+  padding: 0 12px 0 10px;
+  font-size: var(--rk-fs-sm);
   font-weight: 600;
-  color: #fff;
+  line-height: 1;
+  color: var(--rk-on-accent, #fff);
   white-space: nowrap;
   pointer-events: none;
-  background: rgba(77, 124, 255, 0.92);
-  backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--rk-brand) 92%, transparent);
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(77, 124, 255, 0.35);
 }
 
 .participant-view-overlay-share-badge span {
@@ -124,7 +120,10 @@
   text-overflow: ellipsis;
 }
 
+/* Sized here rather than by prop, so the mini window can shrink it with the badge. */
 .participant-view-overlay-share-badge .rk-icon {
+  --rk-icon-size: 16px;
+
   flex: none;
 }
 
@@ -268,21 +267,21 @@
   background: color-mix(in srgb, var(--rk-text-primary) 10%, var(--rk-bg-surface));
 }
 
-.participant-view-overlay-role-owner {
+.participant-view-overlay-role.is-owner {
   color: color-mix(in srgb, var(--rk-brand) 78%, #000);
   background: color-mix(in srgb, var(--rk-brand) 20%, var(--rk-bg-surface));
 }
 
-.participant-view-overlay-role-admin {
+.participant-view-overlay-role.is-admin {
   color: color-mix(in srgb, var(--rk-warning) 58%, #000);
   background: color-mix(in srgb, var(--rk-warning) 20%, var(--rk-bg-surface));
 }
 
-.rk-root[data-rk-theme='dark'] .participant-view-overlay-role-owner {
+.rk-root[data-rk-theme='dark'] .participant-view-overlay-role.is-owner {
   color: color-mix(in srgb, var(--rk-brand) 70%, #fff);
 }
 
-.rk-root[data-rk-theme='dark'] .participant-view-overlay-role-admin {
+.rk-root[data-rk-theme='dark'] .participant-view-overlay-role.is-admin {
   color: var(--rk-warning);
 }
 

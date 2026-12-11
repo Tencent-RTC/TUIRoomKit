@@ -4,7 +4,7 @@ import {
   RoomParticipantView,
   VideoStreamType,
 } from 'tuikit-atomicx-react/room';
-import { isCameraOff, useParticipantStreams } from '../useParticipantStreams';
+import { useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo, TileSlotScope } from '../useParticipantStreams';
 import './SingleLayout.scss';
 
@@ -34,7 +34,6 @@ export function SingleLayout({
           <div
             className={[
               'single-layout-video',
-              isCameraOff(stream) && 'is-hidden',
               isScreen && 'is-screen',
             ].filter(Boolean).join(' ')}
           >
@@ -43,13 +42,13 @@ export function SingleLayout({
               streamType={stream.streamType}
               fillMode={isScreen ? FillMode.Fit : FillMode.Fill}
               lazyLoad={{ enable: false }}
+              renderParticipantView={({ isStreamStopped }) => participantViewUISlot?.({
+                ...stream,
+                tileRole: 'stage',
+                isStreamStopped,
+              })}
             />
           </div>
-          {participantViewUISlot?.({
-            participant: stream.participant,
-            streamType: stream.streamType,
-            tileRole: 'stage',
-          })}
         </div>
       )}
     </div>

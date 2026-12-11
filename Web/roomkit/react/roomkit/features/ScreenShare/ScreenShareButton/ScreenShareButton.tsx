@@ -93,6 +93,9 @@ export function ScreenShareButton(props: ScreenShareButtonProps) {
       void startScreenShare();
       return;
     }
+    if (!ensureCanStart()) {
+      return;
+    }
     entries.find(entry => entry.command === command)?.run();
   }
 

@@ -43,6 +43,7 @@ export function TranscriptListMobile(props: TranscriptListMobileProps) {
         targetLanguage={targetLanguage}
         captionMode={captionDisplayMode}
         keyword={keyword}
+        mobile
       />
     </div>
   );

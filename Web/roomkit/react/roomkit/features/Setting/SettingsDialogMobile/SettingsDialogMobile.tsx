@@ -213,7 +213,7 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
                 <span className="settings-dialog-mobile-desc">{t('Settings.MirrorDesc')}</span>
               </div>
               <TUISwitch
-                size="lg"
+                size="h5"
                 modelValue={mirrorEnabled}
                 disabled={!isFrontCamera}
                 aria-label={t('Settings.Mirror')}

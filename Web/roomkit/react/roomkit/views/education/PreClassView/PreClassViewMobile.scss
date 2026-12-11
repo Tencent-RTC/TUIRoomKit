@@ -1,0 +1,637 @@
+.preclass-mobile-root {
+  --edu-safe-top: env(safe-area-inset-top);
+  --edu-safe-right: env(safe-area-inset-right);
+  --edu-safe-bottom: env(safe-area-inset-bottom);
+  --edu-safe-left: env(safe-area-inset-left);
+}
+
+.preclass-mobile-root,
+.preclass-mobile-root .rk-root-slot {
+  width: 100%;
+  height: 100%;
+}
+
+.preclass-mobile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--rk-text-primary);
+
+  /* Same gradient + glass look as the PC lobby; cards nearly fill the phone, so no shadow. */
+  background:
+    radial-gradient(420px 320px at 0% -6%, color-mix(in srgb, var(--rk-brand) 11%, transparent), transparent 62%),
+    radial-gradient(380px 300px at 106% 104%, color-mix(in srgb, #ba68c8 9%, transparent), transparent 60%),
+    var(--rk-bg-page);
+  container: preclass / size;
+}
+
+.preclass-mobile-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.preclass-mobile-bar {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  height: calc(56px + var(--edu-safe-top));
+  padding: var(--edu-safe-top) calc(16px + var(--edu-safe-right)) 0 calc(16px + var(--edu-safe-left));
+}
+
+.preclass-mobile-brand {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.preclass-mobile-mark {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.preclass-mobile-brand-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-mobile-brand-name em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--rk-brand);
+}
+
+.preclass-mobile-role {
+  flex: none;
+}
+
+.preclass-mobile-user {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.preclass-mobile-user[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px var(--rk-brand);
+}
+
+.preclass-mobile-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px calc(16px + var(--edu-safe-right)) 0 calc(16px + var(--edu-safe-left));
+  overflow: hidden;
+}
+
+/* One transparent panel: the date picker above, the day's cards below. */
+.preclass-mobile-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.preclass-mobile-top {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Portrait shows the week strip; the container query below swaps in the month
+   board. Keeping both mounted makes the landscape layout CSS-only. */
+.preclass-mobile-date.is-month {
+  display: none;
+}
+
+.preclass-mobile-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.preclass-mobile-cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 2px 0 calc(20px + var(--edu-safe-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.preclass-mobile-cards::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* The H5 card is the PC course card with tighter foot buttons. */
+.preclass-mobile-cards .preclass-course {
+  --pre-fill: color-mix(in srgb, var(--rk-text-primary) 5%, transparent);
+  --pre-fill-hover: color-mix(in srgb, var(--rk-text-primary) 9%, transparent);
+}
+
+.preclass-mobile-cards .preclass-course:active {
+  opacity: 0.92;
+}
+
+.preclass-mobile-cards .preclass-course-foot {
+  gap: 8px;
+}
+
+.preclass-mobile-cards .rk-btn.preclass-course-op {
+  padding: 0 12px;
+}
+
+.preclass-mobile-empty,
+.preclass-mobile-member-empty {
+  margin: 0;
+  font-size: var(--rk-fs-md);
+  line-height: 20px;
+  color: var(--rk-text-tertiary);
+  text-align: center;
+}
+
+.preclass-mobile-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  padding: 28px 8px;
+}
+
+/* The design's day-empty card: art, title, hint, and back-to-today. */
+.preclass-mobile-empty.is-day {
+  flex: 1;
+  gap: 0;
+  min-height: 220px;
+  padding: 28px 20px;
+  margin: 2px 0 calc(16px + var(--edu-safe-bottom));
+  background:
+    radial-gradient(90% 50% at 50% 0%, color-mix(in srgb, var(--rk-brand) 8%, transparent), transparent 72%),
+    radial-gradient(70% 40% at 100% 100%, color-mix(in srgb, var(--rk-brand) 7%, transparent), transparent 70%),
+    color-mix(in srgb, var(--rk-text-primary) 4%, transparent);
+  border-radius: 16px;
+}
+
+.preclass-mobile-empty-art {
+  width: 200px;
+  height: 150px;
+}
+
+.preclass-mobile-empty-title {
+  margin-top: 16px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--rk-text-primary);
+}
+
+.preclass-mobile-empty-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-mobile-empty-btn {
+  height: 36px;
+  padding: 0 20px;
+  margin-top: 20px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--rk-text-primary);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rk-text-primary) 8%, transparent);
+  border: 0;
+  border-radius: 10px;
+}
+
+.preclass-mobile-empty-btn:active {
+  background: color-mix(in srgb, var(--rk-text-primary) 12%, transparent);
+}
+
+.preclass-mobile-member-empty {
+  padding: 16px 0;
+}
+
+.preclass-mobile-detail {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  pointer-events: none;
+  visibility: hidden;
+  background: var(--rk-bg-page);
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s 0.32s;
+  transform: translateX(100%);
+}
+
+.preclass-mobile-detail[data-screen='detail'],
+.preclass-mobile-detail[data-screen='members'] {
+  pointer-events: auto;
+  visibility: visible;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s;
+  transform: none;
+}
+
+.preclass-mobile-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--rk-bg-page);
+}
+
+.preclass-mobile-page[data-page='members'] {
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateX(100%);
+}
+
+.preclass-mobile-detail[data-screen='members'] .preclass-mobile-page[data-page='members'] {
+  transform: none;
+}
+
+.preclass-mobile-nav {
+  display: grid;
+  flex: none;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  height: calc(52px + var(--edu-safe-top));
+  padding: var(--edu-safe-top) calc(6px + var(--edu-safe-right)) 0 calc(6px + var(--edu-safe-left));
+}
+
+.preclass-mobile-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--rk-text-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.preclass-mobile-back svg {
+  transform: rotate(180deg);
+}
+
+.preclass-mobile-nav-title {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-mobile-sheet {
+  flex: 1;
+  min-height: 0;
+  padding: 12px calc(16px + var(--edu-safe-right)) calc(16px + var(--edu-safe-bottom)) calc(16px + var(--edu-safe-left));
+  overflow: auto;
+}
+
+.preclass-mobile-block {
+  padding: 4px 16px;
+  margin: 0 0 12px;
+  background: var(--rk-bg-surface);
+  border-radius: 12px;
+}
+
+.preclass-mobile-line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+
+button.preclass-mobile-line {
+  cursor: pointer;
+}
+
+button.preclass-mobile-line:disabled {
+  cursor: default;
+}
+
+.preclass-mobile-line > span {
+  flex: none;
+  width: 80px;
+  font-size: var(--rk-fs-md);
+  color: var(--rk-text-primary);
+  white-space: nowrap;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- Kept with the detail sheet block; the chip strip above owns its own b rules. */
+.preclass-mobile-line > b {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  font-size: var(--rk-fs-md);
+  font-weight: 450;
+  color: var(--rk-text-secondary);
+}
+
+.preclass-mobile-line > b > span:not(.preclass-mobile-faces) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- Kept in its original order so the cascade stays unchanged. */
+.preclass-mobile-face,
+.preclass-mobile-member i,
+.preclass-mobile-faces i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--rk-avatar-fg, var(--rk-brand));
+  background: var(--rk-avatar-bg, color-mix(in srgb, var(--rk-brand) 18%, transparent));
+  border-radius: 999px;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- Kept in its original order so the cascade stays unchanged. */
+.preclass-mobile-face,
+.preclass-mobile-faces i {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+
+.preclass-mobile-faces {
+  display: flex;
+  flex: none;
+}
+
+.preclass-mobile-faces i {
+  margin-left: -6px;
+  box-shadow: 0 0 0 1.5px var(--rk-bg-surface);
+}
+
+.preclass-mobile-faces i:first-child {
+  margin-left: 0;
+}
+
+.preclass-mobile-chev {
+  flex: none;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-mobile-copy {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--rk-text-tertiary);
+  cursor: pointer;
+  background: var(--rk-bg-surface);
+  border: 0;
+  border-radius: 8px;
+  transition: transform 0.12s ease;
+}
+
+.preclass-mobile-copy:active {
+  transform: scale(0.88);
+}
+
+.preclass-mobile-copy.is-copied {
+  color: var(--rk-brand);
+}
+
+.preclass-mobile-foot {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  padding: 8px calc(16px + var(--edu-safe-right)) calc(20px + var(--edu-safe-bottom)) calc(16px + var(--edu-safe-left));
+}
+
+.preclass-mobile-go {
+  flex: 1;
+  height: 48px;
+  font: inherit;
+  font-size: var(--rk-fs-lg);
+  font-weight: 600;
+  color: var(--rk-text-on-brand, #fff);
+  cursor: pointer;
+  background: var(--rk-brand);
+  border: 0;
+  border-radius: 12px;
+}
+
+.preclass-mobile-go.is-secondary {
+  font-weight: 500;
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-surface);
+}
+
+.preclass-mobile-member {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 52px;
+  font-size: var(--rk-fs-md);
+  color: var(--rk-text-primary);
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- Kept in its original order so the cascade stays unchanged. */
+.preclass-mobile-member i {
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+
+.preclass-mobile-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.preclass-mobile-mask.is-open {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+.preclass-mobile-account {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--edu-safe-right) calc(16px + var(--edu-safe-bottom)) var(--edu-safe-left);
+  pointer-events: none;
+  background: var(--rk-bg-surface);
+  border-top: 1px solid var(--rk-border);
+  border-radius: 16px 16px 0 0;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(100%);
+}
+
+.preclass-mobile-account.is-open {
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.preclass-mobile-account.is-dragging {
+  touch-action: none;
+  transition: none;
+}
+
+.preclass-mobile-handle {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 4px;
+  touch-action: none;
+  cursor: grab;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- Kept in its original order so the cascade stays unchanged. */
+.preclass-mobile-handle i {
+  width: 36px;
+  height: 4px;
+  background: var(--rk-border);
+  border-radius: 2px;
+}
+
+.preclass-mobile-account-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 16px 12px;
+}
+
+.preclass-mobile-account-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--rk-fs-lg);
+  font-weight: 600;
+  color: var(--rk-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-mobile-account-uid {
+  margin: 0 16px 12px;
+}
+
+.preclass-mobile-logout {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  margin: 4px 16px 8px;
+  font: inherit;
+  font-size: var(--rk-fs-lg);
+  font-weight: 600;
+  color: var(--rk-danger);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rk-danger) 14%, transparent);
+  border: 0;
+  border-radius: 12px;
+}
+
+.preclass-mobile-logout:active {
+  background: color-mix(in srgb, var(--rk-danger) 22%, transparent);
+}
+
+/* iOS Chrome already keeps the page out of the notch gutters in landscape;
+   its env() side insets would double with ours. */
+.preclass-mobile[data-orient='landscape'][data-browser='ios-chrome'] {
+  --edu-safe-left: 0px;
+  --edu-safe-right: 0px;
+}
+
+@container preclass (min-aspect-ratio: 1) {
+  .preclass-mobile-bar {
+    height: calc(48px + var(--edu-safe-top));
+  }
+
+  .preclass-mobile-main .preclass-resume.is-h5 {
+    padding-block: 6px;
+    margin-top: 0;
+  }
+
+  .preclass-mobile-body {
+    padding-top: 0;
+  }
+
+  /* The old lobby preview rules (body row + 42% ready pane) are gone: the
+     panel itself owns the two-column landscape grid now. */
+  .preclass-mobile-date.is-week {
+    display: none;
+  }
+
+  .preclass-mobile-date.is-month {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .preclass-mobile-panel {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    column-gap: 24px;
+  }
+
+  .preclass-mobile-top {
+    max-height: 100%;
+    padding-bottom: 12px;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+}

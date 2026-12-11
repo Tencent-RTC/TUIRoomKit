@@ -55,6 +55,16 @@ export interface MediaPreference {
   preferCameraOn?: boolean;
 }
 
+export interface CoursewareItem {
+  coursewareId: string;
+  url: string;
+  name: string;
+  ext?: string;
+  size?: number;
+  totalPageCount?: number;
+  previewImageUrl?: string;
+}
+
 export interface RoomKitJoinOptions {
   roomId: string;
   container: RoomContainer;

@@ -12,6 +12,16 @@
 }
 
 /* One tree for both orientations; data-orient picks the body layout. */
+.edu-stage-empty-art {
+  width: min(200px, 36%);
+  height: auto;
+
+  svg {
+    width: 100%;
+    height: auto;
+  }
+}
+
 .education-mobile {
   position: relative;
   display: flex;
@@ -77,8 +87,10 @@
   transform: rotate(180deg);
 }
 
-/* Bottom-bar chips shrunk to the classroom topbar's 32px.
-   Glyphs use the secondary ink (views-edu .h5-av / .h5-orient), not the primary white. */
+.education-mobile-total {
+  display: none;
+}
+
 .education-mobile-topbar .toolbar-button-mobile {
   width: 32px;
   height: 32px;
@@ -315,6 +327,20 @@
     height: calc(40px + var(--edu-safe-top));
   }
 
+  .education-mobile-total {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--rk-text-secondary);
+  }
+
+  .education-mobile-total-dot {
+    color: color-mix(in srgb, var(--rk-text-secondary) 55%, transparent);
+  }
+
   .education-mobile-body {
     /* cq units read the ROOT container, which still holds the bar, so the 40px
        landscape bar and the body's vertical padding are subtracted by hand.
@@ -413,7 +439,19 @@
   background: var(--rk-bg-page);
 }
 
-.education-mobile-rail .edu-tile-mobile {
+/* A camera tile wrapping RoomParticipantView: 4:3 unless a slot sizes it. The video and the
+   camera-off mask clip themselves, so the tile does not, and the speaking halo can paint past its edge. */
+.education-mobile-tile {
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background: var(--rk-bg-camera-off);
+  border-radius: 8px;
+  container-type: size;
+}
+
+.education-mobile-rail .education-mobile-tile {
   flex: 1 1 0;
   width: auto;
   min-width: 0;
@@ -421,41 +459,35 @@
   border-radius: 8px;
 }
 
-/* Portrait small class always uses this grid, however many students are in.
-   Three 6px column gaps plus the 8px a 4:3 teacher needs to cover two
-   student rows and the row gap. fr cannot share a calc() with px here. */
+/* Teacher 4:3 spans two rows beside a 3 x 2 student grid. With content width A and gap g:
+   T + 3S + 3g = A and 3T/4 = 2 * 3S/4 + g, so S = (A - 13g/3) / 5 and T = 2S + 4g/3. */
 .education-mobile[data-mode='small'][data-orient='portrait'] .education-mobile-rail {
+  --rail-gap: 4px;
+
   display: grid;
   grid-template-rows: auto auto;
   grid-template-columns:
-    calc((100% - 26px) * 2 / 5 + 8px)
-    calc((100% - 26px) / 5)
-    calc((100% - 26px) / 5)
-    calc((100% - 26px) / 5);
-  align-items: start;
+    calc((100% - var(--rail-gap) * 13 / 3) * 2 / 5 + var(--rail-gap) * 4 / 3)
+    repeat(3, minmax(0, 1fr));
+  gap: var(--rail-gap);
+  align-items: stretch;
 }
 
-.education-mobile[data-mode='small'][data-orient='portrait'] .education-mobile-rail .edu-tile-mobile {
-  align-self: start;
-  width: auto;
+.education-mobile[data-mode='small'][data-orient='portrait'] .education-mobile-rail .education-mobile-tile {
+  width: 100%;
   height: auto;
   min-height: 0;
   aspect-ratio: 4 / 3;
+  border-radius: 6px;
 }
 
 .education-mobile[data-mode='small'][data-orient='portrait'] .education-mobile-rail .is-teacher {
   grid-row: 1 / span 2;
-}
+  height: 100%;
+  aspect-ratio: auto;
 
-/* Portrait seats are too small for the "on the way" line under the figure. */
-.education-mobile[data-mode='small'][data-orient='portrait'] .education-mobile-rail .edu-tile-mobile-wait-label {
-  display: none;
-}
-
-.education-mobile-rail .edu-tile-mobile.is-speaking {
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--rk-success) 32%, transparent),
-    0 0 18px color-mix(in srgb, var(--rk-success) 28%, transparent);
+  /* Row heights come from the student tiles only; the player's intrinsic size must not grow them. */
+  contain: size;
 }
 
 .education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-body {
@@ -465,10 +497,9 @@
 .education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-rail {
   justify-content: center;
   padding: 8px;
-  border-bottom: 1px solid var(--rk-border);
 }
 
-.education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-rail .edu-tile-mobile {
+.education-mobile[data-mode='small'][data-orient='landscape'] .education-mobile-rail .education-mobile-tile {
   flex: 0 0 calc((100% - 36px) / 7);
   width: calc((100% - 36px) / 7);
   aspect-ratio: 16 / 9;
@@ -503,4 +534,68 @@
   overflow: clip;
   background: var(--rk-bg-surface);
   border-radius: 8px;
+}
+
+.education-leave-card {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(280px, calc(100vw - 24px));
+  max-width: min(360px, calc(100vw - 24px));
+  padding: 14px 14px 12px;
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-surface);
+  border: 1px solid var(--rk-border);
+  border-radius: var(--rk-radius-lg);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.16);
+}
+
+.education-leave-card-title {
+  margin: 0 0 4px;
+  font-size: var(--rk-fs-lg);
+  font-weight: 590;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+
+.education-leave-card-body {
+  margin: 0 0 12px;
+  font-size: var(--rk-fs-sm);
+  line-height: 1.5;
+  color: var(--rk-text-secondary);
+}
+
+.education-leave-card-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.education-leave-card-actions > .rk-btn {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  font-size: var(--rk-fs-md);
+  font-weight: 400;
+  border: 0;
+  border-radius: 8px;
+}
+
+.education-leave-card-actions > .rk-btn-secondary {
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-text-primary) 8%, transparent);
+}
+
+.education-leave-card-actions > .rk-btn-secondary:hover {
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-text-primary) 12%, transparent);
+}
+
+/* TUIPopover portals the card; strip the float chrome so the card owns the surface. */
+.rk-float.rk-popover:has(> .education-leave-card) {
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }

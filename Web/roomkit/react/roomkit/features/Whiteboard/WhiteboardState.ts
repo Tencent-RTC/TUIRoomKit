@@ -16,8 +16,27 @@ type SdkSessionOptions = { userId?: string };
 type SdkStateEvent = {
   userId: string;
   type: string;
-  payload?: { reason?: string; available?: boolean } | boolean;
+  /** A boolean or `{ available }` for undo / redo; `{ reason }` for session lifecycle. */
+  payload?: { reason?: string; available?: boolean } | WhiteboardWindowState | boolean;
 };
+
+/** The plugin reports undo / redo availability as a boolean or `{ available }`. */
+function readHistoryAvailable(payload: SdkStateEvent['payload']): boolean {
+  if (typeof payload === 'boolean') {
+    return payload;
+  }
+  if (typeof payload !== 'object' || payload === null || !('available' in payload)) {
+    return false;
+  }
+  return payload.available === true;
+}
+
+function readEventReason(payload: SdkStateEvent['payload']): string | undefined {
+  if (typeof payload !== 'object' || payload === null || !('reason' in payload)) {
+    return undefined;
+  }
+  return payload.reason;
+}
 
 type SdkStateHandler = (event: SdkStateEvent) => void;
 
@@ -29,12 +48,18 @@ type SdkPlayStateEvent = {
 
 type SdkPlayStateHandler = (event: SdkPlayStateEvent) => void;
 
+type WhiteboardLimitConfig = {
+  maxWindows?: number;
+  enableEvictWindow?: boolean;
+};
+
 /** `backgroundColor` is also the composite's fill, so remote viewers see it too. */
 type WhiteboardOption = {
   /** Encoding of the published board stream; `bitrate` is in kbps. */
   profile?: { width: number; height: number; frameRate: number; bitrate: number };
   backgroundColor?: string;
   theme?: 'dark' | 'light';
+  config?: WhiteboardLimitConfig;
 };
 
 type AnnotationOption = Pick<WhiteboardOption, 'theme'>;
@@ -47,14 +72,53 @@ type WhiteboardToolOptions = {
   clearScope?: 'self' | 'all';
 };
 
+export type WhiteboardToolbarApps = {
+  board?: boolean;
+  image?: boolean;
+  video?: boolean;
+  pdf?: boolean;
+  ppt?: boolean;
+  snapshot?: boolean;
+};
+
+type WhiteboardWindowContent = {
+  type: 'image' | 'pdf' | 'ppt';
+  source: string | Blob;
+};
+
+export interface WhiteboardWindowState {
+  focused: string;
+  windows: Array<{
+    id: string;
+    pageIndex: number;
+    pageTotal: number;
+  }>;
+}
+
 /** The plugin update payload; `operation` is an imperative undo / redo / clear. */
 type WhiteboardPluginUpdate = {
   view?: HTMLElement;
-  ui?: { toolBar: { enable: boolean; placement?: 'auto' | 'left' | 'right' | 'top' | 'bottom' } };
+  ui?: {
+    toolBar: {
+      enable: boolean;
+      placement?: 'auto' | 'left' | 'right' | 'top' | 'bottom';
+      menus?: { apps?: WhiteboardToolbarApps };
+    };
+  };
   tool?: WhiteboardToolOptions;
   /** The plugin follows the browser language unless told otherwise. */
-  config?: { language: 'zh-CN' | 'en' };
+  config?: { language?: 'zh-CN' | 'en' } & WhiteboardLimitConfig;
   operation?: 'undo' | 'redo' | 'clear';
+  window?: {
+    add?: {
+      id?: string;
+      name?: string;
+      enablePageBar?: boolean;
+      provider?: WhiteboardWindowContent;
+    };
+    focus?: string;
+    remove?: string | true;
+  };
 };
 
 /**
@@ -85,11 +149,11 @@ type RoomEngineLike = {
  */
 type SessionKind = 'none' | 'board-host' | 'annotation-host' | 'annotation-guest';
 
-/* Left on PC: the stage tile's top-right corner holds the annotation toggle. */
+/* 'auto' rather than 'right': on PC the SDK then places it on the left, clear of the annotation toggle in the stage tile's top-right corner. */
 const TOOLBAR_PLACEMENT = 'auto';
 const DEFAULT_LINE_WIDTH = 8;
 /** Applied when the caller passes no `profile`; a caller profile replaces it whole. */
-const DEFAULT_BOARD_PROFILE = { width: 1920, height: 1080, frameRate: 15, bitrate: 5000 };
+const DEFAULT_BOARD_PROFILE = { width: 1920, height: 1080, frameRate: 15, bitrate: 3000 };
 
 const SDK_STATE_EVENTS = ['annotation-state-changed', 'whiteboard-state-changed'];
 const SDK_PLAY_STATE_EVENT = 'video-play-state-changed';
@@ -110,6 +174,23 @@ function requireTrtc(): SdkTrtc {
     throw new Error('[WhiteboardState] TRTC instance with the Whiteboard plugin is unavailable');
   }
   return trtc;
+}
+
+type BoardPlugin = {
+  emitWindowState?: () => void;
+};
+
+function boardPlugin(trtc: SdkTrtc): BoardPlugin | undefined {
+  return (trtc as SdkTrtc & { _plugins?: { get(name: string): BoardPlugin | undefined } })._plugins?.get('Whiteboard');
+}
+
+function replayBoardWindows(): void {
+  const trtc = findTrtc();
+  // startWhiteboard subscribes to the plugin only after start returns, so the
+  // restored window report has already been emitted.
+  if (trtc) {
+    boardPlugin(trtc)?.emitWindowState?.();
+  }
 }
 
 /** A board publishes behind the engine's back; holding the token keeps anyone else from sharing. */
@@ -137,6 +218,7 @@ interface WhiteboardSnapshot {
   playingSharerId: string;
   canUndo: boolean;
   canRedo: boolean;
+  windowState: WhiteboardWindowState | null;
 }
 
 let state: WhiteboardSnapshot = {
@@ -148,6 +230,7 @@ let state: WhiteboardSnapshot = {
   playingSharerId: '',
   canUndo: false,
   canRedo: false,
+  windowState: null,
 };
 const listeners = new Set<() => void>();
 
@@ -190,12 +273,27 @@ function releaseLocalShare(): void {
 
 function resetSession(): void {
   guestUserId = '';
-  patch({ sessionKind: 'none', viewReady: false, holdsLocalShare: false, canUndo: false, canRedo: false });
+  patch({
+    sessionKind: 'none',
+    viewReady: false,
+    holdsLocalShare: false,
+    canUndo: false,
+    canRedo: false,
+    windowState: null,
+  });
 }
 
-async function setBuiltinToolbar(enable: boolean): Promise<void> {
+async function setBuiltinToolbar(enable: boolean, apps?: WhiteboardToolbarApps): Promise<void> {
   await requireTrtc().updatePlugin('Whiteboard', enable
-    ? { ui: { toolBar: { enable: true, placement: TOOLBAR_PLACEMENT } } }
+    ? {
+      ui: {
+        toolBar: {
+          enable: true,
+          placement: TOOLBAR_PLACEMENT,
+          ...(apps ? { menus: { apps } } : {}),
+        },
+      },
+    }
     : { ui: { toolBar: { enable: false } }, tool: { name: 'pen' } });
 }
 
@@ -221,7 +319,12 @@ i18n.on('languageChanged', () => {
 });
 
 /** The SDK breaks on a start issued while a stop is still running, so a start waits for it. */
-async function runStart(kind: Exclude<SessionKind, 'none'>, start: (trtc: SdkTrtc) => Promise<void>, builtinToolbar = true): Promise<void> {
+async function runStart(
+  kind: Exclude<SessionKind, 'none'>,
+  start: (trtc: SdkTrtc) => Promise<void>,
+  builtinToolbar = true,
+  toolBarApps?: WhiteboardToolbarApps,
+): Promise<void> {
   if (stopPromise) {
     await stopPromise.catch(() => {});
   }
@@ -236,7 +339,7 @@ async function runStart(kind: Exclude<SessionKind, 'none'>, start: (trtc: SdkTrt
         await nextRender();
       }
       await start(requireTrtc());
-      await setBuiltinToolbar(builtinToolbar).catch((error: unknown) => {
+      await setBuiltinToolbar(builtinToolbar, toolBarApps).catch((error: unknown) => {
         console.warn('[WhiteboardState] enable toolbar failed:', error);
       });
       await requireTrtc().updatePlugin('Whiteboard', {
@@ -246,6 +349,13 @@ async function runStart(kind: Exclude<SessionKind, 'none'>, start: (trtc: SdkTrt
         console.warn('[WhiteboardState] set default line width and language failed:', error);
       });
       patch({ sessionKind: kind });
+      if (kind === 'board-host') {
+        try {
+          replayBoardWindows();
+        } catch (error) {
+          console.warn('[WhiteboardState] replay board windows failed:', error);
+        }
+      }
       if (!interactive) {
         await applyInteractive();
       }
@@ -272,11 +382,30 @@ function isCurrentSession(event: SdkStateEvent): boolean {
   return state.sessionKind === 'annotation-guest' ? event.userId === guestUserId : event.userId === '';
 }
 
+function isOwnBoardReport(event: SdkStateEvent): boolean {
+  return isCurrentSession(event) || (state.opening && event.userId === '');
+}
+
 const onSdkState: SdkStateHandler = (event) => {
-  const reason = typeof event.payload === 'object' ? event.payload?.reason : undefined;
-  const available = typeof event.payload === 'boolean' ? event.payload : event.payload?.available === true;
+  const reason = readEventReason(event.payload);
+  const available = readHistoryAvailable(event.payload);
   if (isCurrentSession(event) && event.type === 'undo-state') patch({ canUndo: available });
   if (isCurrentSession(event) && event.type === 'redo-state') patch({ canRedo: available });
+  if (isOwnBoardReport(event) && event.type === 'window-state' && typeof event.payload === 'object' && event.payload !== null && !Array.isArray(event.payload) && 'windows' in event.payload) {
+    const info = event.payload;
+    if (typeof info.focused === 'string' && Array.isArray(info.windows)) {
+      patch({
+        windowState: {
+          focused: info.focused,
+          windows: info.windows.map(window => ({
+            id: window.id,
+            pageIndex: window.pageIndex,
+            pageTotal: window.pageTotal,
+          })),
+        },
+      });
+    }
+  }
   // The SDK ends the session before the share stops playing, so a restart in between would bind
   // to the dying stream. Wait for the next share to play instead.
   if (event.type === 'unavailable' && reason === 'end' && event.userId === state.playingSharerId) {
@@ -357,7 +486,7 @@ function syncRoom(roomId: string | undefined): void {
     trtc?.on(SDK_PLAY_STATE_EVENT, onPlayState);
     boundTrtc = trtc;
   }
-  patch({ playingSharerId: '' });
+  patch({ playingSharerId: '', windowState: null });
   if (previousRoomId && !roomId) {
     interactive = true;
     patch({ opening: false });
@@ -387,12 +516,12 @@ const runInSlot = registerBoard({
  * the local user may take it, or while an annotation runs or any slot operation is in flight.
  * `opening` is not a guard here; it tells the view and the slot that the board is starting.
  */
-async function startWhiteboard(option?: WhiteboardOption & { builtinToolbar?: boolean }): Promise<void> {
+async function startWhiteboard(option?: WhiteboardOption & { builtinToolbar?: boolean; toolBarApps?: WhiteboardToolbarApps }): Promise<void> {
   const { holder, canShare } = readShareSlot();
   if (state.sessionKind !== 'none' || holder !== 'none' || !canShare) {
     return;
   }
-  const { builtinToolbar = true, profile = DEFAULT_BOARD_PROFILE, ...sdkOption } = option ?? {};
+  const { builtinToolbar = true, toolBarApps, profile = DEFAULT_BOARD_PROFILE, ...sdkOption } = option ?? {};
   await runInSlot(async () => {
     // The tile has to exist before the start returns, so the view can show a loading cover.
     patch({ opening: true, viewReady: false, holdsLocalShare: true });
@@ -406,9 +535,10 @@ async function startWhiteboard(option?: WhiteboardOption & { builtinToolbar?: bo
           await callRoomStore('roomStore.releaseScreenSharingToken').catch(() => {});
           throw error;
         }
-      }, builtinToolbar);
+      }, builtinToolbar, toolBarApps);
     } catch (error) {
       releaseLocalShare();
+      patch({ windowState: null });
       throw error;
     } finally {
       patch({ opening: false });
@@ -417,8 +547,8 @@ async function startWhiteboard(option?: WhiteboardOption & { builtinToolbar?: bo
 }
 
 /** Draws on the local screen share, or on the remote sharer's. */
-async function startAnnotation(options?: AnnotationOption & { builtinToolbar?: boolean }): Promise<void> {
-  const { builtinToolbar: toolbarFlag, ...annotationOption } = options ?? {};
+async function startAnnotation(options?: AnnotationOption & { builtinToolbar?: boolean; toolBarApps?: WhiteboardToolbarApps }): Promise<void> {
+  const { builtinToolbar: toolbarFlag, toolBarApps, ...annotationOption } = options ?? {};
   const builtinToolbar = toolbarFlag !== false;
   const option = Object.keys(annotationOption).length > 0 ? annotationOption : undefined;
   if (state.sessionKind !== 'none' || startPromise) {
@@ -426,7 +556,7 @@ async function startAnnotation(options?: AnnotationOption & { builtinToolbar?: b
   }
   const { holder } = readShareSlot();
   if (holder === 'local-screen') {
-    await runStart('annotation-host', trtc => trtc.startAnnotation(option ? { option } : undefined), builtinToolbar);
+    await runStart('annotation-host', trtc => trtc.startAnnotation(option ? { option } : undefined), builtinToolbar, toolBarApps);
     return;
   }
   const { sharerId } = room;
@@ -436,7 +566,7 @@ async function startAnnotation(options?: AnnotationOption & { builtinToolbar?: b
   await runStart('annotation-guest', async (trtc) => {
     await trtc.startAnnotation({ userId: sharerId, option });
     guestUserId = sharerId;
-  }, builtinToolbar);
+  }, builtinToolbar, toolBarApps);
 }
 
 async function stopAnnotation(): Promise<void> {
@@ -471,7 +601,7 @@ async function setInteractive(enable: boolean): Promise<void> {
 }
 
 /** Sends tool picks and undo / redo / clear to the current session; the custom classroom dock uses this. */
-async function updatePlugin(options: Pick<WhiteboardPluginUpdate, 'tool' | 'operation'>): Promise<void> {
+async function updatePlugin(options: Pick<WhiteboardPluginUpdate, 'tool' | 'operation' | 'window' | 'config'>): Promise<void> {
   await requireTrtc().updatePlugin('Whiteboard', options);
 }
 
@@ -539,6 +669,7 @@ export function useWhiteboardState() {
     /** A board or an annotation is starting or running. */
     isSessionActive: snapshot.opening || snapshot.annotationStarting || snapshot.sessionKind !== 'none',
     playingSharerId: snapshot.playingSharerId,
+    windowState: snapshot.windowState,
     startWhiteboard,
     stopWhiteboard,
     startAnnotation,

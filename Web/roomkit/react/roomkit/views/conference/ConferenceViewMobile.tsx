@@ -30,7 +30,7 @@ import {
   MicButtonMobile,
   ParticipantButtonMobile,
   ParticipantListMobile,
-  RoomChatMobile,
+  RoomChat,
   RoomViewMobile,
   SettingButtonMobile,
   SettingsDialogMobile,
@@ -83,7 +83,7 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
       return;
     }
     setPassword('');
-    setPasswordErrorKey(roomEntry.passwordChallenge === 'incorrect' ? 'RoomEntry.WrongPassword' : '');
+    setPasswordErrorKey(roomEntry.isPasswordIncorrect ? 'RoomEntry.WrongPassword' : '');
   }, [phase]);
 
   function onPasswordInput(value: string | number | null) {
@@ -238,7 +238,7 @@ export function ConferenceViewMobile(props: ConferenceViewMobileProps) {
                 }
               }}
             >
-              <RoomChatMobile className="conference-mobile-panel" isActive={activePanel === 'chat'} />
+              <RoomChat className="conference-mobile-panel" mobile isActive={activePanel === 'chat'} />
             </TUIPopup>
             <TUIPopup
               open={activePanel === 'participants'}

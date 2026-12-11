@@ -1,3 +1,5 @@
+@use '../../../base/theme/mixins' as *;
+
 .transcript-toolbar {
   box-sizing: border-box;
   display: flex;
@@ -58,16 +60,9 @@
 }
 
 .transcript-toolbar-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
+  @include icon-button(30px);
+
   color: var(--rk-text-secondary);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   border-radius: 8px;
 }
 
@@ -94,19 +89,20 @@
   background: transparent;
 }
 
-.transcript-toolbar-settings {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-}
-
-.rk-input.transcript-toolbar-search {
+.transcript-toolbar-search {
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
   height: 32px;
+
+  /* Without this the sm variant's 34px min-height wins over the 32px pill. */
+  min-height: 0;
   border-radius: var(--rk-radius-pill);
+}
+
+/* Matches the design's `.rk-cap-search input { font-size: var(--fs-md) }`. */
+.transcript-toolbar-search .rk-input-field {
+  font-size: var(--rk-fs-md);
 }
 
 .transcript-toolbar-mobile .transcript-toolbar-search .rk-input-field {

@@ -9,6 +9,7 @@ import {
 import { useI18n } from '../../../i18n';
 import { useParticipantCall, useRoomControlActions } from '../participantActions';
 import { useParticipantAutoLoad, useParticipantList, useRoomControls } from '../participantData';
+import { useSectionFlex } from '../useSectionFlex';
 import UserPickerMobile from '../UserPickerMobile/UserPickerMobile';
 import ParticipantActionSheet from './ParticipantActionSheet';
 import ParticipantMemberSheet from './ParticipantMemberSheet';
@@ -42,9 +43,15 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
     pendingRows,
     joinedCount,
     pendingCount,
+    hasPending,
     canCallAll,
     occupiedIds,
   } = useParticipantList();
+  // Hidden when nobody is pending, or when a search matches no pending member.
+  const isPendingVisible = isSearching ? pendingRows.length > 0 : hasPending;
+  const { bodyRef, joinedSectionRef, joinedTall } = useSectionFlex(
+    [joinedRows.length, pendingRows.length, joinedExpanded, pendingExpanded, isPendingVisible],
+  );
   const { canManageMembers, microphoneControl, cameraControl, screenShareControl } = useRoomControls();
   const { toggleAllMicrophone, toggleAllCamera, toggleAllScreenShare } = useRoomControlActions();
   const { invitePickerOpen, setInvitePickerOpen, openInvitePicker, callAll, inviteContacts } = useParticipantCall();
@@ -117,8 +124,11 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
             </div>
           )
           : (
-            <>
-              <section className="participant-list-mobile-section">
+            <div ref={bodyRef} className="participant-list-mobile-groups">
+              <section
+                ref={joinedSectionRef}
+                className={['participant-list-mobile-section is-joined', joinedTall ? 'is-fill' : ''].filter(Boolean).join(' ')}
+              >
                 <div className="participant-list-mobile-section-bar">
                   <div
                     className="participant-list-mobile-section-toggle"
@@ -142,8 +152,8 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
                 )}
               </section>
 
-              {(!isSearching || pendingRows.length > 0) && (
-                <section className="participant-list-mobile-section">
+              {isPendingVisible && (
+                <section className="participant-list-mobile-section is-pending">
                   <div className="participant-list-mobile-section-bar">
                     <div
                       className="participant-list-mobile-section-toggle"
@@ -174,17 +184,12 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
                   </div>
                   {pendingExpanded && (
                     <div className="participant-list-mobile-section-body">
-                      {pendingRows.length === 0 && (
-                        <div className="participant-list-mobile-section-empty">
-                          {t('Participants.WaitingEmpty')}
-                        </div>
-                      )}
                       {pendingRows.map(row => <PendingRow key={row.userId} row={row} />)}
                     </div>
                   )}
                 </section>
               )}
-            </>
+            </div>
           )}
       </div>
 

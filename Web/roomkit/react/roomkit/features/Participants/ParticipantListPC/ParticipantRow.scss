@@ -67,7 +67,12 @@
   background: color-mix(in srgb, var(--rk-warning) 20%, var(--rk-bg-surface));
 }
 
-.rk-root[data-rk-theme='dark'] .participant-row-tag.is-owner {
+.participant-row-tag.is-sharing {
+  gap: 3px;
+}
+
+.rk-root[data-rk-theme='dark'] .participant-row-tag.is-owner,
+.rk-root[data-rk-theme='dark'] .participant-row-tag.is-sharing {
   color: color-mix(in srgb, var(--rk-brand) 70%, #fff);
 }
 
@@ -78,12 +83,6 @@
 .participant-row-tag.is-self {
   color: var(--rk-text-secondary);
   background: color-mix(in srgb, var(--rk-text-primary) 10%, var(--rk-bg-surface));
-}
-
-.participant-row-tag.is-sharing {
-  gap: 3px;
-  color: var(--rk-brand-hover);
-  background: var(--rk-brand-soft);
 }
 
 .participant-row-icons {

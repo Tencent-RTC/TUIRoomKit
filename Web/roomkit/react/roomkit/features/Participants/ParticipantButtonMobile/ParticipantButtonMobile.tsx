@@ -15,7 +15,7 @@ export function ParticipantButtonMobile(props: ParticipantButtonMobileProps) {
 
   // The member sheet mounts only when opened, so this button, mounted for the whole meeting, starts the load.
   useParticipantAutoLoad();
-  const { countLabel } = useParticipantCount();
+  const { count, countLabel } = useParticipantCount();
 
   return (
     <ToolbarButtonMobile
@@ -23,7 +23,7 @@ export function ParticipantButtonMobile(props: ParticipantButtonMobileProps) {
       active={active}
       pressed={active}
       onClick={onClick}
-      badgeSlot={(
+      badgeSlot={count > 0 && (
         <span className="participant-button-mobile-count" aria-hidden="true">{countLabel}</span>
       )}
     >

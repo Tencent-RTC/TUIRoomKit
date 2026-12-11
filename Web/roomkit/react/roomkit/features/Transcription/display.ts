@@ -1,5 +1,5 @@
 import { useRoomParticipantState } from 'tuikit-atomicx-react/room';
-import type { TranscriberLanguage, TranscriberMessage, TranslationText } from 'tuikit-atomicx-react/room';
+import type { TranscriberLanguage, TranscriberMessage } from 'tuikit-atomicx-react/room';
 import type { CaptionDisplayMode } from './constants';
 
 type CaptionParticipant = {
@@ -21,9 +21,6 @@ export function useCaptionParticipants() {
   return list;
 }
 
-const normalizePlainText = (value: string | number | boolean | null | undefined) => String(value ?? '').trim();
-const getSourceText = (message: TranscriberMessage) => normalizePlainText(message.sourceText);
-const getTranslationTextValue = (translation: TranslationText) => normalizePlainText(translation.text);
 const getParticipant = (userId: string) => participantList.find(participant => participant.userId === userId);
 
 export const getDisplayName = (userId: string) => {
@@ -32,56 +29,6 @@ export const getDisplayName = (userId: string) => {
 };
 
 export const getDisplayAvatar = (userId: string) => getParticipant(userId)?.avatarUrl || '';
-
-export const hasDisplayableText = (value: string | number | boolean | null | undefined) => !!normalizePlainText(value);
-
-const getTranslationLanguage = (value: unknown): string => {
-  if (!value || typeof value !== 'object') {
-    return '';
-  }
-
-  const candidate = (value as Record<string, unknown>).language;
-  return typeof candidate === 'string' ? candidate.trim().toLowerCase() : '';
-};
-
-const normalizeTranslations = (translationTexts?: TranslationText[]) => (
-  translationTexts?.filter((item) => {
-    const language = getTranslationLanguage(item);
-    const text = getTranslationTextValue(item);
-    return Boolean(language && text);
-  }) ?? []
-);
-
-const pickTranslationText = (
-  translations: TranslationText[],
-  targetLanguage: TranscriberLanguage | '',
-) => {
-  if (translations.length === 0) {
-    return '';
-  }
-
-  const normalizedTargetLanguage = String(targetLanguage).trim().toLowerCase();
-  const normalizedTargetBase = normalizedTargetLanguage.split('-')[0];
-  const matchedItem = translations.find((item) => {
-    const entryLanguage = getTranslationLanguage(item);
-    const entryLanguageBase = entryLanguage.split('-')[0];
-    return entryLanguage === normalizedTargetLanguage
-      || entryLanguageBase === normalizedTargetBase;
-  });
-
-  return getTranslationTextValue(matchedItem ?? translations[0]);
-};
-
-export const getTranslationText = (
-  message: TranscriberMessage,
-  targetLanguage: TranscriberLanguage | '',
-) => {
-  if (!targetLanguage) {
-    return '';
-  }
-
-  return pickTranslationText(normalizeTranslations(message.translationTexts), targetLanguage);
-};
 
 /**
  * Concatenate consecutive caption turns without forcing a visual jump.
@@ -100,6 +47,26 @@ export const joinCaptionText = (left: string, right: string): string => {
 };
 
 /**
+ * Picks the translation for `targetLanguage` from a message. Matches the exact
+ * tag first, then the base language (`zh-cn` matches `zh`), and falls back to
+ * the first translation. The fallback keeps members seeing the room-wide
+ * translation when the owner's language choice differs from their local
+ * preference, since translation config is room-wide but the preference is not.
+ */
+const getTranslationText = (message: TranscriberMessage, language: TranscriberLanguage | ''): string => {
+  const translations = message.translationTexts ?? [];
+  const target = String(language ?? '').trim().toLowerCase();
+  if (!target || translations.length === 0) {
+    return '';
+  }
+  const targetBase = target.split('-')[0];
+  const matched = translations.find(item => (
+    item.language === target || item.language.split('-')[0] === targetBase
+  ));
+  return (matched ?? translations[0]).text;
+};
+
+/**
  * Transcript and captions both read source first, then translation. `translation`
  * is empty when `mode` is `source-only` or the utterance has no target text.
  * The caption overlay always requests `bilingual` so hide can animate the
@@ -110,45 +77,9 @@ export const getRecordLines = (
   targetLanguage: TranscriberLanguage | '',
   mode: CaptionDisplayMode,
 ): { source: string; translation: string } => {
-  const source = getSourceText(message);
+  const source = message.sourceText;
   if (mode === 'source-only') {
     return { source, translation: '' };
   }
   return { source, translation: getTranslationText(message, targetLanguage) };
-};
-
-export interface HighlightSegment {
-  text: string;
-  isMatch: boolean;
-}
-
-/**
- * Splits text around every case-insensitive occurrence of `keyword`. Returning
- * segments instead of an HTML string keeps the renderer in charge of escaping.
- */
-export const splitHighlightSegments = (text: string, keyword: string): HighlightSegment[] => {
-  const needle = keyword.trim().toLowerCase();
-  if (!needle || !text) {
-    return [{ text, isMatch: false }];
-  }
-
-  const haystack = text.toLowerCase();
-  const segments: HighlightSegment[] = [];
-  let cursor = 0;
-  let hit = haystack.indexOf(needle);
-
-  while (hit !== -1) {
-    if (hit > cursor) {
-      segments.push({ text: text.slice(cursor, hit), isMatch: false });
-    }
-    segments.push({ text: text.slice(hit, hit + needle.length), isMatch: true });
-    cursor = hit + needle.length;
-    hit = haystack.indexOf(needle, cursor);
-  }
-
-  if (cursor < text.length) {
-    segments.push({ text: text.slice(cursor), isMatch: false });
-  }
-
-  return segments;
 };

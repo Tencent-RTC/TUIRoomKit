@@ -1,4 +1,4 @@
-import { IconAI, IconAISubtitleCC, IconAITranscription, IconInfo, TUIDropdownItem, TUIDropdownSeparator } from '../../../base';
+import { IconInfo, TUIDropdownItem, TUIDropdownSeparator } from '../../../base';
 import { useI18n } from '../../../i18n';
 import { useCaptionEntryMenu } from './useCaptionEntryMenu';
 import './CaptionEntryMenu.scss';
@@ -10,16 +10,7 @@ export interface CaptionEntryMenuProps {
 export function CaptionEntryMenu(props: CaptionEntryMenuProps) {
   const { transcriptOpen } = props;
   const { t } = useI18n();
-  const {
-    asrOn,
-    canManageASR,
-    showWaitHint,
-    captionDisabled,
-    transcriptDisabled,
-    transcriptionLabel,
-    captionLabel,
-    recordLabel,
-  } = useCaptionEntryMenu(transcriptOpen, () => {});
+  const { showWaitHint, items } = useCaptionEntryMenu(transcriptOpen, () => {});
 
   return (
     <div className="asr-menu">
@@ -30,34 +21,21 @@ export function CaptionEntryMenu(props: CaptionEntryMenuProps) {
         </div>
       )}
       {showWaitHint && <TUIDropdownSeparator />}
-
-      {canManageASR && (
-        <TUIDropdownItem
-          command="transcription"
-          className={asrOn ? 'is-on' : undefined}
-        >
-          <IconAI size={14} />
-          <span>{transcriptionLabel}</span>
-        </TUIDropdownItem>
-      )}
-
-      {canManageASR && <TUIDropdownSeparator />}
-
-      <TUIDropdownItem
-        command="caption"
-        disabled={captionDisabled}
-      >
-        <IconAISubtitleCC size={14} />
-        <span>{captionLabel}</span>
-      </TUIDropdownItem>
-
-      <TUIDropdownItem
-        command="transcript"
-        disabled={transcriptDisabled}
-      >
-        <IconAITranscription size={14} />
-        <span>{recordLabel}</span>
-      </TUIDropdownItem>
+      {items.map((item, index) => (
+        item.divider
+          ? <TUIDropdownSeparator key={`divider-${index}`} />
+          : (
+            <TUIDropdownItem
+              key={item.command ?? `item-${index}`}
+              command={item.command}
+              disabled={item.disabled}
+              className={item.checked ? 'is-on' : undefined}
+            >
+              {item.icon ? <item.icon size={14} /> : null}
+              <span>{item.label}</span>
+            </TUIDropdownItem>
+          )
+      ))}
     </div>
   );
 }

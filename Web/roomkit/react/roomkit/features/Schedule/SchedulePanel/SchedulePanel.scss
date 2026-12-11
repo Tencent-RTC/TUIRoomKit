@@ -1,12 +1,4 @@
-@mixin hide-scrollbar {
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-  }
-}
+@use '../../../base/theme/mixins' as *;
 
 .schedule-body {
   display: flex;
@@ -15,8 +7,6 @@
   min-height: 0;
   padding: 8px 24px 16px;
   overflow: auto;
-
-  @include hide-scrollbar;
 }
 
 .schedule-fields {
@@ -29,7 +19,7 @@
   border: 0;
 }
 
-.sch-field.is-topic {
+.sch-field {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   gap: 8px 16px;
@@ -37,14 +27,16 @@
   min-width: 0;
 }
 
-.sch-field.is-topic .sch-label {
+.sch-label {
   font-size: var(--rk-fs-md);
   font-weight: 400;
   line-height: 40px;
   color: var(--rk-text-primary);
 }
 
-.sch-field.is-topic .sch-topic-card {
+.sch-topic-card,
+.sch-participant-input,
+.sch-pw-field {
   box-sizing: border-box;
   height: 40px;
   min-height: 40px;
@@ -67,10 +59,100 @@
   border-top: 1px solid var(--rk-border);
 }
 
-.footer-button {
+.sch-time-card,
+.sch-select .rk-select-trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 6px 10px;
+  cursor: pointer;
+  background: var(--rk-bg-raised, var(--rk-bg-surface));
+  border: 1px solid var(--rk-border);
+  border-radius: 12px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.sch-time-card {
+  gap: 6px;
+  min-width: 0;
+  color: var(--rk-text-primary);
+}
+
+.sch-time-card.is-open,
+.sch-select.rk-select-open .rk-select-trigger {
+  border-color: var(--rk-brand);
+  box-shadow: 0 0 0 1px var(--rk-brand);
+}
+
+.sch-time-card:hover,
+.sch-select .rk-select-trigger:hover {
+  border-color: var(--rk-brand);
+}
+
+.sch-time-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.sch-time-icon {
+  display: inline-flex;
   flex: none;
-  height: 36px;
-  padding: 0 16px;
+  color: var(--rk-text-tertiary);
+}
+
+.sch-time-value-text {
+  @include ellipsis;
+
+  flex: 1;
+  min-width: 0;
+  font-size: var(--rk-fs-md);
+}
+
+.sch-policy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sch-field-opts {
+  align-items: start;
+}
+
+.sch-field-opts .sch-label {
+  padding-top: 0;
+  line-height: 22px;
+  color: var(--rk-text-secondary);
+}
+
+.sch-check-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  color: var(--rk-text-secondary);
+}
+
+.sch-pw-wrap {
+  width: 100%;
+}
+
+.sch-pw-wrap .sch-pw-field:focus-within {
+  box-shadow: 0 0 0 1px var(--rk-brand);
+}
+
+.sch-pw-hint {
+  margin-top: 6px;
+  font-size: var(--rk-fs-sm);
+  color: var(--rk-danger);
 }
 
 @media (width <= 520px) {
@@ -82,12 +164,15 @@
   .sch-label {
     line-height: 22px;
   }
+
+  .sch-time-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .rk-dialog-mask .rk-dialog:has(.schedule-body) {
   height: auto;
   max-height: min(88vh, calc(100% - 48px));
-  overflow: hidden;
   border-radius: 12px;
 }
 
@@ -121,25 +206,5 @@
 .rk-dialog-mask .rk-dialog:has(.schedule-body) .rk-dialog-footer .rk-btn {
   flex: none;
   width: auto;
-  min-width: 0;
   height: 36px;
-  padding: 0 16px;
-  border-radius: 12px;
 }
-
-.rk-dialog-mask .rk-dialog:has(.schedule-body),
-.rk-dialog-mask .rk-dialog:has(.schedule-body) * {
-  scrollbar-width: none;
-}
-
-.rk-dialog-mask .rk-dialog:has(.schedule-body)::-webkit-scrollbar,
-.rk-dialog-mask .rk-dialog:has(.schedule-body) *::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-.rk-dialog-mask .rk-dialog:has(.schedule-body) .rk-dialog-body {
-  min-height: 0;
-}
-

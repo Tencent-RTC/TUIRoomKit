@@ -2,7 +2,6 @@ import { useAITranscriberState } from 'tuikit-atomicx-react/room';
 import { IconAI, IconAISubtitleCC, IconAITranscription } from '../../../base';
 import { useI18n } from '../../../i18n';
 import type { OverflowSubmenuItem } from '../../../layouts/OverflowToolbarPC/overflowItem';
-import { hasDisplayableText } from '../display';
 import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 
@@ -26,7 +25,7 @@ export function useCaptionEntryMenu(
   const showWaitHint = !asrOn && !canManageASR;
   const captionDisabled = !asrOn;
   const hasTranscript = realtimeMessageList.some(message => (
-    hasDisplayableText(message.sourceText)
+    Boolean(message.sourceText)
   ));
   const transcriptDisabled = !asrOn && !transcriptOpen && !hasTranscript;
   const isCaptionChecked = asrOn && capViewOpen;

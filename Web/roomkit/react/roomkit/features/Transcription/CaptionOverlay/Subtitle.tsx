@@ -16,7 +16,6 @@ import {
   CAPTION_FONT_SIZE_PC,
   DEFAULT_CAPTION_FONT_SIZE,
   MAX_CAPTION_BUFFER_CHARS,
-  MAX_CAPTION_LINES,
   MAX_CONCURRENT_SPEAKERS,
   SPEAKER_ROW_TRANSITION_MS,
   SUBTITLE_CLEAR_DELAY_MS,
@@ -30,6 +29,7 @@ import {
 } from '../display';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 import CaptionStreamText from './CaptionStreamText';
+import TypingDots from './TypingDots';
 import type { CaptionDisplayMode, CaptionFontSize } from '../constants';
 import type {
   RealtimeTranscriberEventCallback,
@@ -38,13 +38,8 @@ import type {
 } from 'tuikit-atomicx-react/room';
 import './Subtitle.scss';
 
-const PRIMARY_LINE_HEIGHT_RATIO = 1.5;
-const SECONDARY_LINE_HEIGHT_RATIO = 1.45;
 const SECONDARY_SIZE_RATIO = 0.85;
-const SPEAKER_SIZE_RATIO = 0.7;
 const MIN_SECONDARY_FONT_SIZE = 12;
-const MIN_SPEAKER_FONT_SIZE = 11;
-const AVATAR_SIZE = 20;
 
 export interface SubtitleProps {
   targetLanguage?: string;
@@ -52,12 +47,10 @@ export interface SubtitleProps {
   fontSize?: CaptionFontSize;
   /** Keep the last captions on screen while settings are open. */
   pinned?: boolean;
-  /** Override the one-shot intro copy (host stopped transcription). */
-  placeholderKey?: string;
-  /** Keep the placeholder on screen even after the intro flag has cleared. */
-  forcePlaceholder?: boolean;
-  /** Speaker avatar diameter. Mobile captions use a smaller mark. */
-  avatarSize?: number;
+  /** Stopped-transcription card: always show the stopped placeholder. */
+  stopped?: boolean;
+  /** H5 card: light surface, tighter lines, smaller avatar. */
+  variant?: 'pc' | 'mobile';
 }
 
 interface SpeakerCaption {
@@ -73,7 +66,6 @@ interface SpeakerRow {
   source: string;
   translation: string;
   isCompleted: boolean;
-  maxLines: number;
 }
 
 function mergeSpeakerRows(previous: SpeakerRow[], next: SpeakerRow[]) {
@@ -98,6 +90,24 @@ function mergeSpeakerRows(previous: SpeakerRow[], next: SpeakerRow[]) {
   return merged;
 }
 
+/** Drop collapse classes for speakers that are still on screen. */
+function stripSettledMotion(current: Record<string, string>, visible: SpeakerRow[]) {
+  const active = new Set(visible.map(item => item.speakerUserId));
+  let changed = false;
+  const motion = { ...current };
+  Object.keys(motion).forEach((id) => {
+    const className = motion[id];
+    if (!active.has(id) || !className) {
+      return;
+    }
+    if (className.includes('leave') || className.includes('cap-row-enter-from')) {
+      delete motion[id];
+      changed = true;
+    }
+  });
+  return changed ? motion : current;
+}
+
 /** Vue TransitionGroup `name="cap-row"`: enter/leave classes, no appear on mount. */
 function useSpeakerRowMotion(messages: SpeakerRow[]) {
   const [rows, setRows] = useState(messages);
@@ -108,7 +118,7 @@ function useSpeakerRowMotion(messages: SpeakerRow[]) {
   rowsRef.current = rows;
   const idKey = messages.map(message => message.speakerUserId).join('\0');
   const contentKey = messages.map(message => (
-    `${message.source}\u0001${message.translation}\u0001${message.isCompleted ? 1 : 0}\u0001${message.maxLines}\u0001${message.slot}`
+    `${message.source}\u0001${message.translation}\u0001${message.isCompleted ? 1 : 0}\u0001${message.slot}`
   )).join('\0');
 
   useLayoutEffect(() => {
@@ -120,68 +130,80 @@ function useSpeakerRowMotion(messages: SpeakerRow[]) {
     const leaving = previous.filter(item => !nextIds.has(item.speakerUserId));
 
     if (entering.length === 0 && leaving.length === 0) {
-      setMotionClass((current) => {
-        const active = new Set(next.map(item => item.speakerUserId));
-        let changed = false;
-        const motion = { ...current };
-        Object.keys(motion).forEach((id) => {
-          if (active.has(id) && motion[id]?.includes('leave')) {
-            delete motion[id];
-            changed = true;
-          }
-        });
-        return changed ? motion : current;
-      });
+      setMotionClass(current => stripSettledMotion(current, next));
       return undefined;
     }
 
     setRows(mergeSpeakerRows(previous, next));
     setMotionClass((current) => {
       const motion = { ...current };
+      const enteringIds = new Set(entering.map(item => item.speakerUserId));
       entering.forEach((item) => {
         motion[item.speakerUserId] = 'cap-row-enter-active cap-row-enter-from';
       });
       leaving.forEach((item) => {
         motion[item.speakerUserId] = 'cap-row-leave-active cap-row-leave-to';
       });
+      // This run cancels the previous expand frame. Rows already in the list
+      // must not stay at 0fr, or the dock collapses to its padding.
+      Object.keys(motion).forEach((id) => {
+        if (!enteringIds.has(id) && motion[id]?.includes('cap-row-enter-from')) {
+          delete motion[id];
+        }
+      });
       return motion;
     });
 
-    let secondFrame = 0;
-    const firstFrame = requestAnimationFrame(() => {
-      secondFrame = requestAnimationFrame(() => {
-        setMotionClass((current) => {
-          const motion = { ...current };
-          entering.forEach((item) => {
-            if (motion[item.speakerUserId]?.includes('cap-row-enter-from')) {
-              motion[item.speakerUserId] = 'cap-row-enter-active';
-            }
-          });
-          return motion;
-        });
-      });
-    });
-
+    const leavingIds = leaving.map(item => item.speakerUserId);
     const timer = window.setTimeout(() => {
       setRows(liveRef.current);
       setMotionClass((current) => {
         const motion = { ...current };
-        entering.forEach((item) => {
-          delete motion[item.speakerUserId];
+        leavingIds.forEach((id) => {
+          delete motion[id];
         });
-        leaving.forEach((item) => {
-          delete motion[item.speakerUserId];
-        });
-        return motion;
+        return stripSettledMotion(motion, liveRef.current);
       });
     }, SPEAKER_ROW_TRANSITION_MS);
 
     return () => {
-      cancelAnimationFrame(firstFrame);
-      cancelAnimationFrame(secondFrame);
       window.clearTimeout(timer);
     };
   }, [idKey]);
+
+  // Vue drops `enter-from` on the next frame. A later speaker change used to
+  // cancel that frame and leave the row at `grid-template-rows: 0fr`.
+  useLayoutEffect(() => {
+    const pending = Object.keys(motionClass).filter(id => (
+      motionClass[id]?.includes('cap-row-enter-from')
+    ));
+    if (pending.length === 0) {
+      return undefined;
+    }
+    const expand = () => {
+      setMotionClass((current) => {
+        let changed = false;
+        const motion = { ...current };
+        pending.forEach((id) => {
+          if (motion[id]?.includes('cap-row-enter-from')) {
+            motion[id] = 'cap-row-enter-active';
+            changed = true;
+          }
+        });
+        return changed ? motion : current;
+      });
+    };
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(expand);
+    });
+    const backup = window.setTimeout(expand, SPEAKER_ROW_TRANSITION_MS);
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame(secondFrame);
+      window.clearTimeout(backup);
+    };
+  }, [motionClass]);
 
   useLayoutEffect(() => {
     const latest = new Map(liveRef.current.map(item => [item.speakerUserId, item]));
@@ -208,9 +230,8 @@ export function Subtitle(props: SubtitleProps) {
     captionMode = 'bilingual',
     fontSize = DEFAULT_CAPTION_FONT_SIZE,
     pinned = false,
-    placeholderKey = 'ASRTools.SubtitlePlaceholder',
-    forcePlaceholder = false,
-    avatarSize = AVATAR_SIZE,
+    stopped = false,
+    variant = 'pc',
   } = props;
   useCaptionParticipants();
   const { t } = useI18n();
@@ -220,6 +241,9 @@ export function Subtitle(props: SubtitleProps) {
     setHasCaptionMessages,
     setEnableHintVisible,
   } = useSubtitleViewState();
+
+  const isMobile = variant === 'mobile';
+  const avatarSize = isMobile ? 16 : 20;
 
   const [speakerCaptions, setSpeakerCaptions] = useState<Record<string, SpeakerCaption>>({});
   const speakerCaptionsRef = useRef(speakerCaptions);
@@ -232,32 +256,23 @@ export function Subtitle(props: SubtitleProps) {
   targetLanguageRef.current = targetLanguage;
 
   const primaryFontSize = CAPTION_FONT_SIZE_PC[fontSize];
-  const primaryLineHeight = Math.round(primaryFontSize * PRIMARY_LINE_HEIGHT_RATIO);
+  const primaryLineHeight = Math.round(primaryFontSize * (isMobile ? 1.45 : 1.5));
   const secondaryFontSize = Math.max(
     MIN_SECONDARY_FONT_SIZE,
     Math.round(primaryFontSize * SECONDARY_SIZE_RATIO),
   );
-  const secondaryLineHeight = Math.round(secondaryFontSize * SECONDARY_LINE_HEIGHT_RATIO);
-  const speakerFontSize = Math.max(
-    MIN_SPEAKER_FONT_SIZE,
-    Math.round(primaryFontSize * SPEAKER_SIZE_RATIO),
-  );
+  const secondaryLineHeight = Math.round(secondaryFontSize * (isMobile ? 1.4 : 1.45));
   const captionCssVars = useMemo(() => ({
     '--cap-primary-size': `${primaryFontSize}px`,
     '--cap-primary-line': `${primaryLineHeight}px`,
     '--cap-secondary-size': `${secondaryFontSize}px`,
     '--cap-secondary-line': `${secondaryLineHeight}px`,
-    '--cap-speaker-size': `${speakerFontSize}px`,
-    '--cap-speaker-line': '18px',
-    '--cap-avatar-size': `${avatarSize}px`,
     '--cap-row-duration': `${SPEAKER_ROW_TRANSITION_MS}ms`,
   }), [
     primaryFontSize,
     primaryLineHeight,
     secondaryFontSize,
     secondaryLineHeight,
-    speakerFontSize,
-    avatarSize,
   ]);
 
   const resetSubtitleTimeoutRef = useRef<(speakerUserId: string, message: TranscriberMessage) => void>(() => {});
@@ -383,24 +398,14 @@ export function Subtitle(props: SubtitleProps) {
         .slice(-MAX_CONCURRENT_SPEAKERS)
         .map(item => item.speakerUserId),
     );
-    const visibleSpeakers = speakers
+    return speakers
       .filter(item => visibleIds.has(item.speakerUserId))
       .sort((a, b) => a.slot - b.slot);
-
-    return visibleSpeakers.map(item => ({
-      speakerUserId: item.speakerUserId,
-      slot: item.slot,
-      source: item.source,
-      translation: item.translation,
-      isCompleted: item.isCompleted,
-      maxLines: MAX_CAPTION_LINES,
-    }));
   }, [speakerCaptions, targetLanguage]);
 
   const { rows, motionClass } = useSpeakerRowMotion(displayMessages);
-  const placeholderText = t(placeholderKey);
-  const isPlaceholderVisible = forcePlaceholder
-    || (enableHintVisible && displayMessages.length === 0);
+  const placeholderText = t(stopped ? 'ASRTools.SubtitleStoppedPlaceholder' : 'ASRTools.SubtitlePlaceholder');
+  const isPlaceholderVisible = stopped || (enableHintVisible && displayMessages.length === 0);
   const isEmptyPinned = pinned && displayMessages.length === 0 && !isPlaceholderVisible;
   const isPanelVisible = isPlaceholderVisible || displayMessages.length > 0 || pinned;
   const hasMessages = displayMessages.length > 0;
@@ -467,22 +472,10 @@ export function Subtitle(props: SubtitleProps) {
                         {speakerName}
                       </span>
                       {!item.isCompleted
-                        ? (
-                          <span
-                            className="cap-live"
-                            aria-label={t('ASRTools.Recognizing')}
-                          >
-                            <i />
-                            <i />
-                            <i />
-                          </span>
-                        )
+                        ? <TypingDots className="cap-live" />
                         : null}
                     </div>
-                    <div
-                      className="cap-line cap-line-primary"
-                      style={{ maxHeight: `${item.maxLines * primaryLineHeight}px` }}
-                    >
+                    <div className="cap-line cap-line-primary">
                       <span className="cap-line-inner">
                         <CaptionStreamText
                           text={item.source}
@@ -496,10 +489,7 @@ export function Subtitle(props: SubtitleProps) {
                       aria-hidden={!isTranslationShown || !item.translation}
                     >
                       <div className="cap-trans-clip">
-                        <div
-                          className="cap-line cap-line-secondary"
-                          style={{ maxHeight: `${item.maxLines * secondaryLineHeight}px` }}
-                        >
+                        <div className="cap-line cap-line-secondary">
                           <span className="cap-line-inner">
                             <CaptionStreamText
                               text={item.translation}
@@ -523,6 +513,7 @@ export function Subtitle(props: SubtitleProps) {
     <div
       className={[
         'cap-panel',
+        isMobile ? 'cap-panel-mobile' : '',
         isPlaceholderVisible ? 'cap-panel-hint' : '',
         isEmptyPinned ? 'cap-panel-empty' : '',
       ].filter(Boolean).join(' ')}

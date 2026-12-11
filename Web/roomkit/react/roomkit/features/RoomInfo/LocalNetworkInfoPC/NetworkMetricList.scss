@@ -1,0 +1,79 @@
+.network-metric-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+
+.network-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  background: var(--rk-bg-muted);
+  border-radius: 8px;
+}
+
+.network-metric-label {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  font-size: var(--rk-fs-xs);
+  font-weight: 500;
+  line-height: 13px;
+  color: var(--rk-text-tertiary);
+}
+
+/* One shafted arrow rotated both ways, coloured as the previous RoomKit did: the two
+   loss cards carry the same label, so the arrow is the only thing telling them apart. */
+.network-metric-arrow {
+  flex-shrink: 0;
+}
+
+.network-metric-arrow-up {
+  color: var(--rk-blue-500);
+  transform: rotate(-90deg);
+}
+
+.network-metric-arrow-down {
+  color: var(--rk-orange-500);
+  transform: rotate(90deg);
+}
+
+.network-metric-value {
+  font-size: var(--rk-fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  color: var(--rk-text-primary);
+}
+
+.network-metric-unit {
+  margin-left: 2px;
+  font-size: var(--rk-fs-xs);
+  font-weight: 400;
+  color: var(--rk-text-tertiary);
+}
+
+.network-metric-list.is-large {
+  padding: 0 0 20px;
+}
+
+.is-large .network-metric {
+  padding: 10px 8px;
+  background: var(--rk-bg-hover);
+}
+
+.is-large .network-metric-label {
+  font-size: var(--rk-fs-sm);
+  line-height: 14px;
+}
+
+.is-large .network-metric-value {
+  font-size: var(--rk-fs-md);
+  line-height: 18px;
+}
+
+.is-large .network-metric-unit {
+  font-size: var(--rk-fs-sm);
+}

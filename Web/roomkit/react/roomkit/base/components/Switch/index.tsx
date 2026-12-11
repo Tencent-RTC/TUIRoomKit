@@ -6,7 +6,7 @@ export interface TUISwitchProps extends Omit<ButtonHTMLAttributes<HTMLButtonElem
   modelValue?: boolean;
   disabled?: boolean;
   loading?: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'h5';
   onUpdateModelValue?: (value: boolean) => void;
   onChange?: (value: boolean) => void;
 }

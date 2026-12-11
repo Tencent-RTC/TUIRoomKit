@@ -1,6 +1,8 @@
 import { getPlatform } from '@tencentcloud/universal-api';
 import ConferenceViewMobile from './ConferenceViewMobile';
 import ConferenceViewPC from './ConferenceViewPC';
+import PreConferenceViewMobile from './PreConferenceView/PreConferenceViewMobile';
+import PreConferenceViewPC from './PreConferenceView/PreConferenceViewPC';
 
 /**
  * The platform is read from the user agent once at load, so a static pick behaves the
@@ -8,3 +10,10 @@ import ConferenceViewPC from './ConferenceViewPC';
  * (phones, tablets, embedded webviews) gets the mobile view.
  */
 export const ConferenceView = getPlatform() === 'pc' ? ConferenceViewPC : ConferenceViewMobile;
+
+/**
+ * The conference lobby. Props: `defaultRoomId` (prefills the join input), `resumeRoomId` (shows the
+ * return-to-meeting prompt); events: `onCreate`, `onJoin(roomId, password?)`, `onLogout`, `onResumeDismiss`.
+ */
+export const PreConferenceView = getPlatform() === 'pc' ? PreConferenceViewPC : PreConferenceViewMobile;
+export type { PreConferenceViewProps } from './PreConferenceView/PreConferenceViewPC';

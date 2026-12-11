@@ -1,61 +1,89 @@
-import { useState } from 'react';
+import { useRef } from 'react';
 import type { LoginHandler, LoginUserInfo } from '../types';
 
-interface StoredLoginInfo {
+type LoginModel = 'phone' | 'userID';
+
+interface AutoLoginRecord {
   SDKAppID: number;
-  apaasUserId: string;
+  loginModel: LoginModel;
+  userID: string;
   token: string;
+  expiresAt: number;
 }
 
-const EMPTY_LOGIN_INFO: StoredLoginInfo = { SDKAppID: 0, apaasUserId: '', token: '' };
+const AUTO_LOGIN_KEY = 'tuiRoom-autoLogin';
+const AUTO_LOGIN_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 
-function storageKey(SDKAppID: number): string {
-  return `Login-userInfo-${SDKAppID}`;
+// Module state, so only a page reload lifts it.
+let isAutoLoginSuppressed = false;
+
+/**
+ * Keeps the record but stops this page from logging straight back in. Used when the session is ended
+ * remotely (kicked offline, expired): clearing would also sign out other tabs still online, and
+ * auto login would kick the other side right back.
+ */
+export function suppressAutoLogin(): void {
+  isAutoLoginSuppressed = true;
 }
 
-function readStoredInfo(SDKAppID: number): StoredLoginInfo | null {
+export function clearAutoLoginRecord(): void {
+  localStorage.removeItem(AUTO_LOGIN_KEY);
+}
+
+/** Returns the unexpired record left by a login with "auto login" checked; drops an expired one. */
+export function readAutoLoginRecord(SDKAppID: number): AutoLoginRecord | null {
   try {
-    const parsed = JSON.parse(localStorage.getItem(storageKey(SDKAppID)) || '{}');
-    if (parsed.token) {
-      return { ...EMPTY_LOGIN_INFO, ...parsed };
+    const record: AutoLoginRecord | null = JSON.parse(localStorage.getItem(AUTO_LOGIN_KEY) || 'null');
+    if (record && record.SDKAppID === SDKAppID && record.expiresAt > Date.now()) {
+      return record;
     }
   } catch {
-    // Corrupt entries are cleared below.
+    // A malformed record is treated as none.
   }
-  localStorage.removeItem(storageKey(SDKAppID));
+  clearAutoLoginRecord();
   return null;
 }
 
-export function useLoginSession(SDKAppID: number, onLogin: LoginHandler) {
-  const [initialInfo] = useState(() => readStoredInfo(SDKAppID));
-  const [isLogin, setIsLogin] = useState(initialInfo !== null);
-  const [storedInfo, setStoredInfo] = useState<StoredLoginInfo>(initialInfo ?? EMPTY_LOGIN_INFO);
+function initialAutoLoginRecord(SDKAppID: number, loginModel: LoginModel): AutoLoginRecord | null {
+  const record = isAutoLoginSuppressed ? null : readAutoLoginRecord(SDKAppID);
+  return record?.loginModel === loginModel ? record : null;
+}
 
-  function logout(): void {
-    setIsLogin(false);
-    localStorage.removeItem(storageKey(SDKAppID));
+export function useLoginSession(SDKAppID: number, loginModel: LoginModel, onLogin: LoginHandler) {
+  const autoLoginRecordRef = useRef<AutoLoginRecord | null | undefined>(undefined);
+  if (autoLoginRecordRef.current === undefined) {
+    autoLoginRecordRef.current = initialAutoLoginRecord(SDKAppID, loginModel);
   }
 
-  async function login(userInfo: LoginUserInfo): Promise<void> {
-    const loginData: StoredLoginInfo = {
-      SDKAppID: userInfo.SDKAppID,
-      apaasUserId: userInfo.userID,
-      token: userInfo.token || '',
-    };
-    localStorage.setItem(storageKey(userInfo.SDKAppID), JSON.stringify(loginData));
-    setStoredInfo(loginData);
+  function forgetAutoLogin(): void {
+    autoLoginRecordRef.current = null;
+    clearAutoLoginRecord();
+  }
+
+  async function login(userInfo: LoginUserInfo, isAutoLoginChecked: boolean): Promise<void> {
+    if (isAutoLoginChecked) {
+      // An auto login keeps the original expiry, so the 30 days count from the manual login.
+      const record: AutoLoginRecord = {
+        SDKAppID,
+        loginModel,
+        userID: userInfo.userID,
+        token: userInfo.token || '',
+        expiresAt: autoLoginRecordRef.current?.expiresAt ?? Date.now() + AUTO_LOGIN_DURATION_MS,
+      };
+      localStorage.setItem(AUTO_LOGIN_KEY, JSON.stringify(record));
+    } else {
+      clearAutoLoginRecord();
+    }
     try {
       await onLogin(userInfo);
     } catch (error) {
       console.error(error);
     }
-    setIsLogin(true);
   }
 
   return {
-    isLogin,
-    storedInfo,
+    autoLoginRecord: () => autoLoginRecordRef.current ?? null,
     login,
-    logout,
+    forgetAutoLogin,
   };
 }

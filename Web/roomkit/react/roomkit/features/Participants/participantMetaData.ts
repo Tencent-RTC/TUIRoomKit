@@ -1,16 +1,17 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { roomParticipantClient, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
+import { toastRoomError } from '../../utils/roomError';
 
 /**
  * Member-metadata access layer for the whole kit. A feature keeps
  * per-member state (trophy count, board permission, stars...) in
  * `participant.metaData`: one write and the engine syncs it to everyone,
  * late joiners read it from the roster, no extra signaling message.
- * This layer only reads records and writes patches; what the values
- * mean is each feature's own business.
+ * Reads go straight to `participant.metaData`, plus successful local writes
+ * until the SDK supplies a new record; this layer otherwise only writes
+ * patches. What the values mean is each feature's own business.
  *
- * - Read: one member's record, with successful local writes until the SDK supplies a new record.
  * - Write: a patch merged over the latest synced or acknowledged record, queued
  *   per member so rapid writes run in issue order. The engine replaces
  *   the whole record, so without the merge one feature's write would
@@ -18,7 +19,7 @@ import type { RoomParticipant } from 'tuikit-atomicx-react/room';
  */
 
 /** One write queue per member: rapid writes run in issue order, none dropped. */
-const writeChains = new Map<string, Promise<void>>();
+const writeChains = new Map<string, Promise<boolean>>();
 
 interface AcknowledgedMetaData {
   source: RoomParticipant['metaData'];
@@ -47,7 +48,7 @@ function publishMetaData(next: Map<string, AcknowledgedMetaData>) {
 
 function readAcknowledgedMetaData(participant: RoomParticipant, roomId: string | undefined) {
   const acknowledged = roomId === metadataRoomId ? acknowledgedMetaData.get(participant.userId) : undefined;
-  const synced = readParticipantMetaData(participant);
+  const synced = participant.metaData ?? {};
   // Valtio snapshot proxies differ between readers; compare values, not references.
   // Changed SDK metadata supersedes the local acknowledgement, including remote edits.
   const isUnchanged = acknowledged
@@ -70,19 +71,15 @@ export function useParticipantMetaData() {
   return (participant: RoomParticipant) => readAcknowledgedMetaData(participant, roomId);
 }
 
-/** Reads one member's whole metadata record; never undefined. */
-export function readParticipantMetaData(
-  participant: Pick<RoomParticipant, 'metaData'>,
-): Record<string, string> {
-  return participant.metaData ?? {};
-}
-
 /**
  * Merges a patch into one member's metadata and writes it. Only the
  * patch's keys are overwritten; other keys keep the store's latest
  * synced values. Writes queue per member: rapid writes run one after
- * another in issue order, none dropped. A failure rejects this write
- * only; the member's queue keeps serving the writes behind it.
+ * another in issue order, none dropped.
+ *
+ * A failure is logged and toasted here, with `fallback` as the wording
+ * for codes without their own, and resolves false instead of rejecting;
+ * the member's queue keeps serving the writes behind it.
  *
  * Deliberately not serialized through the shared participant busy lock:
  * that lock drops calls made while another member action runs, which
@@ -101,26 +98,31 @@ export function useWriteParticipantMetaData() {
   return function writeParticipantMetaData(
     userId: string,
     patch: Record<string, string>,
-  ): Promise<void> {
+    fallback: string,
+  ): Promise<boolean> {
     const roomId = roomState.currentRoom?.roomId;
-    const previous = writeChains.get(userId) ?? Promise.resolve();
+    const previous = writeChains.get(userId) ?? Promise.resolve(true);
     const run = previous.then(async () => {
       const participant = participantListRef.current.find(member => member.userId === userId);
       const live = participant ? readAcknowledgedMetaData(participant, roomId) : {};
       const merged = { ...live, ...patch };
-      await roomParticipantClient.updateParticipantMetaData({ userId, metaData: merged });
+      try {
+        await roomParticipantClient.updateParticipantMetaData({ userId, metaData: merged });
+      } catch (error) {
+        console.error('[RoomKit.participants] metaData write failed:', error);
+        toastRoomError(error, { fallback });
+        return false;
+      }
       if (roomId === roomState.currentRoom?.roomId && roomId === metadataRoomId && participant) {
         const next = new Map(acknowledgedMetaData);
         next.set(userId, { source: { ...participant.metaData }, metaData: merged });
         publishMetaData(next);
       }
+      return true;
     });
-    // The queue itself never rejects: a failed write must not block the
-    // writes behind it. Callers observe the failure through `run`.
-    const chain = run.catch(() => {});
-    writeChains.set(userId, chain);
-    void chain.then(() => {
-      if (writeChains.get(userId) === chain) {
+    writeChains.set(userId, run);
+    void run.then(() => {
+      if (writeChains.get(userId) === run) {
         writeChains.delete(userId);
       }
     });

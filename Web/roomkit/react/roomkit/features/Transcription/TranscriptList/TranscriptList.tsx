@@ -57,7 +57,7 @@ export function TranscriptList(props: { style?: CSSProperties }) {
         }}
         onSettings={toggleSettings}
         onCloseSettings={closeSettings}
-        settingsSlot={isSettingsOpen ? <SubtitleSettings host="panel" /> : null}
+        settingsSlot={<SubtitleSettings />}
       />
       <TranscriptLog
         ref={listRef}

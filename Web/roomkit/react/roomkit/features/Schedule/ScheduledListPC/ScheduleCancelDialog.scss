@@ -16,3 +16,21 @@
   height: 36px;
   padding: 0 16px;
 }
+
+.meeting-detail-cancel-desc {
+  margin: 0;
+  font-size: var(--rk-fs-md);
+  line-height: 1.6;
+  color: var(--rk-text-secondary);
+}
+
+.meeting-detail-cancel-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+}
+
+.meeting-detail-cancel-btn {
+  flex: 1;
+}

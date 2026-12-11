@@ -1,0 +1,347 @@
+// Styles for the lobby's course list, card and row menu.
+// Ported from the vue-next CourseList.vue / CourseCard.vue styles.
+
+.preclass-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 16px 32px;
+  overflow: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.preclass-list-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  padding: 20px;
+  margin: auto;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--rk-text-tertiary);
+  text-align: center;
+}
+
+.preclass-list-empty-art {
+  width: 120px;
+  height: 96px;
+}
+
+.preclass-course {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px;
+  cursor: pointer;
+  background: var(--pre-fill);
+  border-radius: 14px;
+  outline: none;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.preclass-course:hover {
+  background: var(--pre-fill-hover);
+}
+
+.preclass-course:focus-visible {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--rk-brand) 60%, transparent);
+}
+
+.preclass-course-when {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--rk-text-primary) 5%, transparent);
+  border-radius: 10px;
+}
+
+.preclass-course.is-live .preclass-course-when {
+  background: color-mix(in srgb, var(--rk-brand) 14%, transparent);
+}
+
+.preclass-course-mode {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  border-radius: 4px;
+}
+
+.preclass-course-mode.is-small {
+  color: var(--rk-green-500);
+  background: color-mix(in srgb, var(--rk-green-500) 14%, transparent);
+}
+
+.preclass-course-mode.is-large {
+  color: var(--rk-blue-500);
+  background: color-mix(in srgb, var(--rk-blue-500) 14%, transparent);
+}
+
+.preclass-course-mode.is-1v1 {
+  color: var(--rk-orange-500);
+  background: color-mix(in srgb, var(--rk-orange-500) 14%, transparent);
+}
+
+.preclass-course-start {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 22px;
+  color: var(--rk-text-primary);
+}
+
+.preclass-course-end {
+  font-size: 14px;
+  line-height: 16px;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-course-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.preclass-course-head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.preclass-course-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--rk-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-course-status {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  font-size: 14px;
+  font-style: normal;
+  line-height: 20px;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-course-status.is-live {
+  color: var(--rk-brand);
+}
+
+.preclass-course-status.is-live::before {
+  width: 6px;
+  height: 6px;
+  content: '';
+  background: var(--rk-brand);
+  border-radius: 50%;
+  animation: preclass-live-pulse 1.6s ease-out infinite;
+}
+
+@keyframes preclass-live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--rk-brand) 55%, transparent);
+  }
+
+  70%, 100% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--rk-brand) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preclass-course-status.is-live::before {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--rk-brand) 22%, transparent);
+    animation: none;
+  }
+}
+
+.preclass-course-more {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+}
+
+.preclass-course-sub {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-course-sub > span:not(:last-child)::after {
+  margin: 0 8px;
+  content: '·';
+  opacity: 0.6;
+}
+
+.preclass-course-id {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.preclass-copy {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: var(--rk-text-tertiary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.preclass-copy:hover {
+  color: var(--rk-text-primary);
+  background: var(--pre-fill);
+}
+
+.preclass-copy.is-copied {
+  color: var(--rk-brand);
+}
+
+.preclass-course-foot {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding-top: 8px;
+  margin-top: auto;
+}
+
+.preclass-course-person {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--rk-text-secondary);
+  white-space: nowrap;
+}
+
+.preclass-course-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--rk-brand);
+  background: color-mix(in srgb, var(--rk-brand) 18%, transparent);
+  border-radius: 50%;
+}
+
+.preclass-course-ops {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.rk-btn.preclass-course-op {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 0;
+  border-radius: 9px;
+  transition: background 0.15s, filter 0.15s;
+}
+
+.rk-btn-secondary.preclass-course-op {
+  background: var(--pre-fill-hover);
+}
+
+.rk-btn-secondary.preclass-course-op:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rk-text-primary) 13%, transparent);
+}
+
+.rk-btn-primary.preclass-course-op {
+  font-weight: 600;
+}
+
+.rk-btn-primary.preclass-course-op:hover:not(:disabled) {
+  background: var(--rk-brand);
+  filter: brightness(1.08);
+}
+
+.preclass-more {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--rk-text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.preclass-more:hover {
+  color: var(--rk-brand);
+  background: var(--rk-bg-hover);
+}
+
+.rk-float.rk-dropdown:has(.preclass-more-item) {
+  width: 128px;
+  min-width: 128px;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--rk-text-primary) 8%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.rk-float.rk-dropdown:has(.preclass-more-item) .rk-dropdown-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rk-dropdown-item.preclass-more-item {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 4px;
+}
+
+.rk-dropdown-item.preclass-more-item:hover, .rk-dropdown-item.preclass-more-item[data-highlighted='true'] {
+  background: color-mix(in srgb, var(--rk-text-primary) 8%, transparent);
+}
+
+.rk-dropdown-item.preclass-more-item[data-danger='true']:hover, .rk-dropdown-item.preclass-more-item[data-danger='true'][data-highlighted='true'] {
+  background: color-mix(in srgb, var(--rk-danger) 14%, transparent);
+}

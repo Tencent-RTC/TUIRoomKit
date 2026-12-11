@@ -1,3 +1,5 @@
+@use '../../../base/theme/mixins' as *;
+
 .caption-settings-mobile {
   display: flex;
   flex-direction: column;
@@ -5,30 +7,20 @@
 }
 
 .caption-settings-back {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
+  @include icon-button(32px);
+
   color: var(--rk-text-primary);
-  cursor: pointer;
-  background: transparent;
-  border: 0;
   transform: rotate(180deg);
 }
 
 .caption-settings-title {
+  @include ellipsis;
+
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-lg);
   font-weight: 600;
   line-height: 20px;
   color: var(--rk-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .caption-settings-row {
@@ -64,26 +56,6 @@
 .caption-settings-hint {
   font-size: var(--rk-fs-sm);
   color: var(--rk-text-tertiary);
-}
-
-.caption-settings-mobile .rk-switch.rk-switch-lg {
-  width: 44px;
-  height: 26px;
-  padding: 3px;
-}
-
-.caption-settings-mobile .rk-switch-lg .rk-switch-thumb {
-  width: 20px;
-  height: 20px;
-}
-
-.caption-settings-mobile .rk-switch-on.rk-switch-lg .rk-switch-thumb {
-  transform: translateX(18px);
-}
-
-.caption-settings-langs {
-  display: flex;
-  flex-direction: column;
 }
 
 .caption-settings-lang {

@@ -41,8 +41,8 @@ export function MicLevelIcon(props: MicLevelIconProps) {
    */
   const level = Math.min(volume / SPEECH_PEAK, 1);
   const scale = WAVE_MIN_SCALE + (WAVE_MAX_SCALE - WAVE_MIN_SCALE) * level;
-  const capsuleTop = 12.5;
-  const capsuleHeight = 53.125;
+  const capsuleTop = (2 / 16) * 100;
+  const capsuleHeight = (8.5 / 16) * 100;
   const waveInset = (capsuleTop + (1 - scale) * capsuleHeight).toFixed(1);
 
   return (

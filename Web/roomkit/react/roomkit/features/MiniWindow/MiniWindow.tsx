@@ -1,4 +1,4 @@
-import { forwardRef, useContext, useEffect, useImperativeHandle } from 'react';
+import { forwardRef, useContext, useEffect, useImperativeHandle, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { DeviceStatus, useDeviceState } from 'tuikit-atomicx-react/room';
 import { IconRestore, OVERLAY_CONTEXT_KEY, TUIToast, useUIConfig } from '../../base';
@@ -20,7 +20,12 @@ export interface MiniWindowExpose {
   dismissAuto: () => void;
 }
 
-export const MiniWindow = forwardRef<MiniWindowExpose>((_props, ref) => {
+export interface MiniWindowProps {
+  /** The scene swaps its stage for a placeholder while the meeting plays in the system window. */
+  onPipChange?: (isPip: boolean) => void;
+}
+
+export const MiniWindow = forwardRef<MiniWindowExpose, MiniWindowProps>(({ onPipChange }, ref) => {
   const { t } = useI18n();
   const { uiConfig } = useUIConfig();
   const { isSessionActive } = useWhiteboardState();
@@ -37,25 +42,41 @@ export const MiniWindow = forwardRef<MiniWindowExpose>((_props, ref) => {
 
   /* The mini window cannot carry a board or an annotation, so either one keeps it shut from
      the moment it starts: before the SDK binds an annotation, and while a board is still
-     faking the local share it has no picture for. A local screen share keeps it shut too. */
-  const isScreenSharing = screenStatus === DeviceStatus.On;
-  let blockedTip = '';
-  if (isSessionActive) {
-    blockedTip = 'Room.PipUnavailableWithWhiteboard';
-  } else if (isScreenSharing) {
-    blockedTip = 'Room.PipUnavailableWithScreenShare';
-  }
-  const blocked = Boolean(blockedTip);
+     faking the local share it has no picture for. */
+  const blocked = isSessionActive;
 
   async function minimize(options?: MinimizeOptions) {
     if (blocked) {
       if (!options?.auto) {
-        TUIToast.info(t(blockedTip));
+        TUIToast.info(t('Room.PipUnavailableWithWhiteboard'));
       }
       return;
     }
     await openWindow(options);
   }
+
+  const minimizeRef = useRef(minimize);
+  minimizeRef.current = minimize;
+
+  /* A local screen share moves the meeting into the mini window, so the user can work in the
+     shared app and still see the room. Ending the share closes it only if the share opened it. */
+  const isScreenSharing = screenStatus === DeviceStatus.On;
+  const wasScreenSharingRef = useRef(isScreenSharing);
+  useEffect(() => {
+    if (wasScreenSharingRef.current === isScreenSharing) {
+      return;
+    }
+    wasScreenSharingRef.current = isScreenSharing;
+    if (isScreenSharing) {
+      void minimizeRef.current({ auto: true });
+    } else {
+      dismissAuto();
+    }
+  }, [isScreenSharing, dismissAuto]);
+
+  useEffect(() => {
+    onPipChange?.(isPip);
+  }, [isPip, onPipChange]);
 
   // Also watches `minimized`, so a window that finishes opening after the session starts still closes.
   useEffect(() => {

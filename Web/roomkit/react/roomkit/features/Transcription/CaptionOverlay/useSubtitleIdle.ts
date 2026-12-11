@@ -1,123 +1,71 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { RealtimeTranscriberEvent, useAITranscriberState } from 'tuikit-atomicx-react/room';
 import { SUBTITLE_IDLE_MS } from '../constants';
 import { setEnableHintVisible, setIsIdle, useSubtitleViewState } from '../useSubtitleViewState';
 
-/** Shared across dock remounts so a leftover timer cannot kill the next intro. */
-let idleTimer: ReturnType<typeof setTimeout> | null = null;
-
 /**
- * Dims the caption dock while nobody is speaking, and wakes it on the next
- * transcript or user interaction. Idling only changes opacity.
+ * Fades the caption dock after a quiet stretch: no new transcript line and
+ * no user interaction for `SUBTITLE_IDLE_MS`. Fading also dismisses the
+ * one-shot intro hint; the next transcript line or pointer interaction
+ * wakes it. While `active` is false (held or closed) it stays awake.
  */
-export function useSubtitleIdle(enabled: boolean, hasVisibleContent: boolean) {
+export function useSubtitleIdle(active: boolean) {
   const { isIdle, enableHintVisible } = useSubtitleViewState();
   const { subscribeEvent, unsubscribeEvent } = useAITranscriberState();
-  const enabledRef = useRef(enabled);
-  const contentRef = useRef(hasVisibleContent);
-  const hintRef = useRef(enableHintVisible);
-  const idleRef = useRef(isIdle);
-  enabledRef.current = enabled;
-  contentRef.current = hasVisibleContent;
-  hintRef.current = enableHintVisible;
-  idleRef.current = isIdle;
 
-  const clearIdleTimer = () => {
-    if (idleTimer) {
-      clearTimeout(idleTimer);
-      idleTimer = null;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimerRef.current) {
+      clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
     }
-  };
+  }, []);
 
-  const wake = () => {
+  const wake = useCallback(() => {
     setIsIdle(false);
     clearIdleTimer();
-    if (!enabledRef.current) {
+    if (!activeRef.current) {
       return;
     }
-    idleTimer = setTimeout(() => {
-      idleTimer = null;
+    idleTimerRef.current = setTimeout(() => {
+      idleTimerRef.current = null;
       setIsIdle(true);
       setEnableHintVisible(false);
     }, SUBTITLE_IDLE_MS);
-  };
+  }, [clearIdleTimer]);
 
-  const syncIdleState = () => {
-    if (!enabledRef.current) {
-      return;
-    }
-    if (hintRef.current) {
-      wake();
-      return;
-    }
-    if (!contentRef.current) {
-      clearIdleTimer();
-      setIsIdle(true);
-      return;
-    }
-    if (!idleRef.current && !idleTimer) {
-      wake();
-    }
-  };
-
-  const wakeRef = useRef(wake);
-  const syncRef = useRef(syncIdleState);
-  wakeRef.current = wake;
-  syncRef.current = syncIdleState;
-
-  const handleTranscriberMessage = () => wakeRef.current();
+  const handleTranscriberMessage = useCallback(() => {
+    wake();
+  }, [wake]);
 
   useEffect(() => {
-    if (!enabled) {
-      unsubscribeEvent(RealtimeTranscriberEvent.onReceiveTranscriberMessage, handleTranscriberMessage);
+    if (!active) {
       clearIdleTimer();
       setIsIdle(false);
       return undefined;
     }
     subscribeEvent(RealtimeTranscriberEvent.onReceiveTranscriberMessage, handleTranscriberMessage);
-    syncRef.current();
+    wake();
     return () => {
       unsubscribeEvent(RealtimeTranscriberEvent.onReceiveTranscriberMessage, handleTranscriberMessage);
     };
-  }, [enabled, subscribeEvent, unsubscribeEvent]);
+    // `active` is read through a ref inside the callbacks; re-arm only on toggle.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, subscribeEvent, unsubscribeEvent]);
 
-  const contentSeen = useRef<boolean | null>(null);
+  // Presenting the intro hint restarts its fade clock.
   useEffect(() => {
-    const wasVisible = contentSeen.current;
-    contentSeen.current = hasVisibleContent;
-    if (!enabled || wasVisible === null) {
-      return;
+    if (enableHintVisible && activeRef.current) {
+      wake();
     }
-    if (!hasVisibleContent) {
-      clearIdleTimer();
-      setIsIdle(true);
-      return;
-    }
-    if (!wasVisible) {
-      wakeRef.current();
-      return;
-    }
-    syncRef.current();
-  }, [enabled, hasVisibleContent]);
-
-  const hintSeen = useRef(false);
-  useEffect(() => {
-    if (!hintSeen.current) {
-      hintSeen.current = true;
-      if (enableHintVisible && enabled) {
-        wakeRef.current();
-      }
-      return;
-    }
-    if (enableHintVisible && enabled) {
-      wakeRef.current();
-    }
-  }, [enableHintVisible, enabled]);
+  }, [enableHintVisible, wake]);
 
   useEffect(() => () => {
-    unsubscribeEvent(RealtimeTranscriberEvent.onReceiveTranscriberMessage, handleTranscriberMessage);
     clearIdleTimer();
-  }, [subscribeEvent, unsubscribeEvent]);
+  }, [clearIdleTimer]);
 
   return { isIdle, wake };
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   IconClose,
@@ -12,13 +12,8 @@ import {
   TUISwitch,
   useI18n,
 } from '../../base';
-import {
-  DeviceStatus,
-  useDeviceState,
-  useRoomParticipantState,
-  useRoomState,
-} from 'tuikit-atomicx-react/room';
-import type { RoomParticipant } from 'tuikit-atomicx-react/room';
+import { useRoomParticipantState, useRoomState } from 'tuikit-atomicx-react/room';
+import type { RoomParticipant, RoomUser } from 'tuikit-atomicx-react/room';
 import { readTrophyCount } from '../EduTools/Trophy/trophyActions';
 import {
   matchesParticipantQuery,
@@ -55,6 +50,9 @@ export interface EduRosterProps {
 
 type EduRosterSortKey = 'name' | 'trophy';
 
+/** Placeholder ids left behind when a booked profile cannot be resolved. */
+const INVALID_USER_ID = /#|not[_-]?found/i;
+
 export function EduRoster(props: EduRosterProps) {
   const { open, onUpdateOpen } = props;
   const { t, language } = useI18n();
@@ -64,9 +62,43 @@ export function EduRoster(props: EduRosterProps) {
   }
 
   useParticipantAutoLoad();
-  const { currentRoom } = useRoomState();
+  const { currentRoom, getScheduledAttendees } = useRoomState();
+  const loadAttendees = useRef(getScheduledAttendees);
+  loadAttendees.current = getScheduledAttendees;
+  const [scheduledAttendees, setScheduledAttendees] = useState<RoomUser[]>([]);
+  const loadedRoomId = useRef('');
+  const roomId = currentRoom?.roomId ?? '';
+
+  useEffect(() => {
+    if (!open || !roomId) return undefined;
+    let cancelled = false;
+    if (loadedRoomId.current !== roomId) {
+      loadedRoomId.current = roomId;
+      setScheduledAttendees([]);
+    }
+    const collected: RoomUser[] = [];
+    (async () => {
+      try {
+        let cursor = '';
+        do {
+          // The next page cursor comes back from this request, so the pages cannot run together.
+          // eslint-disable-next-line no-await-in-loop
+          const page = await loadAttendees.current({ roomId, cursor });
+          if (cancelled) return;
+          collected.push(...page.attendees);
+          cursor = page.cursor;
+        } while (cursor);
+        if (!cancelled) setScheduledAttendees(collected);
+      } catch (error) {
+        console.error('[EduRoster] Failed to load scheduled attendees:', error);
+        if (!cancelled) setScheduledAttendees([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, roomId]);
   const { localParticipant, participantList } = useRoomParticipantState();
-  const { microphoneStatus, cameraStatus } = useDeviceState();
   const { isLocal, isRoomOwner, canManageMembers } = useParticipantPermission();
   const { microphoneControl } = useRoomControls();
   const { toggleAllMicrophone } = useRoomControlActions({ education: true });
@@ -125,25 +157,61 @@ export function EduRoster(props: EduRosterProps) {
     const isSelf = isLocal(participant);
     return {
       participant,
+      userId: participant.userId,
       name: participantDisplayName(participant),
+      avatarUrl: participant.avatarUrl || '',
       isSelf,
       isTeacher,
+      isOffline: false,
       trophyCount: readTrophyCount(participant),
-      isMicOn: (isSelf ? microphoneStatus : participant.microphoneStatus) === DeviceStatus.On,
-      isCamOn: (isSelf ? cameraStatus : participant.cameraStatus) === DeviceStatus.On,
     };
   };
+  /** Booked students still outside the room. Joining removes them from this list. */
+  const presentIds = new Set(members.map(item => item.userId));
+  const seenAbsentIds = new Set<string>();
+  const absentMembers = scheduledAttendees.flatMap((user) => {
+    const userId = user.userId.trim();
+    if (!userId || seenAbsentIds.has(userId) || presentIds.has(userId) || userId === teacherId) return [];
+    if (INVALID_USER_ID.test(userId)) return [];
+    seenAbsentIds.add(userId);
+    return [{
+      userId,
+      name: (user.userName || userId).trim() || userId,
+      avatarUrl: user.avatarUrl || '',
+    }];
+  });
   const studentRows = members
     .filter(item => item.userId !== teacherId)
     .filter(participant => matchesParticipantQuery(participant, searchKeyword))
     .sort(compareMembers)
     .map(participant => toRow(participant));
+  // Offline students stay under everyone in the room. Sorting only reorders
+  // that group; it never pulls a missing student above one who has joined.
+  const absentRows = absentMembers
+    .filter((member) => {
+      const keyword = searchKeyword.trim().toLowerCase();
+      if (!keyword) return true;
+      return member.name.toLowerCase().includes(keyword) || member.userId.toLowerCase().includes(keyword);
+    })
+    .sort((left, right) => {
+      const result = left.name.localeCompare(right.name, 'zh');
+      return sortAsc ? result : -result;
+    })
+    .map((member): EduRosterRowData => ({
+      userId: member.userId,
+      name: member.name,
+      avatarUrl: member.avatarUrl,
+      isSelf: false,
+      isTeacher: false,
+      isOffline: true,
+      trophyCount: 0,
+    }));
   // The teacher stays pinned first and is exempt from the column sorting.
   const teacherParticipant = members.find(item => item.userId === teacherId);
   const teacherRows = teacherParticipant && matchesParticipantQuery(teacherParticipant, searchKeyword)
     ? [toRow(teacherParticipant, true)]
     : [];
-  const rows = [...teacherRows, ...studentRows];
+  const rows = [...teacherRows, ...studentRows, ...absentRows];
 
   const isSearchEmpty = Boolean(searchKeyword.trim()) && rows.length === 0;
 
@@ -162,11 +230,11 @@ export function EduRoster(props: EduRosterProps) {
       after: text.slice(splitAt + marker.length),
     };
   })();
-  /* Everyone in the roster is online, so both figures come from the same count;
-     the design's tab shows the online/total pair (ClassRoster-edu __count). */
-  const joinedCount = members.length;
-  const joinedCountLabel = `(${joinedCount}/${joinedCount})`;
-  const attendanceLabel = t('Education.Roster.Attendance', { online: joinedCount, total: joinedCount });
+  /** In-room members over in-room plus booked students who have not entered. */
+  const onlineCount = members.length;
+  const totalCount = onlineCount + absentMembers.length;
+  const joinedCountLabel = `(${onlineCount}/${totalCount})`;
+  const attendanceLabel = t('Education.Roster.Attendance', { online: onlineCount, total: totalCount });
 
   /** Footer: the room owner record carries name and avatar. */
   const teacher = {
@@ -321,7 +389,7 @@ export function EduRoster(props: EduRosterProps) {
           >
             {rows.map(row => (
               <EduRosterRow
-                key={row.participant.userId}
+                key={row.userId}
                 row={row}
                 columns={columns}
                 viewerIsTeacher={viewerIsTeacher}

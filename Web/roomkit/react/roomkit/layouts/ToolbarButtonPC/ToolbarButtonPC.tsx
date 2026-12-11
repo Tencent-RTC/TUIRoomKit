@@ -40,6 +40,7 @@ export interface ToolbarButtonPCProps extends Omit<ButtonHTMLAttributes<HTMLButt
   caretDirection?: 'up' | 'down';
   onClick?: () => void;
   iconSlot?: ReactNode;
+  badgeSlot?: ReactNode;
   menuSlot?: (scope: { close: () => void }) => ReactNode;
 }
 
@@ -61,6 +62,7 @@ export function ToolbarButtonPC(props: ToolbarButtonPCProps) {
     caretDirection = 'up',
     onClick,
     iconSlot,
+    badgeSlot,
     menuSlot,
     className,
     ...attrs
@@ -153,6 +155,7 @@ export function ToolbarButtonPC(props: ToolbarButtonPCProps) {
             </button>
           </TUIPopover>
         )}
+        {badgeSlot}
       </div>
     </TUITooltip>
   );

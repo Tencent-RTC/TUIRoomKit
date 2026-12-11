@@ -1,0 +1,34 @@
+@mixin courseware-file-badge {
+  .courseware-file-badge {
+    --t: var(--rk-text-tertiary);
+
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: end center;
+    width: 28px;
+    height: 32px;
+    padding-bottom: 5px;
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    background: color-mix(in srgb, var(--t) 85%, #000);
+    border-radius: 4px 9px 4px 4px;
+
+    &[data-type='ppt'] { --t: #f76b15; }
+    &[data-type='pdf'] { --t: #e5484d; }
+    &[data-type='img'] { --t: #12a594; }
+
+    &::after {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 9px;
+      height: 9px;
+      content: '';
+      background: color-mix(in srgb, #fff 35%, transparent);
+      border-bottom-left-radius: 3px;
+    }
+  }
+}

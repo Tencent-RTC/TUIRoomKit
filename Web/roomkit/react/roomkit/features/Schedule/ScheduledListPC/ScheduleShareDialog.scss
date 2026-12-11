@@ -1,3 +1,5 @@
+@use '../../../base/theme/mixins' as *;
+
 .cal-share-card {
   min-width: 0;
 }
@@ -35,9 +37,7 @@
 }
 
 .cal-share-link {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include ellipsis;
 }
 
 .cal-share-people-wrap {
@@ -70,15 +70,12 @@
 }
 
 .cal-share-copy {
+  @include icon-button(20px);
+
   flex: none;
-  width: 20px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0;
   margin: -4px 0;
   color: var(--rk-text-tertiary);
   background: var(--rk-bg-surface);
-  border: 0;
   border-radius: 5px;
 }
 
@@ -98,7 +95,6 @@
   border-radius: 999px;
 }
 
-/* Dialog chrome is teleported, so the share card has to restyle the shell from outside its scope. */
 .rk-dialog-mask .rk-dialog:has(.cal-share-card) {
   padding: 22px 24px 20px;
 }

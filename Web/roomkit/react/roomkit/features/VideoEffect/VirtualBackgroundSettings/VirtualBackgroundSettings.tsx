@@ -11,8 +11,14 @@ import backdrop from './assets/backdrop.jpeg';
 import cafe from './assets/cafe.jpeg';
 import classroom from './assets/classroom.jpeg';
 import cityscape from './assets/cityscape.jpeg';
+import lectureHall from './assets/lecture-hall.jpeg';
+import library from './assets/library.jpeg';
 import livingRoom from './assets/living-room.jpeg';
+import mathClassroom from './assets/math-classroom.jpeg';
 import meetingRoom from './assets/meeting-room.jpeg';
+import readingCorner from './assets/reading-corner.jpeg';
+import scienceLab from './assets/science-lab.jpeg';
+import studyRoom from './assets/study-room.jpeg';
 import {
   cachedBackgroundImage,
   createDefaultBackgroundOptions,
@@ -28,12 +34,13 @@ import './VirtualBackgroundSettings.scss';
 
 export interface VirtualBackgroundSettingsProps {
   previewReady?: boolean;
-  /** Replaces the built-in photo set. Ids must be unique across sets: the image cache is keyed by id. */
-  virtualBackgroundImgList?: BackgroundPhoto[];
+  /** Narrow column: 3-up tiles with an 8px gutter. The settings dialog stays 5-up. */
+  compact?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }
 
+/** One photo set for every scene: the conference mock set plus the classroom set. */
 const BACKGROUND_PHOTOS: BackgroundPhoto[] = [
   { id: 'g1', imagePath: meetingRoom },
   { id: 'g2', imagePath: cafe },
@@ -41,6 +48,12 @@ const BACKGROUND_PHOTOS: BackgroundPhoto[] = [
   { id: 'g4', imagePath: livingRoom },
   { id: 'g5', imagePath: classroom },
   { id: 'g6', imagePath: backdrop },
+  { id: 'e1', imagePath: readingCorner },
+  { id: 'e2', imagePath: mathClassroom },
+  { id: 'e3', imagePath: studyRoom },
+  { id: 'e4', imagePath: library },
+  { id: 'e5', imagePath: lectureHall },
+  { id: 'e6', imagePath: scienceLab },
 ];
 
 function hydratePhotoPaths(list: BackgroundOption[]): BackgroundOption[] {
@@ -80,7 +93,7 @@ function handleAbort() {
 }
 
 export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps) {
-  const { previewReady = true, virtualBackgroundImgList, className, style } = props;
+  const { previewReady = true, compact = false, className, style } = props;
   const { t: translate } = useI18n();
   const {
     virtualBackgroundConfig,
@@ -93,7 +106,7 @@ export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps)
   } = useVirtualBackgroundState();
 
   const [options, setOptionsState] = useState<BackgroundOption[]>(
-    () => hydratePhotoPaths(createDefaultBackgroundOptions(virtualBackgroundImgList ?? BACKGROUND_PHOTOS)),
+    () => hydratePhotoPaths(createDefaultBackgroundOptions(BACKGROUND_PHOTOS)),
   );
   const [selectedId, setSelectedIdState] = useState('none');
   const [isReady, setIsReadyState] = useState(false);
@@ -245,7 +258,7 @@ export function VirtualBackgroundSettings(props: VirtualBackgroundSettingsProps)
 
   return (
     <div
-      className={['virtual-background-settings', className ?? ''].filter(Boolean).join(' ')}
+      className={['virtual-background-settings', compact ? 'is-compact' : '', className ?? ''].filter(Boolean).join(' ')}
       style={style}
       role="tabpanel"
     >

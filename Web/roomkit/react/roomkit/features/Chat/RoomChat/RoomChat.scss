@@ -1,0 +1,59 @@
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-panel-list {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 12px 0;
+  overflow: hidden;
+}
+
+.chat-panel-input {
+  flex-shrink: 0;
+}
+
+/*
+ * The mobile chat reuses the global PC classes; `room-chat-mobile` scopes the
+ * mobile-only overrides of `.chat-panel`, `.chat-panel-list` and `.message-input`.
+ */
+.room-chat-mobile.chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--rk-text-primary);
+
+  /* A second tap must not be waited on, or the first tap only dismisses the keyboard. */
+  touch-action: manipulation;
+}
+
+.room-chat-mobile .chat-panel-list {
+  flex: 1;
+  min-height: 0;
+
+  /* This class shares the MessageList root, so it must preserve the mobile inset. */
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.room-chat-mobile .chat-panel-input {
+  flex-shrink: 0;
+}
+
+/* Beats the root `button { all: revert }`, so H5 does not keep the native black control. */
+.room-chat-mobile .rk-list-jump {
+  color: var(--rk-text-secondary);
+  appearance: none;
+  background: var(--rk-bg-surface);
+  border: 1px solid var(--rk-border);
+
+  svg {
+    fill: none;
+  }
+}

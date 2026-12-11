@@ -1,10 +1,17 @@
-import { useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { MirrorType, VideoStreamType, useDeviceState } from 'tuikit-atomicx-react/room';
+import { VideoStreamType } from 'tuikit-atomicx-react/room';
+import type { RoomParticipant } from 'tuikit-atomicx-react/room';
+import { useFlipCamera } from '../../Device/useFlipCamera';
 import ParticipantViewOverlayMobile from '../ParticipantViewOverlayMobile/ParticipantViewOverlayMobile';
 import GridLayoutMobile from './GridLayoutMobile';
-import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import './RoomViewMobile.scss';
+
+type MobileTileSlotScope = {
+  participant: RoomParticipant;
+  streamType: VideoStreamType;
+  isStreamStopped: boolean;
+  inPip?: boolean;
+};
 
 export interface RoomViewMobileProps {
   /** Drops the built-in overlay so a host-supplied participantViewUI replaces it. */
@@ -13,11 +20,7 @@ export interface RoomViewMobileProps {
   shareLocked?: boolean;
   /** Whose camera the share page's corner window shows; no window when omitted. */
   pipParticipant?: RoomParticipant | null;
-  participantViewUISlot?: (scope: {
-    participant: RoomParticipant;
-    streamType: VideoStreamType;
-    inPip?: boolean;
-  }) => ReactNode;
+  participantViewUISlot?: (scope: MobileTileSlotScope) => ReactNode;
   className?: string;
   style?: CSSProperties;
 }
@@ -28,8 +31,6 @@ export interface RoomViewMobileProps {
  * inside the gallery instead of switching layouts. Who the share page's corner
  * window follows is the host's call, passed in as `pipParticipant`.
  */
-const FLIP_TIMEOUT_MS = 5000;
-
 export function RoomViewMobile({
   hideOverlay,
   shareLocked,
@@ -38,74 +39,21 @@ export function RoomViewMobile({
   className,
   style,
 }: RoomViewMobileProps) {
-  const { isFrontCamera, localMirrorType, switchCamera, switchMirror } = useDeviceState();
-  /* Same rule as SwitchCameraButton: the back camera never mirrors, and the front
-     camera's setting comes back on the return trip. Held here rather than on the tile,
-     because paging remounts the tile and would drop it. */
-  const frontMirrorRef = useRef(MirrorType.Auto);
-  const mirrorSeededRef = useRef(false);
-  if (!mirrorSeededRef.current) {
-    mirrorSeededRef.current = true;
-    frontMirrorRef.current = isFrontCamera ? localMirrorType : MirrorType.Auto;
-  }
+  /* The stage owns the flip rather than the tile: paging remounts the tile, which would
+     forget the front camera's mirror setting. */
+  const { isFlipping, flipCamera } = useFlipCamera();
 
-  /* isFrontCamera only updates once switchCamera resolves, so overlapping flips would
-     all aim the same way and save the back camera's Disable as the front setting.
-     A flip that never settles frees the button after FLIP_TIMEOUT_MS; once a newer
-     flip has started, the stale one neither applies its mirror nor clears the lock. */
-  const [isPending, setIsPending] = useState(false);
-  const isPendingRef = useRef(false);
-  const flipIdRef = useRef(0);
-
-  function setPending(value: boolean) {
-    isPendingRef.current = value;
-    setIsPending(value);
-  }
-
-  async function handleFlipCamera() {
-    if (isPendingRef.current) {
-      return;
-    }
-    const id = ++flipIdRef.current;
-    setPending(true);
-    const timer = setTimeout(() => {
-      if (id === flipIdRef.current) {
-        setPending(false);
-      }
-    }, FLIP_TIMEOUT_MS);
-    try {
-      // Captured before the await: hook values are render snapshots, unlike Vue refs.
-      const toFront = !isFrontCamera;
-      if (!toFront) {
-        frontMirrorRef.current = localMirrorType;
-      }
-      await switchCamera({ isFrontCamera: toFront });
-      if (id !== flipIdRef.current) {
-        return;
-      }
-      await switchMirror({ mirror: toFront ? frontMirrorRef.current : MirrorType.Disable });
-    } finally {
-      clearTimeout(timer);
-      if (id === flipIdRef.current) {
-        setPending(false);
-      }
-    }
-  }
-
-  const renderParticipantViewUI = (slotProps: {
-    participant: RoomParticipant;
-    streamType: VideoStreamType;
-    inPip?: boolean;
-  }) => (
+  const renderParticipantViewUI = (slotProps: MobileTileSlotScope) => (
     <>
       {!hideOverlay && slotProps.streamType !== VideoStreamType.Screen && (
         <ParticipantViewOverlayMobile
           participant={slotProps.participant}
           streamType={slotProps.streamType}
+          isStreamStopped={slotProps.isStreamStopped}
           inPip={slotProps.inPip}
-          flipPending={isPending}
+          flipPending={isFlipping}
           onFlipCamera={() => {
-            void handleFlipCamera();
+            void flipCamera();
           }}
         />
       )}

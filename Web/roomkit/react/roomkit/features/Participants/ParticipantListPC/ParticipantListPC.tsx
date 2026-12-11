@@ -15,7 +15,7 @@ import { useParticipantAutoLoad, useParticipantList, useRoomControls } from '../
 import UserPickerPC from '../UserPickerPC/UserPickerPC';
 import ParticipantRow from './ParticipantRow';
 import PendingRow from './PendingRow';
-import { useSectionFlex } from './useSectionFlex';
+import { useSectionFlex } from '../useSectionFlex';
 import './ParticipantListPC.scss';
 
 export interface ParticipantListPCProps {
@@ -46,7 +46,7 @@ export function ParticipantListPC(props: ParticipantListPCProps) {
   const { canManageMembers, microphoneControl, cameraControl, screenShareControl } = useRoomControls();
   const { toggleAllMicrophone, toggleAllCamera, toggleAllScreenShare } = useRoomControlActions();
   const { invitePickerOpen, setInvitePickerOpen, openInvitePicker, callAll, inviteContacts } = useParticipantCall();
-  const { bodyRef, joinedSectionRef, pendingSectionRef, joinedTall, pendingTall, isBothTall } = useSectionFlex(
+  const { bodyRef, joinedSectionRef, joinedTall } = useSectionFlex(
     [joinedRows.length, pendingRows.length, joinedExpanded, pendingExpanded, hasPending],
   );
 
@@ -75,13 +75,10 @@ export function ParticipantListPC(props: ParticipantListPCProps) {
         </TUIButton>
       </div>
 
-      <div
-        ref={bodyRef}
-        className={['participant-panel-body', isBothTall ? 'is-both-tall' : ''].filter(Boolean).join(' ')}
-      >
+      <div ref={bodyRef} className="participant-panel-body">
         <section
           ref={joinedSectionRef}
-          className={['participant-panel-section', joinedTall ? 'is-fill' : ''].filter(Boolean).join(' ')}
+          className={['participant-panel-section is-joined', joinedTall ? 'is-fill' : ''].filter(Boolean).join(' ')}
         >
           <header className="participant-panel-heading">
             <button
@@ -109,10 +106,7 @@ export function ParticipantListPC(props: ParticipantListPCProps) {
         </section>
 
         {hasPending && (
-          <section
-            ref={pendingSectionRef}
-            className={['participant-panel-section', pendingTall ? 'is-fill' : ''].filter(Boolean).join(' ')}
-          >
+          <section className="participant-panel-section is-pending">
             <header className="participant-panel-heading">
               <button
                 className="participant-panel-toggle"

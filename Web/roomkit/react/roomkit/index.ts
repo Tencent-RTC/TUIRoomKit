@@ -13,6 +13,7 @@ registerSceneViews(SCENE_VIEWS);
 // Core API
 export { RoomKit, ExitReason, RoomLayoutTemplate, RoomScene, genTestUserSig } from './core';
 export type {
+  CoursewareItem,
   CreateAndJoinOptions,
   Credentials,
   ExitedPayload,
@@ -28,12 +29,17 @@ export type {
 } from './core';
 
 // Scene views
-export { ConferenceView } from './views/conference';
-export { EDUCATION_VIRTUAL_BACKGROUND_IMG_LIST } from './views/education/virtualBackgroundImgList';
+export { ConferenceView, PreConferenceView } from './views/conference';
+export type { PreConferenceViewProps } from './views/conference';
+export { PreClassView } from './views';
+export type { ClassRole, PreClassViewProps } from './features/Schedule/classTypes';
 
 // i18n
 export { i18n, t, useI18n } from './i18n';
 export type { Language } from './i18n';
+
+// Copy feedback for TUICopyButton
+export { useCopyFeedback } from './base';
 
 // UI config and base components
 export {
@@ -46,6 +52,7 @@ export {
   TUIBadge,
   TUIButton,
   TUICheckbox,
+  TUICopyButton,
   TUIDatePicker,
   TUIDialog,
   TUIDropdown,
@@ -93,6 +100,7 @@ export type { IconName, IconOverrides } from './base/icons/names';
 export {
   AudioDeviceMenu,
   checkInsecureContext,
+  DeviceDetect,
   LanguageButton,
   MeetingDetailMobile,
   MicLevelIcon,
@@ -103,10 +111,12 @@ export {
   ThemeButton,
   useDeviceFault,
   useResolvedContacts,
+  useUserIdLookup,
   UserPickerPC,
   VideoDeviceMenu,
 } from './features';
 export type {
+  DeviceDetectEnterPreference,
   PickedContact,
   PickerContact,
   ScheduleFailure,

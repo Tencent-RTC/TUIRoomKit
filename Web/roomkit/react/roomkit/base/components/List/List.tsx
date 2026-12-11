@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
-import { IconChevron } from '../../icons';
+import { IconCollapse } from '../../icons';
 import { flattenVNodes } from './flattenVNodes';
 import {
   canCommitRowHeight,
@@ -40,6 +40,10 @@ export interface ListProps {
   /** Show a control that returns to the last row once that row has left the viewport. */
   jumpToEnd?: boolean;
   jumpLabel?: string;
+  /** Space between rows. The scroller stacks its rows in a column. */
+  gap?: number | string;
+  /** Cap the scroller and scroll inside it. Does not window the rows. */
+  maxHeight?: number | string;
   onScroll?: (offset: number) => void;
   /** Mirrors the Vue `update:stickToBottom` emit; fired whenever the follow state changes. */
   onStickToBottomChange?: (value: boolean) => void;
@@ -85,6 +89,8 @@ export const TUIList = forwardRef<ListExpose, ListProps>((props, ref) => {
     atBottomThreshold = 4,
     jumpToEnd = false,
     jumpLabel = '',
+    gap,
+    maxHeight,
     onScroll,
     onStickToBottomChange,
     emptySlot,
@@ -604,10 +610,16 @@ export const TUIList = forwardRef<ListExpose, ListProps>((props, ref) => {
     width: toCssSize(width),
     height: toCssSize(height),
     ...(auto ? {} : { '--rk-list-row-height': `${itemHeight}px` }),
+    ...(gap != null ? { '--rk-list-gap': toCssSize(gap) } : {}),
   } as CSSProperties;
-  const scrollerStyle: CSSProperties | undefined = capByRows != null && height == null
-    ? { height: `${capByRows}px` }
-    : undefined;
+  const scrollerStyle: CSSProperties = {};
+  if (capByRows != null && height == null) {
+    scrollerStyle.height = `${capByRows}px`;
+  }
+  if (maxHeight != null) {
+    const cap = toCssSize(maxHeight);
+    if (cap) scrollerStyle.maxHeight = cap;
+  }
   const keys = children.map((vnode, index) => rowKey(vnode, index));
   const keysSignature = JSON.stringify(keys);
 
@@ -758,6 +770,7 @@ export const TUIList = forwardRef<ListExpose, ListProps>((props, ref) => {
         'rk-list',
         variant === 'plain' ? 'rk-list-plain' : '',
         auto ? 'rk-list-auto' : '',
+        gap != null ? 'rk-list-stack' : '',
         className,
       ].filter(Boolean).join(' ')}
       style={{ ...frameStyle, ...style }}
@@ -769,8 +782,9 @@ export const TUIList = forwardRef<ListExpose, ListProps>((props, ref) => {
           constrained ? 'rk-list-constrained' : '',
           height != null ? 'rk-list-fill' : '',
           !scrollbar ? 'rk-list-no-scrollbar' : '',
+          maxHeight != null ? 'rk-list-max-height' : '',
         ].filter(Boolean).join(' ')}
-        style={scrollerStyle}
+        style={Object.keys(scrollerStyle).length ? scrollerStyle : undefined}
         role="list"
         onScroll={handleScroll}
       >
@@ -830,7 +844,7 @@ export const TUIList = forwardRef<ListExpose, ListProps>((props, ref) => {
             aria-label={jumpLabel}
             onClick={jumpToLast}
           >
-            <IconChevron size={14} />
+            <IconCollapse size={14} />
           </button>
         )
         : null}

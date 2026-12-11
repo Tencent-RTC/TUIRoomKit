@@ -13,12 +13,16 @@ export function useCaptionDockChrome(isOverlayHeld: boolean) {
   const { asrOn, isMemberStopped } = useASRState();
 
   const isStoppedHint = !asrOn && isMemberStopped;
+  /** Anything on screen the fade must not wipe out. */
   const hasVisibleContent = enableHintVisible || hasCaptionMessages || isOverlayHeld || isStoppedHint;
   const showDockActions = asrOn && !enableHintVisible;
 
-  const enabled = (asrOn || isStoppedHint) && capViewOpen && !isOverlayHeld;
-  const { isIdle, wake } = useSubtitleIdle(enabled, hasVisibleContent);
+  const { isIdle, wake } = useSubtitleIdle(
+    (asrOn || isStoppedHint) && capViewOpen && !isOverlayHeld,
+  );
 
+  // Stopping does not toggle `active`, so re-arm here: the stopped card
+  // lingers this long after the stop before it fades.
   const wakeRef = useRef(wake);
   wakeRef.current = wake;
   const stoppedSeen = useRef(false);
@@ -32,6 +36,7 @@ export function useCaptionDockChrome(isOverlayHeld: boolean) {
     }
   }, [isStoppedHint]);
 
+  // The stopped card has no close button; the idle fade is its only way out.
   useEffect(() => {
     if (!isIdle || !isStoppedHint) {
       return undefined;
@@ -46,6 +51,7 @@ export function useCaptionDockChrome(isOverlayHeld: boolean) {
 
   return {
     isStoppedHint,
+    hasVisibleContent,
     showDockActions,
     isIdle,
     wake,

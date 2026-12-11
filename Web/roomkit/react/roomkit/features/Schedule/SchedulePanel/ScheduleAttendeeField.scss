@@ -1,24 +1,12 @@
+@use '../../../base/theme/mixins' as *;
+
 .sch-field.is-attendee {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 8px 16px;
   align-items: start;
-  min-width: 0;
 }
 
 .sch-field.is-attendee .sch-label {
-  font-size: var(--rk-fs-md);
-  font-weight: 400;
   line-height: 40px;
   color: var(--rk-text-primary);
-}
-
-.sch-participant-input {
-  box-sizing: border-box;
-  height: 40px;
-  min-height: 40px;
-  background: var(--rk-bg-raised, var(--rk-bg-surface));
-  border: 1px solid var(--rk-border);
 }
 
 .sch-attendee-field .sch-participant-input:focus-within {
@@ -34,12 +22,9 @@
 }
 
 .sch-attendee-add {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
+  @include icon-button(28px);
+
   color: var(--rk-text-secondary);
-  border: 0;
   border-radius: 6px;
 }
 
@@ -52,12 +37,7 @@
   max-height: 240px;
   padding: 6px;
   overflow-y: auto;
-  scrollbar-width: none;
   border-radius: 8px;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
 }
 
 .sch-attendee-empty {
@@ -91,11 +71,10 @@
 }
 
 .sch-attendee-hit-name {
-  overflow: hidden;
+  @include ellipsis;
+
   font-size: var(--rk-fs-md);
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sch-attendee-chips {
@@ -118,20 +97,16 @@
 }
 
 .sch-attendee-chip-name {
+  @include ellipsis;
+
   max-width: 120px;
-  overflow: hidden;
   font-size: var(--rk-fs-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sch-attendee-chip-x {
-  width: 18px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0;
+  @include icon-button(18px);
+
   color: var(--rk-text-tertiary);
-  border: 0;
   border-radius: 50%;
 }
 
@@ -148,11 +123,6 @@
 }
 
 @media (width <= 520px) {
-  .sch-field.is-attendee {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-
   .sch-field.is-attendee .sch-label {
     line-height: 22px;
   }

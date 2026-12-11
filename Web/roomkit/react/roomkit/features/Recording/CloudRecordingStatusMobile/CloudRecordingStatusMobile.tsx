@@ -57,7 +57,7 @@ export function CloudRecordingStatusMobile(props: CloudRecordingStatusMobileProp
     if (!canRecord || isBusyRef.current) {
       return;
     }
-    const pending = TUIMessageBox.confirm({
+    const pending = TUIMessageBox.danger({
       title: t('CloudRecording.StopTitle'),
       message: t('CloudRecording.StopContent'),
       confirmText: t('CloudRecording.StopConfirm'),

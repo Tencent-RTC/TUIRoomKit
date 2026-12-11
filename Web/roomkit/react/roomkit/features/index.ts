@@ -1,8 +1,7 @@
-export { default as ChatButton } from './Chat/ChatButton/ChatButton';
+export { default as ChatButtonPC } from './Chat/ChatButton/ChatButtonPC';
 export { default as ChatButtonMobile } from './Chat/ChatButton/ChatButtonMobile';
-export { default as RoomChatPC } from './Chat/RoomChatPC/RoomChatPC';
-export { default as RoomChatMobile } from './Chat/RoomChatMobile/RoomChatMobile';
-export { default as ChatOverlayMobile } from './Chat/ChatOverlayMobile/ChatOverlayMobile';
+export { default as RoomChat } from './Chat/RoomChat/RoomChat';
+export { default as ChatBullet } from './Chat/ChatBullet/ChatBullet';
 
 export { default as CameraButton } from './Device/CameraButton/index';
 export { default as CameraButtonMobile } from './Device/CameraButton/CameraButtonMobile';
@@ -17,6 +16,8 @@ export {
   checkInsecureContext,
   useDeviceFault,
 } from './Device/useDeviceFault';
+export { default as DeviceDetect } from './Device/DeviceDetect/DeviceDetect';
+export type { DeviceDetectEnterPreference } from './Device/DeviceDetect/DeviceDetect';
 
 export { default as MiniWindow } from './MiniWindow/MiniWindow';
 export { isPictureInPictureSupported } from './MiniWindow/useMiniWindow';
@@ -26,9 +27,10 @@ export { default as ParticipantButtonMobile } from './Participants/ParticipantBu
 export { default as ParticipantListPC } from './Participants/ParticipantListPC/ParticipantListPC';
 export { default as ParticipantListMobile } from './Participants/ParticipantListMobile/ParticipantListMobile';
 export { default as Trophy } from './EduTools/Trophy/Trophy';
+export { default as CoursewareList } from './EduTools/CoursewareList/CoursewareList';
 export { default as EduRoster } from './EduRoster/EduRoster';
 export { default as UserPickerPC } from './Participants/UserPickerPC/UserPickerPC';
-export { useResolvedContacts } from './Participants/contactData';
+export { useResolvedContacts, useUserIdLookup } from './Participants/contactData';
 export type { PickedContact, PickerContact } from './Participants/contactData';
 
 export { default as CloudRecordingButtonPC } from './Recording/CloudRecordingButtonPC/CloudRecordingButtonPC';

@@ -4,6 +4,11 @@
   gap: 10px;
 }
 
+.virtual-background-settings.is-compact .virtual-background-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .virtual-background-item {
   display: flex;
   align-items: stretch;

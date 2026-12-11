@@ -1,3 +1,5 @@
+@use '../../../base/theme/mixins' as *;
+
 .meeting-detail-mobile {
   position: relative;
   display: flex;
@@ -60,13 +62,12 @@
 }
 
 .meeting-detail-title {
+  @include ellipsis;
+
   min-width: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-xl);
   font-weight: 600;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .meeting-detail-back,
@@ -113,22 +114,12 @@
   border-radius: var(--rk-radius-sm);
 }
 
-.meeting-detail-back:active,
-.meeting-detail-more:active {
-  opacity: 0.72;
-}
-
 .meeting-detail-body {
   flex: 1;
   min-height: 0;
   padding: 12px 16px 16px;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-
-.meeting-detail-body::-webkit-scrollbar {
-  display: none;
 }
 
 .meeting-detail-card {
@@ -177,12 +168,11 @@ button.meeting-detail-row {
 }
 
 .meeting-detail-text {
+  @include ellipsis;
+
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .meeting-detail-text.is-fit {
@@ -229,6 +219,8 @@ button.meeting-detail-row {
   border-radius: var(--rk-radius-sm);
 }
 
+.meeting-detail-back:active,
+.meeting-detail-more:active,
 .meeting-detail-copy:active {
   opacity: 0.72;
 }
@@ -278,7 +270,6 @@ button.meeting-detail-row {
   padding: 12px 16px 0;
 }
 
-/* TUIInput pads its prefix and field 8px + 10px; the draft keeps 6px between them. */
 .meeting-detail-search .meeting-detail-search-input {
   box-sizing: border-box;
   gap: 6px;
@@ -306,11 +297,10 @@ button.meeting-detail-row {
 }
 
 .meeting-detail-member-name {
+  @include ellipsis;
+
   min-width: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-lg);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .meeting-detail-tag {
@@ -331,22 +321,4 @@ button.meeting-detail-row {
   font-size: var(--rk-fs-md);
   color: var(--rk-text-tertiary);
   text-align: center;
-}
-
-.meeting-detail-cancel-desc {
-  margin: 0;
-  font-size: var(--rk-fs-md);
-  line-height: 1.6;
-  color: var(--rk-text-secondary);
-}
-
-.meeting-detail-cancel-actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-}
-
-.meeting-detail-cancel-btn {
-  flex: 1;
 }

@@ -1,0 +1,39 @@
+.profile-user-id {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--rk-text-tertiary);
+  background: var(--rk-bg-hover);
+}
+
+.profile-user-id.is-sm {
+  height: 36px;
+  padding: 0 4px 0 10px;
+  font-size: 13px;
+  line-height: 18px;
+  border-radius: 8px;
+}
+
+.profile-user-id.is-lg {
+  height: 48px;
+  padding: 0 8px 0 14px;
+  font-size: 15px;
+  line-height: 20px;
+  border-radius: 12px;
+}
+
+.profile-user-id-label {
+  flex: none;
+}
+
+.profile-user-id-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font: inherit;
+  color: var(--rk-text-primary);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -223,3 +223,62 @@
 .user-picker-pc-side-row .user-picker-pc-remove:hover {
   color: var(--rk-text-primary);
 }
+
+/* Adding by userId is an action, so it gets an icon instead of an avatar and no checkbox. */
+.user-picker-pc-uid-hint {
+  flex: none;
+  padding: 6px 8px 4px;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--rk-fs-sm);
+  color: var(--rk-text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-picker-pc-uid-sep {
+  flex: none;
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--rk-border);
+}
+
+.user-picker-pc-row.user-picker-pc-uid-action {
+  gap: 12px;
+  min-height: 56px;
+}
+
+.user-picker-pc-uid-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--rk-brand);
+  background: color-mix(in srgb, var(--rk-brand) 16%, transparent);
+  border-radius: var(--rk-radius-md);
+}
+
+.user-picker-pc-uid-action .user-picker-pc-name {
+  font-weight: 400;
+  color: var(--rk-text-secondary);
+}
+
+.user-picker-pc-uid-code {
+  font: inherit;
+  font-weight: 500;
+  color: var(--rk-text-primary);
+}
+
+.user-picker-pc-uid-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  color: var(--rk-on-accent);
+  background: var(--rk-brand);
+  border-radius: var(--rk-radius-sm);
+}

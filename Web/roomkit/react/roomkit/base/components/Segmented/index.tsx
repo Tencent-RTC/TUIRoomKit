@@ -6,19 +6,39 @@ export interface TUISegmentedOption {
 }
 
 export interface TUISegmentedProps {
+  className?: string;
   modelValue: string;
   options: TUISegmentedOption[];
   size?: 'sm' | 'md';
+  /** Track fill. A CSS color, including `var(--token)`. Defaults to the muted surface. */
+  track?: string;
+  /** `soft` is the muted track. `outline` is the bordered surface plate, with tighter small items. */
+  variant?: 'soft' | 'outline';
+  ariaLabel?: string;
   onUpdateModelValue?: (value: string) => void;
 }
 
-export function TUISegmented({ modelValue, options, size = 'md', onUpdateModelValue }: TUISegmentedProps) {
+export function TUISegmented({
+  className,
+  modelValue,
+  options,
+  size = 'md',
+  track,
+  variant = 'soft',
+  ariaLabel,
+  onUpdateModelValue,
+}: TUISegmentedProps) {
   function select(value: string) {
     if (value !== modelValue) onUpdateModelValue?.(value);
   }
 
   return (
-    <div className={`rk-segmented rk-segmented-${size}`} role="tablist">
+    <div
+      className={['rk-segmented', `rk-segmented-${size}`, variant === 'outline' ? 'is-outline' : '', className ?? ''].filter(Boolean).join(' ')}
+      style={track ? { background: track } : undefined}
+      role="tablist"
+      aria-label={ariaLabel}
+    >
       {options.map(option => (
         <button
           key={option.value}

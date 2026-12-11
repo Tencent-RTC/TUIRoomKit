@@ -116,9 +116,15 @@ export function useSilenceAll() {
   const { messageList } = useChatContext(roomId);
   const envelope = latestProtocolEvent(messageList ?? [], SILENCE_ALL_EVENT_ID, ['chat-disabled', 'chat-allowed']);
   const silenceAll = envelope?.event === 'chat-disabled';
-  async function toggleSilenceAll(): Promise<void> {
-    await sendNotice(SILENCE_ALL_EVENT_ID, roomId, silenceAll ? 'chat-allowed' : 'chat-disabled', {})
-      .catch(error => console.error('[RoomKit.silenceAll] publish failed:', error));
+  /** Flips the class-wide silence by publishing the state on the timeline; resolves whether the publish landed. */
+  async function toggleSilenceAll(): Promise<boolean> {
+    try {
+      await sendNotice(SILENCE_ALL_EVENT_ID, roomId, silenceAll ? 'chat-allowed' : 'chat-disabled', {});
+      return true;
+    } catch (error) {
+      console.error('[RoomKit.silenceAll] publish failed:', error);
+      return false;
+    }
   }
   return { silenceAll, toggleSilenceAll };
 }

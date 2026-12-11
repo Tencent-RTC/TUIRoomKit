@@ -1,0 +1,397 @@
+.preclass-book {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.preclass-book-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px 32px 12px;
+  overflow: auto;
+}
+
+.preclass-field {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.preclass-field.is-top {
+  align-items: start;
+}
+
+.preclass-field-label {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--rk-text-secondary);
+}
+
+
+.preclass-field.is-top .preclass-field-label {
+  padding-top: 8px;
+}
+
+.preclass-book-time {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preclass-book-time .rk-date-picker, .preclass-book-time .rk-popover-anchor {
+  display: block;
+  min-width: 0;
+}
+
+.rk-input.preclass-book-input, .preclass-book-date, .preclass-book-select .rk-select-trigger {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--rk-text-primary);
+  background: var(--pre-fill);
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.preclass-book-select {
+  width: 100%;
+}
+
+.preclass-book-date {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 0 12px;
+  color: var(--rk-text-tertiary);
+  cursor: pointer;
+}
+
+.preclass-book-date:hover, .preclass-book-select .rk-select-trigger:hover {
+  background: var(--pre-fill-hover);
+}
+
+.rk-input.preclass-book-input:focus-within, .preclass-book-date.is-open, .preclass-book-select.rk-select-open .rk-select-trigger {
+  border-color: color-mix(in srgb, var(--rk-brand) 60%, transparent);
+}
+
+.preclass-book-date-text {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rk-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-book-mode {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+  padding: 3px;
+  background: var(--pre-fill);
+  border-radius: 12px;
+}
+
+.preclass-book-mode-item {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--rk-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+}
+
+.preclass-book-mode-item:hover:not(:disabled, .is-active) {
+  background: var(--pre-fill-hover);
+}
+
+.preclass-book-mode-item:disabled:not(.is-active) {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.preclass-book-mode-item.is-active {
+  color: #fff;
+  background: var(--rk-brand);
+}
+
+.preclass-book-mode-hint {
+  grid-column: 2;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-book-foot {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px 32px 16px;
+}
+
+.rk-btn.preclass-book-button {
+  min-width: 88px;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 0;
+  border-radius: 12px;
+  transition: background 0.15s, filter 0.15s;
+}
+
+.rk-btn-secondary.preclass-book-button {
+  background: var(--pre-fill-hover);
+}
+
+.rk-btn-secondary.preclass-book-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rk-text-primary) 13%, transparent);
+}
+
+.rk-btn-primary.preclass-book-button {
+  font-weight: 600;
+}
+
+.rk-btn-primary.preclass-book-button:hover:not(:disabled) {
+  background: var(--rk-brand);
+  filter: brightness(1.08);
+}
+
+.preclass-member {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preclass-member .rk-popover-anchor {
+  display: block;
+}
+
+.rk-input.preclass-member-input {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--rk-text-primary);
+  background: var(--pre-fill, var(--rk-bg-raised));
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+
+.rk-input.preclass-member-input:focus-within {
+  border-color: color-mix(in srgb, var(--rk-brand) 60%, transparent);
+}
+
+.preclass-member-add {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--rk-text-tertiary);
+  border: 0;
+  border-radius: 8px;
+}
+
+.preclass-member-add:hover {
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-hover);
+}
+
+.preclass-member-menu {
+  box-sizing: border-box;
+  max-height: 240px;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.preclass-member-empty {
+  padding: 14px 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--rk-text-tertiary);
+  text-align: center;
+}
+
+.preclass-member-hit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--rk-text-primary);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.preclass-member-hit:hover {
+  background: var(--rk-bg-hover);
+}
+
+.preclass-member-hit b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-member-uid-hint {
+  padding: 6px 8px 4px;
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--rk-text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-member-uid-sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--rk-border);
+}
+
+.preclass-member-hit.preclass-member-uid-action {
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 8px;
+}
+
+.preclass-member-uid-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--rk-brand);
+  background: color-mix(in srgb, var(--rk-brand) 16%, transparent);
+  border-radius: 10px;
+}
+
+.preclass-member-uid-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.preclass-member-uid-title,
+.preclass-member-uid-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-member-uid-title {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--rk-text-secondary);
+}
+
+.preclass-member-uid-title code {
+  font: inherit;
+  font-weight: 500;
+  color: var(--rk-text-primary);
+}
+
+.preclass-member-uid-desc {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--rk-text-tertiary);
+}
+
+.preclass-member-uid-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rk-on-accent);
+  background: var(--rk-brand);
+  border-radius: 8px;
+}
+
+.preclass-member-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.preclass-member-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 160px;
+  height: 28px;
+  padding: 0 6px 0 4px;
+  font-size: 12px;
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-brand) 12%, var(--rk-bg-raised));
+  border-radius: 999px;
+}
+
+.preclass-member-chip b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preclass-member-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: var(--rk-text-tertiary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.preclass-member-remove:hover {
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-hover);
+}
+
+.preclass-member-count {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--rk-brand);
+  background: var(--rk-brand-soft);
+  border-radius: 999px;
+}

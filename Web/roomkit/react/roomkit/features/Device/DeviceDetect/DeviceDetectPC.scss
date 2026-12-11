@@ -1,0 +1,235 @@
+@use '../../../base/theme/mixins' as mixins;
+
+.device-detect-pc {
+  position: absolute;
+  inset: 0;
+  z-index: var(--rk-z-dialog);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+
+  /* The pre-join design sits the page on a pure black backdrop. */
+  background: #000;
+
+  .device-detect-foot {
+    display: flex;
+    flex: none;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0 28px 24px;
+  }
+
+  @include mixins.device-detect-hint;
+  @include mixins.device-detect-start;
+
+  /* The enter button locks while the join is in flight. */
+  .device-detect-start:disabled {
+    cursor: not-allowed;
+    filter: none;
+    opacity: 0.6;
+  }
+}
+
+.device-detect-pc-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(943px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  background: var(--rk-bg-surface);
+  border-radius: 20px;
+  box-shadow: var(--rk-shadow-dialog);
+}
+
+
+.device-detect-pc-header {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 26px 28px 22px;
+
+  @include mixins.device-detect-countdown;
+
+  .device-detect-tip {
+    margin: 0;
+    font-size: 14px;
+    color: var(--rk-text-secondary);
+  }
+}
+
+.device-detect-heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.device-detect-title-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.device-detect-back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -8px;
+  color: var(--rk-text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.device-detect-back:hover {
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-hover);
+}
+
+/* IconChevron points down; the back arrow runs left. */
+.device-detect-back-icon {
+  transform: rotate(90deg);
+}
+
+.device-detect-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--rk-text-primary);
+}
+
+.device-detect-pc-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 28px 24px;
+  overflow: auto;
+}
+
+.device-detect-row {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.device-detect-pc-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.device-detect-pc-side {
+  display: flex;
+  flex: 0 0 320px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.device-detect-tabs {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--rk-text-primary) 4%, var(--rk-bg-surface));
+  border-radius: 12px;
+}
+
+.device-detect-tab {
+  height: 30px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 14px;
+  color: var(--rk-text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.device-detect-tab:hover {
+  color: var(--rk-text-primary);
+}
+
+.device-detect-tab.is-active {
+  font-weight: 500;
+  color: var(--rk-text-primary);
+  background: color-mix(in srgb, var(--rk-text-primary) 12%, transparent);
+}
+
+/* The device cards stay in flow so switching tabs cannot grow the dialog. */
+.device-detect-stage {
+  position: relative;
+}
+
+.device-detect-sizer.is-hidden {
+  visibility: hidden;
+}
+
+.device-detect-effect {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  overflow: auto;
+}
+
+/* The precheck's side column is narrower than the settings dialog:
+   3-up 4:3 tiles with an 8px gutter, per the edu-precheck design. */
+.device-detect-effect .virtual-background-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Beauty renders as a card with one full-width slider per row, like the
+   edu-precheck design; the settings dialog keeps its two-column grid. */
+.device-detect-effect .beauty-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--rk-text-primary) 4%, var(--rk-bg-surface));
+  border-radius: 14px;
+}
+
+.device-detect-effect .beauty-settings-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.device-detect-effect .beauty-settings-reset {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.device-detect-effect .beauty-settings-grid {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.device-detect-effect .beauty-settings-row {
+  min-height: 40px;
+  padding: 0;
+}
+
+.device-detect-effect .beauty-settings-name {
+  min-width: 32px;
+  font-size: 12px;
+}
+
+.device-detect-effect .beauty-settings-value {
+  min-width: 24px;
+  font-size: 12px;
+}
+

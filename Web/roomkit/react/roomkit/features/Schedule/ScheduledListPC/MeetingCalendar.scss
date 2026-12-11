@@ -1,3 +1,5 @@
+@use '../../../base/theme/mixins' as *;
+
 .calendar-card {
   display: flex;
   flex: 1;
@@ -9,8 +11,6 @@
   border-radius: var(--rk-radius-xl);
 }
 
-/* Header and day grid keep their intrinsic height so that a height-bound card
-   only ever squeezes the meeting list below them. */
 .cal-header {
   display: flex;
   flex: none;
@@ -52,13 +52,10 @@
 }
 
 .cal-nav .cal-nav-btn {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
+  @include icon-button(28px);
+
   color: var(--rk-text-secondary);
   background: color-mix(in srgb, var(--rk-text-primary) 6%, var(--rk-bg-surface));
-  border: 0;
   border-radius: var(--rk-radius-sm);
 }
 
@@ -173,13 +170,6 @@
   margin: 0 -4px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-  }
 }
 
 .cal-item {
@@ -247,15 +237,14 @@
 }
 
 .cal-item-title {
+  @include ellipsis;
+
   margin: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-md);
   font-weight: 600;
   line-height: 1.3;
   color: var(--rk-text-primary);
-  text-overflow: ellipsis;
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
 
 .cal-item-meta {
@@ -309,12 +298,9 @@
 }
 
 .cal-item-icon {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
+  @include icon-button(28px);
+
   color: var(--rk-text-secondary);
-  border: 0;
   border-radius: 8px;
 }
 
@@ -327,7 +313,6 @@
   display: block;
 }
 
-/* Beat TUIButton ghost hover (`.rk-btn-ghost:hover:not(:disabled)`). */
 .cal-item-actions .cal-item-join {
   flex: none;
   height: 28px;
@@ -343,11 +328,7 @@
     color var(--rk-duration) var(--rk-ease);
 }
 
-.cal-item-actions .cal-item-join:hover:not(:disabled) {
-  color: var(--rk-brand);
-  background: var(--rk-brand-soft);
-}
-
+.cal-item-actions .cal-item-join:hover:not(:disabled),
 .cal-item.is-live .cal-item-actions .cal-item-join,
 .cal-item.is-live .cal-item-actions .cal-item-join:hover:not(:disabled) {
   color: var(--rk-brand);
@@ -365,21 +346,6 @@
 
 .cal-item.is-upcoming .cal-item-time-d {
   font-weight: 600;
-}
-
-/* Ended is the weakest tier: dimmed bar, lighter text, no join action. */
-.cal-item.is-ended .cal-item-bar {
-  opacity: 0.16;
-}
-
-.cal-item.is-ended .cal-item-time-h,
-.cal-item.is-ended .cal-item-title {
-  font-weight: 500;
-  color: var(--rk-text-tertiary);
-}
-
-.cal-item.is-ended .cal-item-badge {
-  opacity: 0.6;
 }
 
 .cal-list-empty {

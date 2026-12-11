@@ -25,7 +25,7 @@ const SCREEN_SHARE_ENCODER_PARAM = {
   videoResolution: TRTCVideoResolution.TRTCVideoResolution_1920_1080,
   resMode: TRTCVideoResolutionMode.TRTCVideoResolutionModeLandscape,
   videoFps: 15,
-  videoBitrate: 5000,
+  videoBitrate: 3000,
 };
 
 /**

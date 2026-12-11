@@ -25,13 +25,7 @@ export function LayoutButton({
   const [open, setOpen] = useState(false);
 
   function handleCommand(command: string | number) {
-    if (
-      command === RoomLayoutTemplate.GridLayout
-      || command === RoomLayoutTemplate.SidebarLayout
-      || command === RoomLayoutTemplate.CinemaLayout
-    ) {
-      onUpdateLayoutTemplate?.(command);
-    }
+    onUpdateLayoutTemplate?.(command as RoomLayoutTemplate);
   }
 
   return (
