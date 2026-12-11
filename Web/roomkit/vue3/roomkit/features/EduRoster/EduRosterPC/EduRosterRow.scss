@@ -17,6 +17,11 @@
   &:hover {
     background: var(--rk-bg-hover);
   }
+
+  /* ClassRoster-edu offline row: booked, but not in the room yet. */
+  &.is-offline {
+    opacity: 0.45;
+  }
 }
 
 .edu-roster-name {
@@ -52,6 +57,12 @@
   &.is-teacher {
     color: var(--rk-info);
     background: color-mix(in srgb, var(--rk-info) 12%, transparent);
+  }
+
+  /* ClassRoster-edu is-away: plain tertiary text, not a filled tag. */
+  &.is-away {
+    color: var(--rk-text-tertiary);
+    background: transparent;
   }
 }
 

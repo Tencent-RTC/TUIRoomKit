@@ -56,14 +56,14 @@ const {
   muteMicrophone,
   unmuteMicrophone,
 } = useRoomParticipantState();
-const { handleDeviceError } = useDeviceFault();
+const { handleDeviceError, microphoneFault } = useDeviceFault();
 
 const isProcessing = ref(false);
 const microphoneOn = computed(() =>
   microphoneStatus.value === DeviceStatus.On,
 );
 const hasDeviceError = computed(() =>
-  microphoneLastError.value !== DeviceError.NoError,
+  microphoneLastError.value !== DeviceError.NoError || !!microphoneFault.value,
 );
 const { isHostOrAdmin: isPrivileged } = useParticipantPermission();
 

@@ -3,33 +3,27 @@
     class="participant-view-overlay"
     :class="{ 'is-speaking': isSpeaking }"
   >
-    <!-- Camera-off: light tile fill + centered avatar only (design screenshot) -->
     <div
-      v-if="showCameraOffMask"
+      v-if="showVideoMask"
       class="participant-view-overlay-mask"
       aria-hidden="true"
     >
-      <div
-        v-if="avatarUrl"
-        class="participant-view-overlay-avatar"
-      >
+      <div class="participant-view-overlay-avatar">
         <img
+          v-if="participant.avatarUrl"
           class="participant-view-overlay-avatar-img"
-          :src="avatarUrl"
+          :src="participant.avatarUrl"
           alt=""
           draggable="false"
         >
-      </div>
-      <div
-        v-else
-        class="participant-view-overlay-avatar"
-      >
-        {{ initial }}
+        <template v-else>
+          {{ initial }}
+        </template>
       </div>
     </div>
 
     <div v-if="isScreenStream" class="participant-view-overlay-share-badge">
-      <IconShare :size="10" />
+      <IconShare />
       <span>{{ t('RoomView.SharingScreen') }}</span>
     </div>
 
@@ -54,14 +48,14 @@
     <div class="participant-view-overlay-footer">
       <div class="participant-view-overlay-pill">
         <span class="participant-view-overlay-mic" aria-hidden="true">
-          <IconMic v-if="micOn" :size="16" />
+          <IconMic v-if="isMicOn" :size="16" />
           <IconMicOff v-else :size="16" />
           <!-- The bar is the sign of speech, not of an open mic: an idle one sitting in
-               every tile reads as everyone talking at once. -->
+               every tile reads as everyone talking at once. The level is cut from the top. -->
           <span
             v-if="isSpeaking"
             class="participant-view-overlay-mic-core"
-            :style="{ clipPath: `inset(${waveInset}% 0 0 0)` }"
+            :style="{ clipPath: `inset(${((1 - micLevel) * 100).toFixed(1)}% 0 0 0)` }"
           />
         </span>
 
@@ -74,12 +68,12 @@
         <span
           v-if="roleLabel"
           class="participant-view-overlay-role"
-          :class="roleClass"
+          :class="isOwner ? 'is-owner' : 'is-admin'"
         >{{ roleLabel }}</span>
       </div>
 
       <span
-        v-if="showNetworkBars"
+        v-if="isNetworkPoor"
         class="participant-view-overlay-network"
         aria-hidden="true"
       >
@@ -91,113 +85,42 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import {
-  DeviceStatus,
-  NetworkQuality,
-  RoomParticipantRole,
-  VideoStreamType,
-  useLoginState,
-  useRoomParticipantState,
-} from 'tuikit-atomicx-vue3/room';
+import { VideoStreamType } from 'tuikit-atomicx-vue3/room';
 import { IconMic, IconMicOff, IconMore, IconShare, t } from '../../../base';
 import ParticipantMoreMenu from '../../Participants/ParticipantListPC/ParticipantMoreMenu.vue';
+import { useParticipantStatus } from '../useParticipantStatus';
+import { isCameraOff } from '../useParticipantStreams';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 
 const props = defineProps<{
   participant: RoomParticipant;
   streamType: VideoStreamType;
+  /** From RoomParticipantView's slot: the stream shows no picture. */
+  isStreamStopped: boolean;
   /** Drop the more menu where the tile is too small to act on, like the mini window. */
   hideActions?: boolean;
 }>();
 
-const { speakingUsers, networkQualities } = useRoomParticipantState();
-const { loginUserInfo } = useLoginState();
+const {
+  displayName,
+  initial,
+  isSelf,
+  isMicOn,
+  isSpeaking: isVoiceActive,
+  micLevel,
+  isOwner,
+  roleLabel,
+  isNetworkPoor,
+} = useParticipantStatus(() => props.participant);
 
-const displayName = computed(() =>
-  props.participant.nameCard
-  || props.participant.userName
-  || props.participant.userId,
-);
-
-const initial = computed(() => {
-  const name = displayName.value.trim();
-  return name ? name.charAt(0).toUpperCase() : '?';
-});
-
-const avatarUrl = computed(() => props.participant.avatarUrl || '');
-
-const isSelf = computed(() =>
-  !!loginUserInfo.value?.userId
-  && loginUserInfo.value.userId === props.participant.userId,
-);
-
-const micOn = computed(() =>
-  props.participant.microphoneStatus === DeviceStatus.On,
-);
-
-const cameraOn = computed(() =>
-  props.participant.cameraStatus === DeviceStatus.On,
-);
-
-const showCameraOffMask = computed(() =>
-  props.streamType === VideoStreamType.Camera && !cameraOn.value,
-);
-
-const isScreenStream = computed(() =>
-  props.streamType === VideoStreamType.Screen,
-);
-
-const volume = computed(() =>
-  speakingUsers.value.get(props.participant.userId) ?? 0,
-);
-
-/** Conversation sits far below the reported ceiling of 100, so the bar tops out here. */
-const SPEECH_PEAK = 40;
-const WAVE_MIN_SCALE = 0.3;
-const WAVE_MAX_SCALE = 1;
-
+const isScreenStream = computed(() => props.streamType === VideoStreamType.Screen);
+/* Camera only: until its first frame lands the tile reads as camera off. Paused keeps the
+   last frame (network jitter, a view moving between tiles), so only Stopped falls back. */
+const showVideoMask = computed(() => isCameraOff(props)
+  || (!isScreenStream.value && props.isStreamStopped));
 /* A share tile carries the sharer's volume, but a halo around a desktop says nothing
-   about the desktop — their camera tile is where their speaking reads.
-   Engine reports 0 when silent, so any positive volume counts as speaking. */
-const isSpeaking = computed(() =>
-  !isScreenStream.value && micOn.value && volume.value > 0,
-);
-
-/** How much of the fill is cut away from the top; the rest reads as the level. */
-const waveInset = computed(() => {
-  const level = Math.min(volume.value / SPEECH_PEAK, 1);
-  const scale = WAVE_MIN_SCALE + (WAVE_MAX_SCALE - WAVE_MIN_SCALE) * level;
-  return ((1 - scale) * 100).toFixed(1);
-});
-
-const roleLabel = computed(() => {
-  if (props.participant.role === RoomParticipantRole.Owner) {
-    return t('Participants.Owner');
-  }
-  if (props.participant.role === RoomParticipantRole.Admin) {
-    return t('Participants.Admin');
-  }
-  return '';
-});
-
-const roleClass = computed(() => {
-  if (props.participant.role === RoomParticipantRole.Owner) {
-    return 'participant-view-overlay-role-owner';
-  }
-  if (props.participant.role === RoomParticipantRole.Admin) {
-    return 'participant-view-overlay-role-admin';
-  }
-  return '';
-});
-
-const networkQuality = computed(() =>
-  networkQualities.value.get(props.participant.userId)?.quality
-  ?? NetworkQuality.Unknown,
-);
-
-const showNetworkBars = computed(() =>
-  networkQuality.value >= NetworkQuality.Poor,
-);
+   about the desktop: their camera tile is where their speaking reads. */
+const isSpeaking = computed(() => !isScreenStream.value && isVoiceActive.value);
 </script>
 
 <style scoped lang="scss">
@@ -259,7 +182,6 @@ const showNetworkBars = computed(() =>
   }
 }
 
-/* Camera-off mask — matches design tile: soft gray fill + centered avatar */
 .participant-view-overlay-mask {
   position: absolute;
   inset: 0;
@@ -268,12 +190,8 @@ const showNetworkBars = computed(() =>
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: color-mix(in srgb, var(--rk-brand) 1.6%, #f8f7f9);
+  background: var(--room-view-tile-bg);
   border-radius: inherit;
-}
-
-.rk-root[data-rk-theme='dark'] .participant-view-overlay-mask {
-  background: color-mix(in srgb, var(--rk-brand) 2%, #141414);
 }
 
 .participant-view-overlay-avatar {
@@ -299,7 +217,8 @@ const showNetworkBars = computed(() =>
   object-fit: cover;
 }
 
-/* Matches design .pip-badge on the floating window, not the large share-stage chip. */
+/* Same height and color as the annotation button on the opposite corner. The mini window
+   shrinks it to its own scale. */
 .participant-view-overlay-share-badge {
   position: absolute;
   top: 8px;
@@ -309,16 +228,16 @@ const showNetworkBars = computed(() =>
   gap: 4px;
   align-items: center;
   max-width: calc(100% - 16px);
-  padding: 4px 9px;
-  font-size: var(--rk-fs-xs);
+  height: 28px;
+  padding: 0 12px 0 10px;
+  font-size: var(--rk-fs-sm);
   font-weight: 600;
-  color: #fff;
+  line-height: 1;
+  color: var(--rk-on-accent, #fff);
   white-space: nowrap;
   pointer-events: none;
-  background: rgba(77, 124, 255, 0.92);
-  backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--rk-brand) 92%, transparent);
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(77, 124, 255, 0.35);
 }
 
 .participant-view-overlay-share-badge span {
@@ -327,7 +246,10 @@ const showNetworkBars = computed(() =>
   text-overflow: ellipsis;
 }
 
+/* Sized here rather than by prop, so the mini window can shrink it with the badge. */
 .participant-view-overlay-share-badge :deep(.rk-icon) {
+  --rk-icon-size: 16px;
+
   flex: none;
 }
 
@@ -471,21 +393,21 @@ const showNetworkBars = computed(() =>
   background: color-mix(in srgb, var(--rk-text-primary) 10%, var(--rk-bg-surface));
 }
 
-.participant-view-overlay-role-owner {
+.participant-view-overlay-role.is-owner {
   color: color-mix(in srgb, var(--rk-brand) 78%, #000);
   background: color-mix(in srgb, var(--rk-brand) 20%, var(--rk-bg-surface));
 }
 
-.participant-view-overlay-role-admin {
+.participant-view-overlay-role.is-admin {
   color: color-mix(in srgb, var(--rk-warning) 58%, #000);
   background: color-mix(in srgb, var(--rk-warning) 20%, var(--rk-bg-surface));
 }
 
-.rk-root[data-rk-theme='dark'] .participant-view-overlay-role-owner {
+.rk-root[data-rk-theme='dark'] .participant-view-overlay-role.is-owner {
   color: color-mix(in srgb, var(--rk-brand) 70%, #fff);
 }
 
-.rk-root[data-rk-theme='dark'] .participant-view-overlay-role-admin {
+.rk-root[data-rk-theme='dark'] .participant-view-overlay-role.is-admin {
   color: var(--rk-warning);
 }
 

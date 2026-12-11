@@ -25,14 +25,10 @@
       </TUIButton>
     </div>
 
-    <div
-      ref="bodyRef"
-      class="participant-panel-body"
-      :class="{ 'is-both-tall': isBothTall }"
-    >
+    <div ref="bodyRef" class="participant-panel-body">
       <section
         ref="joinedSectionRef"
-        class="participant-panel-section"
+        class="participant-panel-section is-joined"
         :class="{ 'is-fill': joinedTall }"
       >
         <header class="participant-panel-heading">
@@ -58,9 +54,7 @@
 
       <section
         v-if="hasPending"
-        ref="pendingSectionRef"
-        class="participant-panel-section"
-        :class="{ 'is-fill': pendingTall }"
+        class="participant-panel-section is-pending"
       >
         <header class="participant-panel-heading">
           <button
@@ -136,7 +130,12 @@
       </TUIDropdown>
     </footer>
 
-    <UserPickerPC v-model:open="invitePickerOpen" :occupied-ids="occupiedIds" @confirm="inviteContacts" />
+    <UserPickerPC
+      v-model:open="invitePickerOpen"
+      :occupied-ids="occupiedIds"
+      can-add-by-user-id
+      @confirm="inviteContacts"
+    />
   </div>
 </template>
 
@@ -157,7 +156,7 @@ import { useParticipantAutoLoad, useParticipantList, useRoomControls } from '../
 import UserPickerPC from '../UserPickerPC/UserPickerPC.vue';
 import ParticipantRow from './ParticipantRow.vue';
 import PendingRow from './PendingRow.vue';
-import { useSectionFlex } from './useSectionFlex';
+import { useSectionFlex } from '../useSectionFlex';
 
 const joinedExpanded = ref(true);
 const pendingExpanded = ref(true);
@@ -177,7 +176,7 @@ const {
 const { canManageMembers, microphoneControl, cameraControl, screenShareControl } = useRoomControls();
 const { toggleAllMicrophone, toggleAllCamera, toggleAllScreenShare } = useRoomControlActions();
 const { invitePickerOpen, openInvitePicker, callAll, inviteContacts } = useParticipantCall();
-const { bodyRef, joinedSectionRef, pendingSectionRef, joinedTall, pendingTall, isBothTall } = useSectionFlex(
+const { bodyRef, joinedSectionRef, joinedTall } = useSectionFlex(
   () => [joinedRows.value.length, pendingRows.value.length, joinedExpanded.value, pendingExpanded.value, hasPending.value],
 );
 </script>

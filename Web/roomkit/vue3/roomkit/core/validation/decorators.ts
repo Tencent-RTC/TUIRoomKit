@@ -1,54 +1,41 @@
 import {
   validateArgumentCount,
+  validateCoursewareList,
   validateCredentials,
   validateEventListener,
   validateInterceptor,
   validateJoinOptions,
+  validateScreenSourceProvider,
   validateUIConfig,
 } from './parameters';
 
-type RoomKitMethod =
-  | 'getInstance' | 'destroyInstance' | 'createAndJoin' | 'join' | 'leave' | 'end' | 'on' | 'off' | 'onWill' | 'setUIConfig';
+interface ParameterRule {
+  maxCount: number;
+  validate?: (args: unknown[]) => void;
+}
 
-const parameterValidators: Record<RoomKitMethod, (args: unknown[]) => void> = {
-  getInstance: (args) => {
-    validateArgumentCount(args.length, 1, 'getInstance');
-    validateCredentials(args[0]);
-  },
-  destroyInstance: args => validateArgumentCount(args.length, 0, 'destroyInstance'),
-  createAndJoin: (args) => {
-    validateArgumentCount(args.length, 1, 'createAndJoin');
-    validateJoinOptions(args[0], 'createAndJoin');
-  },
-  join: (args) => {
-    validateArgumentCount(args.length, 1, 'join');
-    validateJoinOptions(args[0], 'join');
-  },
-  leave: args => validateArgumentCount(args.length, 0, 'leave'),
-  end: args => validateArgumentCount(args.length, 0, 'end'),
-  on: (args) => {
-    validateArgumentCount(args.length, 2, 'on');
-    validateEventListener(args[0], args[1], 'on');
-  },
-  off: (args) => {
-    validateArgumentCount(args.length, 2, 'off');
-    validateEventListener(args[0], args[1], 'off');
-  },
-  onWill: (args) => {
-    validateArgumentCount(args.length, 2, 'onWill');
-    validateInterceptor(args[0], args[1]);
-  },
-  setUIConfig: (args) => {
-    validateArgumentCount(args.length, 1, 'setUIConfig');
-    validateUIConfig(args[0]);
-  },
-};
+const parameterRules = {
+  getInstance: { maxCount: 1, validate: ([credentials]) => validateCredentials(credentials) },
+  destroyInstance: { maxCount: 0 },
+  createAndJoin: { maxCount: 1, validate: ([options]) => validateJoinOptions(options, 'createAndJoin') },
+  join: { maxCount: 1, validate: ([options]) => validateJoinOptions(options, 'join') },
+  leave: { maxCount: 0 },
+  end: { maxCount: 0 },
+  on: { maxCount: 2, validate: ([event, handler]) => validateEventListener(event, handler, 'on') },
+  off: { maxCount: 2, validate: ([event, handler]) => validateEventListener(event, handler, 'off') },
+  onWill: { maxCount: 2, validate: ([action, handler]) => validateInterceptor(action, handler) },
+  setUIConfig: { maxCount: 1, validate: ([options]) => validateUIConfig(options) },
+  setScreenSourceProvider: { maxCount: 1, validate: ([provider]) => validateScreenSourceProvider(provider) },
+  setCoursewareList: { maxCount: 1, validate: ([list]) => validateCoursewareList(list) },
+} satisfies Record<string, ParameterRule>;
 
-export function validateParameters(api: RoomKitMethod): MethodDecorator {
+export function validateParameters(api: keyof typeof parameterRules): MethodDecorator {
   return (_target, _propertyKey, descriptor) => {
     const method = descriptor.value as (...args: unknown[]) => unknown;
+    const { maxCount, validate }: ParameterRule = parameterRules[api];
     descriptor.value = function (this: unknown, ...args: unknown[]) {
-      parameterValidators[api](args);
+      validateArgumentCount(args.length, maxCount, api);
+      validate?.(args);
       return method.apply(this, args);
     } as typeof descriptor.value;
   };

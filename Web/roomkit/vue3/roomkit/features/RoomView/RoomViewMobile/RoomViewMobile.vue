@@ -7,9 +7,10 @@
             v-if="slotProps.streamType !== VideoStreamType.Screen"
             :participant="slotProps.participant"
             :stream-type="slotProps.streamType"
+            :is-stream-stopped="slotProps.isStreamStopped"
             :in-pip="slotProps.inPip"
-            :flip-pending="isPending"
-            @flip-camera="handleFlipCamera"
+            :flip-pending="isFlipping"
+            @flip-camera="flipCamera"
           />
         </template>
         <slot name="participantViewUI" v-bind="slotProps" />
@@ -23,11 +24,11 @@
    speaker and cinema layouts are desktop-only, and a share gets a page of its own
    inside the gallery instead of switching layouts. Who the share page's corner
    window follows is the host's call, passed in as `pipParticipant`. */
-import { ref } from 'vue';
-import { MirrorType, VideoStreamType, useDeviceState } from 'tuikit-atomicx-vue3/room';
+import { VideoStreamType } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 import ParticipantViewOverlayMobile from '../ParticipantViewOverlayMobile/ParticipantViewOverlayMobile.vue';
 import GridLayoutMobile from './GridLayoutMobile.vue';
+import { useFlipCamera } from '../../Device/useFlipCamera';
 
 defineProps<{
   /** Drops the built-in overlay so a host-supplied participantViewUI replaces it. */
@@ -38,49 +39,9 @@ defineProps<{
   pipParticipant?: RoomParticipant | null;
 }>();
 
-const { isFrontCamera, switchCamera, localMirrorType, switchMirror } = useDeviceState();
-
-/* Same rule as SwitchCameraButton: the back camera never mirrors, and the front
-   camera's setting comes back on the return trip. Held here rather than on the tile,
-   because paging remounts the tile and would drop it. */
-let frontCameraMirror = isFrontCamera.value ? localMirrorType.value : MirrorType.Auto;
-
-/* isFrontCamera only updates once switchCamera resolves, so overlapping flips would
-   all aim the same way and save the back camera's Disable as the front setting.
-   A flip that never settles frees the button after FLIP_TIMEOUT_MS; once a newer
-   flip has started, the stale one neither applies its mirror nor clears the lock. */
-const FLIP_TIMEOUT_MS = 5000;
-const isPending = ref(false);
-let flipId = 0;
-
-async function handleFlipCamera() {
-  if (isPending.value) {
-    return;
-  }
-  const id = ++flipId;
-  isPending.value = true;
-  const timer = setTimeout(() => {
-    if (id === flipId) {
-      isPending.value = false;
-    }
-  }, FLIP_TIMEOUT_MS);
-  try {
-    const toFront = !isFrontCamera.value;
-    if (!toFront) {
-      frontCameraMirror = localMirrorType.value;
-    }
-    await switchCamera({ isFrontCamera: toFront });
-    if (id !== flipId) {
-      return;
-    }
-    await switchMirror({ mirror: toFront ? frontCameraMirror : MirrorType.Disable });
-  } finally {
-    clearTimeout(timer);
-    if (id === flipId) {
-      isPending.value = false;
-    }
-  }
-}
+/* The stage owns the flip rather than the tile: paging remounts the tile, which would
+   forget the front camera's mirror setting. */
+const { isFlipping, flipCamera } = useFlipCamera();
 </script>
 
 <style scoped lang="scss">

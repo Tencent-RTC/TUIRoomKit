@@ -128,10 +128,10 @@ const words = computed(() => buildCaptionWords({
 
 <style scoped lang="scss">
 .cap-stream {
-  overflow-wrap: break-word;
   word-break: normal;
-  line-break: auto;
+  overflow-wrap: break-word;
   white-space: pre-wrap;
+  line-break: auto;
 }
 
 .cap-stream-word {
@@ -154,7 +154,7 @@ const words = computed(() => buildCaptionWords({
   margin-left: 3px;
   vertical-align: -0.12em;
   pointer-events: none;
-  background: currentColor;
+  background: currentcolor;
   opacity: 0.7;
   animation: cap-stream-caret 0.9s steps(1, end) infinite;
 }

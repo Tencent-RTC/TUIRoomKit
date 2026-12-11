@@ -1,4 +1,6 @@
 import { defineAsyncComponent } from 'vue';
+import type { Component } from 'vue';
+import { getPlatform } from '@tencentcloud/universal-api';
 import type { SceneViews } from '../core/mount';
 import { RoomScene } from '../core/types';
 import { ConferenceView } from './conference';
@@ -20,3 +22,16 @@ export const SCENE_VIEWS: SceneViews = {
     delay: 0,
   }),
 };
+
+/**
+ * The education lobby, loaded on demand like the education scene so conference-only hosts never
+ * download it. Props: `role`, `resumeRoomId`; events: `join`, `logout`, `roleChange`, `resumeDismiss`.
+ * H5 is student-only: the mobile lobby has no `role` prop and never shows teacher actions.
+ */
+export const PreClassView = defineAsyncComponent({
+  loader: (): Promise<{ default: Component }> => (getPlatform() === 'pc'
+    ? import('./education/PreClassView/PreClassViewPC.vue')
+    : import('./education/PreClassView/PreClassViewMobile.vue')),
+  loadingComponent: EducationLoadingView,
+  delay: 0,
+});

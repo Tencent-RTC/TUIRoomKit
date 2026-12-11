@@ -4,16 +4,17 @@ import { RealtimeTranscriberEvent, useAITranscriberState } from 'tuikit-atomicx-
 import { SUBTITLE_IDLE_MS } from '../constants';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 
-/** Shared across dock remounts so a leftover timer cannot kill the next intro. */
-let idleTimer: ReturnType<typeof setTimeout> | null = null;
-
 /**
- * Dims the caption dock while nobody is speaking, and wakes it on the next
- * transcript or user interaction. Idling only changes opacity.
+ * Fades the caption dock after a quiet stretch: no new transcript line and
+ * no user interaction for `SUBTITLE_IDLE_MS`. Fading also dismisses the
+ * one-shot intro hint; the next transcript line or pointer interaction
+ * wakes it. While `active` is false (held or closed) it stays awake.
  */
-export function useSubtitleIdle(enabled: Ref<boolean>, hasVisibleContent: Ref<boolean>) {
+export function useSubtitleIdle(active: Ref<boolean>) {
   const { isIdle, enableHintVisible } = useSubtitleViewState();
   const { subscribeEvent, unsubscribeEvent } = useAITranscriberState();
+
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
   const clearIdleTimer = () => {
     if (idleTimer) {
@@ -25,7 +26,7 @@ export function useSubtitleIdle(enabled: Ref<boolean>, hasVisibleContent: Ref<bo
   const wake = () => {
     isIdle.value = false;
     clearIdleTimer();
-    if (enabled.value) {
+    if (active.value) {
       idleTimer = setTimeout(() => {
         idleTimer = null;
         isIdle.value = true;
@@ -34,60 +35,26 @@ export function useSubtitleIdle(enabled: Ref<boolean>, hasVisibleContent: Ref<bo
     }
   };
 
-  const syncIdleState = () => {
-    if (enableHintVisible.value) {
-      wake();
-      return;
-    }
-    if (!hasVisibleContent.value) {
-      clearIdleTimer();
-      isIdle.value = true;
-      return;
-    }
-    if (!isIdle.value && !idleTimer) {
-      wake();
-    }
-  };
-
-  watch(
-    enabled,
-    (on) => {
-      if (on) {
-        subscribeEvent(
-          RealtimeTranscriberEvent.onReceiveTranscriberMessage,
-          wake,
-        );
-        syncIdleState();
-        return;
-      }
-      unsubscribeEvent(
+  watch(active, (on) => {
+    if (on) {
+      subscribeEvent(
         RealtimeTranscriberEvent.onReceiveTranscriberMessage,
         wake,
       );
-      clearIdleTimer();
-      isIdle.value = false;
-    },
-    { immediate: true },
-  );
-
-  watch(hasVisibleContent, (visible, wasVisible) => {
-    if (!enabled.value) {
-      return;
-    }
-    if (!visible) {
-      clearIdleTimer();
-      isIdle.value = true;
-      return;
-    }
-    if (!wasVisible) {
       wake();
       return;
     }
-    syncIdleState();
-  });
+    unsubscribeEvent(
+      RealtimeTranscriberEvent.onReceiveTranscriberMessage,
+      wake,
+    );
+    clearIdleTimer();
+    isIdle.value = false;
+  }, { immediate: true });
 
+  // Presenting the intro hint restarts its fade clock.
   watch(enableHintVisible, (show) => {
-    if (show && enabled.value) {
+    if (show && active.value) {
       wake();
     }
   }, { flush: 'sync', immediate: true });

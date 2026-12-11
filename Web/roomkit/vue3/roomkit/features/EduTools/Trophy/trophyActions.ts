@@ -1,12 +1,11 @@
-import { ref, watch } from 'vue';
+import { readonly, ref, watch } from 'vue';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 import { useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
 import { getChannel } from 'tuikit-atomicx-vue3/chat';
 import { TUIToast, t } from '../../../base';
-import { toastRoomError } from '../../../utils/roomError';
 import { participantDisplayName } from '../../Participants/participantData';
 import { writeParticipantMetaData } from '../../Participants/participantMetaData';
-import { EDU_TROPHY_EVENT_ID, parseCustomEnvelope, sendProtocolMessage } from '../../Chat/customMessage';
+import { EDU_TROPHY_EVENT_ID, parseCustomProtocol, sendProtocolMessage } from '../../Chat/customMessage';
 import awardChimeUrl from './assets/trophy-award.mp3';
 import silentUnlockUrl from './assets/silent-unlock.wav';
 
@@ -31,12 +30,12 @@ import silentUnlockUrl from './assets/silent-unlock.wav';
  */
 
 /** Trophy count key inside `RoomParticipant.metaData`. */
-export const ROSTER_TROPHY_KEY = 'trophy';
+const ROSTER_TROPHY_KEY = 'trophy';
 
 /** One award celebration; the fx overlay removes itself after this. */
-export const TROPHY_FX_DURATION_MS = 3000;
+const TROPHY_FX_DURATION_MS = 3000;
 
-export interface TrophyFxItem {
+interface TrophyFxItem {
   seq: number;
   userId: string;
   name: string;
@@ -99,7 +98,7 @@ function playAwardChime(): void {
 
 /** Read-only queue consumed by the Trophy celebration component. */
 export function useTrophyFxQueue() {
-  return trophyFxQueue;
+  return readonly(trophyFxQueue);
 }
 
 /**
@@ -189,7 +188,12 @@ export function sendTrophy(participant: RoomParticipant): Promise<void> {
   const previous = sendQueues.get(userId) ?? Promise.resolve();
   const run = previous.then(async () => {
     const count = readSettledCount(userId) + 1;
-    await writeParticipantMetaData(userId, { [ROSTER_TROPHY_KEY]: String(count) });
+    if (!await writeParticipantMetaData(userId, { [ROSTER_TROPHY_KEY]: String(count) }, 'Education.Roster.TrophyFailure')) {
+      // A failed write never became an award; release the gap so the retry
+      // the failure toast asks for is not swallowed by the throttle.
+      lastAwardAt.delete(userId);
+      return;
+    }
     // The awarder is told here. Everyone else is told from the live message,
     // so a failed send still leaves the awarder with this toast.
     TUIToast.info(t('Education.Toast.Trophy', { name: participantDisplayName(participant) }));
@@ -204,12 +208,6 @@ export function sendTrophy(participant: RoomParticipant): Promise<void> {
       console.warn('[EduTools] trophy celebration message failed');
     });
     await waitForCountLanding(userId, count);
-  }).catch((error) => {
-    console.error('[EduTools] trophy write failed:', error);
-    toastRoomError(error, { fallback: 'Education.Roster.TrophyFailure' });
-    // A failed write never became an award; release the gap so the retry
-    // the failure toast asks for is not swallowed by the throttle.
-    lastAwardAt.delete(userId);
   });
   sendQueues.set(userId, run);
   void run.then(() => {
@@ -248,15 +246,15 @@ export function useTrophyEventWatcher(): void {
         if (event.type !== 'onReceiveNewMessage') {
           return;
         }
-        const envelope = parseCustomEnvelope(event.message);
-        if (!envelope || envelope.businessID !== EDU_TROPHY_EVENT_ID || envelope.event !== 'award') {
+        const protocol = parseCustomProtocol(event.message);
+        if (!protocol || protocol.businessID !== EDU_TROPHY_EVENT_ID || protocol.event !== 'award') {
           return;
         }
-        const userId = String(envelope.data.userId ?? '');
+        const userId = String(protocol.data.userId ?? '');
         if (!userId) {
           return;
         }
-        const name = String(envelope.data.name ?? '') || userId;
+        const name = String(protocol.data.name ?? '') || userId;
         const localId = localParticipant.value?.userId || '';
         const sentBySelf = event.message.isSentBySelf === true
           || (localId !== '' && event.message.from?.userID === localId);

@@ -1,5 +1,10 @@
 <template>
-  <div class="rk-segmented" :class="`rk-segmented-${size}`" role="tablist">
+  <div
+    class="rk-segmented"
+    :class="[`rk-segmented-${size}`, { 'is-outline': variant === 'outline' }]"
+    :style="track ? { background: track } : undefined"
+    role="tablist"
+  >
     <button
       v-for="option in options"
       :key="option.value"
@@ -22,8 +27,14 @@ const props = withDefaults(defineProps<{
   modelValue: string;
   options: { value: string; label: string }[];
   size?: 'sm' | 'md';
+  /** Track fill. A CSS color, including `var(--token)`. Defaults to the muted surface. */
+  track?: string;
+  /** `soft` is the muted track. `outline` is the bordered surface plate, with tighter small items. */
+  variant?: 'soft' | 'outline';
 }>(), {
   size: 'md',
+  track: undefined,
+  variant: 'soft',
 });
 
 const emit = defineEmits<{
@@ -44,6 +55,11 @@ function select(value: string) {
   border-radius: 10px;
 }
 
+.rk-segmented.is-outline {
+  background: var(--rk-bg-surface);
+  border: 1px solid var(--rk-border);
+}
+
 .rk-segmented-item {
   padding: 0 14px;
   margin: 0;
@@ -56,17 +72,6 @@ function select(value: string) {
   border: 0;
   border-radius: 8px;
   transition: background-color var(--rk-duration) var(--rk-ease), color var(--rk-duration) var(--rk-ease);
-
-  &:hover:not(.is-active) {
-    color: var(--rk-text-primary);
-  }
-
-  &.is-active {
-    font-weight: 600;
-    color: var(--rk-text-primary);
-    background: var(--rk-bg-raised);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 24%);
-  }
 }
 
 .rk-segmented-sm .rk-segmented-item {
@@ -77,5 +82,20 @@ function select(value: string) {
 .rk-segmented-md .rk-segmented-item {
   height: 30px;
   font-size: var(--rk-fs-md);
+}
+
+.rk-segmented-item:hover:not(.is-active) {
+  color: var(--rk-text-primary);
+}
+
+.rk-segmented-item.is-active {
+  font-weight: 600;
+  color: var(--rk-text-primary);
+  background: var(--rk-bg-raised);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.rk-segmented.is-outline.rk-segmented-sm .rk-segmented-item {
+  padding: 0 12px;
 }
 </style>

@@ -1,7 +1,7 @@
-export { default as ChatButton } from './Chat/ChatButton/ChatButton.vue';
+export { default as ChatButtonPC } from './Chat/ChatButton/ChatButtonPC.vue';
 export { default as ChatButtonMobile } from './Chat/ChatButton/ChatButtonMobile.vue';
 export { default as RoomChat } from './Chat/RoomChat/RoomChat.vue';
-export { default as ChatOverlayMobile } from './Chat/ChatOverlayMobile/ChatOverlayMobile.vue';
+export { default as ChatBullet } from './Chat/ChatBullet/ChatBullet.vue';
 
 export { default as CameraButton } from './Device/CameraButton/index.vue';
 export { default as CameraButtonMobile } from './Device/CameraButton/CameraButtonMobile.vue';
@@ -16,6 +16,7 @@ export {
   checkInsecureContext,
   useDeviceFault,
 } from './Device/useDeviceFault';
+export { default as DeviceDetect } from './Device/DeviceDetect/DeviceDetect.vue';
 
 export { default as MiniWindow } from './MiniWindow/MiniWindow.vue';
 export { isPictureInPictureSupported } from './MiniWindow/useMiniWindow';
@@ -25,9 +26,10 @@ export { default as ParticipantButtonMobile } from './Participants/ParticipantBu
 export { default as ParticipantListPC } from './Participants/ParticipantListPC/ParticipantListPC.vue';
 export { default as ParticipantListMobile } from './Participants/ParticipantListMobile/ParticipantListMobile.vue';
 export { default as Trophy } from './EduTools/Trophy/Trophy.vue';
+export { default as CoursewareList } from './EduTools/CoursewareList/CoursewareList.vue';
 export { default as EduRosterPC } from './EduRoster/EduRosterPC/EduRosterPC.vue';
 export { default as UserPickerPC } from './Participants/UserPickerPC/UserPickerPC.vue';
-export { useResolvedContacts } from './Participants/contactData';
+export { useResolvedContacts, useUserIdLookup } from './Participants/contactData';
 export type { PickedContact, PickerContact } from './Participants/contactData';
 
 export { default as CloudRecordingButtonPC } from './Recording/CloudRecordingButtonPC/CloudRecordingButtonPC.vue';

@@ -7,7 +7,7 @@
   >
     <IconMembers :size="20" />
     <template #badge>
-      <span class="participant-button-mobile-count" aria-hidden="true">{{ countLabel }}</span>
+      <span v-if="count > 0" class="participant-button-mobile-count" aria-hidden="true">{{ countLabel }}</span>
     </template>
   </ToolbarButtonMobile>
 </template>
@@ -22,7 +22,7 @@ const emit = defineEmits<{ click: [] }>();
 
 // The member sheet mounts only when opened, so this button, mounted for the whole meeting, starts the load.
 useParticipantAutoLoad();
-const { countLabel } = useParticipantCount();
+const { count, countLabel } = useParticipantCount();
 </script>
 
 <style scoped lang="scss" src="./ParticipantButtonMobile.scss"></style>

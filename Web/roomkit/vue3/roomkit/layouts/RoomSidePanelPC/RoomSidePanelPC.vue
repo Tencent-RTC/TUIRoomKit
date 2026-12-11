@@ -164,6 +164,13 @@ async function updateIndicator(): Promise<void> {
     left: `${tabRect.left - navRect.left + nav.scrollLeft}px`,
     width: `${tabRect.width}px`,
   };
+  const overflowRight = tabRect.right - navRect.right;
+  const overflowLeft = navRect.left - tabRect.left;
+  if (overflowRight > 0) {
+    nav.scrollTo({ left: nav.scrollLeft + overflowRight + 1, behavior: 'smooth' });
+  } else if (overflowLeft > 0) {
+    nav.scrollTo({ left: nav.scrollLeft - overflowLeft, behavior: 'smooth' });
+  }
 }
 
 onMounted(updateIndicator);
@@ -201,6 +208,7 @@ watch([() => props.activeId, openedTabs], updateIndicator);
   flex: 0 0 44px;
   align-items: stretch;
   height: 44px;
+  padding: 0 4px;
   border-bottom: 1px solid var(--rk-border);
 }
 

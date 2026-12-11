@@ -4,6 +4,77 @@
 
 ---
 
+## [7.2.0] - 2026-12-11
+
+### Added
+
+- The education scene supports courseware: added `RoomKit.setCoursewareList(coursewareList)` and the `CoursewareItem` type. Pass the list before entering a class, and teachers can open PPT, PDF, document, and image courseware in class.
+- Added the `DeviceDetect` export, so hosts can check the camera, microphone, and speaker on their own pre-join page and pass the result to `createAndJoin` / `join` as `mediaPreference`.
+- Scheduling a room now accepts a typed userId as an attendee once the user is verified to exist.
+- The class info panel now shows local network info (signal strength, latency, packet loss, and more).
+
+### Changed
+
+- Upgraded `tuikit-atomicx-vue3` to 6.8.0 and `@tencentcloud/tuiroom-engine-js` to 4.3.6 (`trtc-cloud-js-sdk` 2.16.1).
+- The default publishing bitrate for screen sharing and the whiteboard is now 3000 kbps.
+- The education pre-class device check moved to the host's pre-join page, and no longer pops up again after entering the class.
+- Improved the in-room chat message list, input box, and member join/leave notices; aligned the education UI across PC, H5, and Electron.
+- The participant button no longer shows a badge when the count is 0; screen sharing now checks whether sharing is allowed before it starts.
+
+### Fixed
+
+- Fixed streams not stopping after a view was unmounted, which kept pulling off-page video after paging and later prevented the local camera from opening.
+- Fixed annotations binding to the hidden shared view in PC mini-window mode.
+- Fixed the misplaced dropdown in device detection.
+
+## [7.1.8] - 2026-11-30
+
+### Added
+
+- Pre-room pages now ship in RoomKit: added the `PreConferenceView` export (conference lobby, adapts to PC and mobile) and the `PreClassView` export (education lobby, loaded on demand; student-only on H5), so hosts no longer need to build their own lobby.
+- The education scene can hide the invitation link: after `setUIConfig({ shareLink: '' })`, the link is no longer shown in class info, class details, the mobile pre-class page, or the invitation text.
+- Inside an app WebView (page URL with `tuikit_host=uniapp-x`), camera/microphone fault dialogs point to the app's system permission, "Open settings" opens the app's settings page, and no page reload is offered.
+
+### Changed
+
+- The `schedule` prop of `SchedulePanel` is now optional; when omitted, RoomKit books and updates scheduled rooms itself.
+- The Electron screen-share picker selects the first screen by default, and sources without a thumbnail no longer show a broken image.
+
+### Fixed
+
+- Fixed screen sharing on Windows reporting a system permission problem when the source is occupied or refuses capture; it now asks the user to pick another source.
+
+## [7.1.7] - 2026-11-24
+
+### Changed
+
+- Internal style changes to the Electron screen-share picker dialog.
+
+## [7.1.6] - 2026-11-23
+
+### Fixed
+
+- Fixed published bundles importing `isElectron` from `@tencentcloud/tuiroom-engine-js/src/utils/environment`, a source-only subpath that does not exist in the published engine package and broke consumer builds. The Electron environment check now ships in the package's own `utils/environment`.
+
+## [7.1.5] - 2026-11-23
+
+### Added
+
+- Screen sharing on Electron. The package ships `electron/main.cjs` and `electron/preload.cjs` for the host, and `RoomKit` adds the `setScreenSourceProvider(provider | null)` API with `ScreenSource`, `ScreenSourceProvider`, and `ScreenPermissionStatus` exported from the package entry. When the preload bridge is present, the built-in `ElectronScreenSourcePicker` replaces the browser dialog: it lists screens and windows with live previews, can share system audio, and walks the user through the macOS screen-recording permission when it is denied. Education classrooms register the Electron provider automatically, and passing `null` restores the browser's built-in picker flow.
+- PC device fault dialogs now cover system-permission denials, unplugged devices, and denied screen recording, telling the user the cause and the fix.
+
+## [7.1.4] - 2026-11-20
+
+### Added
+
+- Scheduling a class supports adding members by userId. `UserPickerPC` adds a `canAddByUserId` prop: when the typed keyword is a valid, existing userId, an "add by userId" row appears, and pressing Enter or clicking it adds the account. An invalid format shows a userId format hint, and a non-existent userId shows "not found".
+- The picked list can show userIds that are not in the contacts.
+- `contactData` adds `isValidUserId` and `useUserIdLookup`, with `useUserIdLookup` exported from the package entry.
+- Added `TUICopyButton` and `TUIIconButton` base components. `TUICopyButton` switches between copy and check icons with green copied feedback, and supports `sm` / `lg` sizes and `neutral` / `brand` tones; `TUIIconButton` is a 22px icon-only button with built-in hover / active / focus states. Both are exported from the package entry.
+- `TUIPopover` adds a `bare` prop that removes the overlay's own background, border, radius, shadow, and padding so the content can draw its own card. It is off by default and not used together with `showArrow`.
+- `copyTextToClipboard` and the new `useCopyFeedback` headless hook move into `base`, with `useCopyFeedback` exported from the package entry.
+- The icon set adds `logout` (`IconLogout`).
+
 ## [7.1.3] - 2026-11-18
 
 ### Added

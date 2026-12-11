@@ -56,6 +56,8 @@
           <slot name="menu" :close="closeMenu" />
         </template>
       </TUIPopover>
+      <!-- Positioned against the whole chip, so a corner badge never spills past it. -->
+      <slot name="badge" />
     </div>
   </TUITooltip>
 </template>

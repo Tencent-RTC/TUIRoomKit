@@ -5,7 +5,7 @@
     v-model:open="isOpen"
     placement="bottom-start"
     :offset="5"
-    :padded="false"
+    unstyled
   >
     <div
       class="current-room-info-mobile is-landscape"
@@ -15,15 +15,15 @@
       :aria-label="t('Education.Info.Sheet')"
       aria-haspopup="dialog"
       :aria-expanded="isOpen"
-      @keydown.enter.prevent="pressChip"
-      @keydown.space.prevent="pressChip"
+      @keydown.enter.prevent="clickChipFromKeyboard"
+      @keydown.space.prevent="clickChipFromKeyboard"
     >
       <span class="current-room-info-mobile-title">{{ displayRoomName }}</span>
-      <span v-if="duration" class="current-room-info-mobile-time">{{ duration }}</span>
+      <span v-if="elapsedTime" class="current-room-info-mobile-time">{{ elapsedTime }}</span>
       <IconChevron class="current-room-info-mobile-caret" :size="12" />
     </div>
     <template #content>
-      <EduRoomInfoCard :room-name="roomName" :invite-url="inviteUrl" />
+      <EduRoomInfoCard :room-name="roomName" />
     </template>
   </TUIPopover>
 
@@ -41,7 +41,7 @@
       @keydown.space.prevent="toggleOpen"
     >
       <span class="current-room-info-mobile-title">{{ displayRoomName }}</span>
-      <span v-if="duration" class="current-room-info-mobile-time">{{ duration }}</span>
+      <span v-if="elapsedTime" class="current-room-info-mobile-time">{{ elapsedTime }}</span>
       <IconChevron class="current-room-info-mobile-caret" :size="12" />
     </div>
 
@@ -51,7 +51,7 @@
           {{ t('Education.Info.Sheet') }}
         </div>
       </template>
-      <EduRoomInfoCard plain :room-name="roomName" :invite-url="inviteUrl" />
+      <EduRoomInfoCard plain :room-name="roomName" />
     </TUIPopup>
   </template>
 </template>
@@ -59,8 +59,7 @@
 <script setup lang="ts">
 import { ref, toRef, watch } from 'vue';
 import { IconChevron, Orientation, TUIPopover, TUIPopup, t } from '../../../base';
-import { useRoomIdentity } from '../CurrentRoomInfoPC/useRoomInfo';
-import { useEduClassTimer } from '../CurrentRoomInfoPC/useEduClassTimer';
+import { useEduClassTimer, useRoomIdentity } from '../CurrentRoomInfoPC/useRoomInfo';
 import EduRoomInfoCard from '../CurrentRoomInfoPC/EduRoomInfoCard.vue';
 
 /**
@@ -69,38 +68,33 @@ import EduRoomInfoCard from '../CurrentRoomInfoPC/EduRoomInfoCard.vue';
  */
 const props = defineProps<{
   roomName?: string;
-  inviteUrl?: string;
   orientation?: Orientation;
 }>();
 
 const isOpen = ref(false);
-const { roomId, displayRoomName } = useRoomIdentity(
-  toRef(props, 'roomName'),
-  toRef(props, 'inviteUrl'),
-);
+const { roomId, displayRoomName } = useRoomIdentity(toRef(props, 'roomName'));
 
 /* Class timer shared with the PC chip: a booked class counts from the booked
    start, so an early entry shows no timer until the booked time arrives. */
-const duration = useEduClassTimer();
+const elapsedTime = useEduClassTimer();
 
 function toggleOpen() {
   isOpen.value = !isOpen.value;
 }
 
-function pressChip(event: KeyboardEvent) {
+/** The popover opens on click, so Enter / Space forward a click to the chip. */
+function clickChipFromKeyboard(event: KeyboardEvent) {
   (event.currentTarget as HTMLElement).click();
 }
 
-watch(() => props.orientation, () => {
-  isOpen.value = false;
-});
-
-watch(roomId, () => {
+watch([() => props.orientation, roomId], () => {
   isOpen.value = false;
 });
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as mixins;
+
 /* H5 classroom chip: 36px, 11px type, no plate. Both orientations keep the divider and caret. */
 .current-room-info-mobile {
   display: inline-flex;
@@ -126,14 +120,13 @@ watch(roomId, () => {
 }
 
 .current-room-info-mobile-title {
+  @include mixins.ellipsis;
+
   min-width: 0;
   max-width: 200px;
-  overflow: hidden;
   font-size: var(--rk-fs-sm);
   font-weight: 600;
-  text-overflow: ellipsis;
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
 
 .current-room-info-mobile.is-landscape .current-room-info-mobile-title {
@@ -153,15 +146,11 @@ watch(roomId, () => {
 }
 
 .current-room-info-mobile-caret {
-  flex-shrink: 0;
-  margin-left: 2px;
-  color: var(--rk-text-tertiary);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  @include mixins.caret;
 }
 
 .current-room-info-mobile.is-open .current-room-info-mobile-caret {
-  color: var(--rk-brand-hover);
-  transform: rotate(180deg);
+  @include mixins.caret-open;
 }
 
 .rk-root[data-rk-theme='light'] .current-room-info-mobile.is-open .current-room-info-mobile-caret {
@@ -177,11 +166,5 @@ watch(roomId, () => {
   line-height: 30px;
   color: var(--rk-text-primary);
   text-align: center;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .current-room-info-mobile-caret {
-    transition: none;
-  }
 }
 </style>

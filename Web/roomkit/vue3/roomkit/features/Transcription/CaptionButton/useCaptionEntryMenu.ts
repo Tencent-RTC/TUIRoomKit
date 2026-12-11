@@ -3,7 +3,6 @@ import type { MaybeRefOrGetter } from 'vue';
 import { useAITranscriberState } from 'tuikit-atomicx-vue3/room';
 import { IconAI, IconAISubtitleCC, IconAITranscription, t } from '../../../base';
 import type { OverflowSubmenuItem } from '../../../layouts/OverflowToolbarPC/overflowItem';
-import { hasDisplayableText } from '../display';
 import { useASRState } from '../useASRState';
 import { useSubtitleViewState } from '../useSubtitleViewState';
 
@@ -15,11 +14,7 @@ export function useCaptionEntryMenu(
   transcriptOpen: MaybeRefOrGetter<boolean>,
   onToggleTranscript: () => void,
 ) {
-  const {
-    capViewOpen,
-    presentCaptionHint,
-    hideCaptionOverlay,
-  } = useSubtitleViewState();
+  const { capViewOpen, presentCaptionHint, hideCaptionOverlay } = useSubtitleViewState();
   const { asrOn, canManageASR, confirmStartASR, confirmStopASR } = useASRState();
   const { realtimeMessageList } = useAITranscriberState();
 
@@ -27,7 +22,7 @@ export function useCaptionEntryMenu(
   const showWaitHint = computed(() => !asrOn.value && !canManageASR.value);
   const captionDisabled = computed(() => !asrOn.value);
   const hasTranscript = computed(() => realtimeMessageList.value.some(message => (
-    hasDisplayableText(message.sourceText)
+    Boolean(message.sourceText)
   )));
   const transcriptDisabled = computed(() => (
     !asrOn.value && !isTranscriptOpen.value && !hasTranscript.value

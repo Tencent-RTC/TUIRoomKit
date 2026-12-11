@@ -1,0 +1,182 @@
+// Single-line text that truncates inside a flex row.
+@mixin ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Square borderless icon button. Callers add color, radius and states.
+@mixin icon-button($size) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: $size;
+  height: $size;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+// Read by screen readers, invisible on screen.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+// Keyboard focus outline for buttons and chips.
+@mixin focus-ring {
+  outline: 2px solid var(--rk-focus-ring);
+  outline-offset: 2px;
+}
+
+// Dropdown chevron beside a chip label; the open state adds caret-open.
+@mixin caret {
+  flex-shrink: 0;
+  margin-left: 2px;
+  color: var(--rk-text-tertiary);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@mixin caret-open {
+  color: var(--rk-brand-hover);
+  transform: rotate(180deg);
+}
+
+// Device-detect countdown, hint and enter button. PC and H5 share the colors
+// and pass their own size.
+@mixin device-detect-countdown(
+  $gap: 8px,
+  $height: 36px,
+  $padding: 0 14px 0 12px,
+  $background: rgba(18, 20, 23, 0.6),
+  $color: rgba(232, 234, 237, 0.8),
+  $icon-color: var(--rk-brand),
+  $time-size: 16px,
+  $time-color: #fff,
+  $overdue-background: color-mix(in srgb, var(--rk-warning) 28%, rgba(18, 20, 23, 0.7))
+) {
+  .device-detect-countdown {
+    display: inline-flex;
+    flex: none;
+    gap: $gap;
+    align-items: center;
+    height: $height;
+    padding: $padding;
+    font-size: 12px;
+    color: $color;
+    background: $background;
+    border-radius: calc($height / 2);
+  }
+
+  .device-detect-countdown-icon {
+    flex: none;
+    color: $icon-color;
+  }
+
+  .device-detect-countdown b {
+    font-size: $time-size;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: $time-color;
+    letter-spacing: 0.5px;
+  }
+
+  /* Late for class: the capsule turns warning and keeps counting up. */
+  .device-detect-countdown.is-overdue {
+    background: $overdue-background;
+  }
+
+  .device-detect-countdown.is-overdue .device-detect-countdown-icon,
+  .device-detect-countdown.is-overdue b {
+    color: var(--rk-warning);
+  }
+}
+
+@mixin device-detect-hint($font-size: 12px) {
+  .device-detect-hint {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+    font-size: $font-size;
+    color: var(--rk-text-tertiary);
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    :deep(.rk-icon) {
+      flex: none;
+    }
+  }
+}
+
+@mixin device-detect-start($height: 44px, $font-size: 16px, $padding: 0 32px) {
+  .device-detect-start {
+    display: inline-flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    height: $height;
+    padding: $padding;
+    font: inherit;
+    font-size: $font-size;
+    font-weight: 600;
+    color: var(--rk-on-accent);
+    cursor: pointer;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--rk-brand) 88%, #fff) 0%,
+      color-mix(in srgb, var(--rk-brand) 90%, #000) 100%
+    );
+    border: 0;
+    border-radius: 12px;
+    box-shadow:
+      0 6px 16px -4px color-mix(in srgb, var(--rk-brand) 28%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  .device-detect-start:hover {
+    filter: brightness(1.06);
+  }
+}
+
+@mixin edu-stage-background {
+  &::before,
+  &::after {
+    position: absolute;
+    z-index: -1;
+    width: clamp(240px, 34%, 560px);
+    aspect-ratio: 308 / 126;
+    pointer-events: none;
+    content: '';
+    background: color-mix(in srgb, var(--rk-brand) 28%, transparent);
+    mask: url('./assets/stage-pixels.svg') center / contain no-repeat;
+  }
+
+  &::before {
+    bottom: 0;
+    left: 0;
+  }
+
+  &::after {
+    top: 0;
+    right: 0;
+    width: clamp(168px, 24%, 400px);
+    opacity: 0.7;
+    transform: scale(-1, -1);
+  }
+}

@@ -1,10 +1,7 @@
 import { t, useI18n } from '../../../base';
-
-/** Reactive, so a computed or template calling these helpers re-renders on a language switch. */
 function isChinese(): boolean {
   return useI18n().language.value === 'zh-CN';
 }
-
 export const TIMEZONE_VALUES = [
   'UTC-12:00',
   'UTC-11:00',
@@ -33,11 +30,8 @@ export const TIMEZONE_VALUES = [
   'UTC+11:00',
   'UTC+12:00',
 ] as const;
-
 export type TimezoneValue = (typeof TIMEZONE_VALUES)[number];
-
 export const DURATION_MINUTES = [15, 30, 45, 60, 120, 180] as const;
-
 export const WEEKDAY_SHORT_KEYS = [
   'Schedule.CalSun',
   'Schedule.CalMon',
@@ -47,9 +41,7 @@ export const WEEKDAY_SHORT_KEYS = [
   'Schedule.CalFri',
   'Schedule.CalSat',
 ] as const;
-
 const OFFSET_PATTERN = /^UTC([+-])(\d{2}):(\d{2})$/;
-
 export function parseTimezoneOffsetMs(value: string): number {
   const match = OFFSET_PATTERN.exec(value);
   if (!match) {
@@ -58,7 +50,6 @@ export function parseTimezoneOffsetMs(value: string): number {
   const sign = match[1] === '-' ? -1 : 1;
   return sign * (Number(match[2]) * 60 + Number(match[3])) * 60 * 1000;
 }
-
 export function localTimezone(): TimezoneValue {
   const offset = -new Date().getTimezoneOffset();
   const sign = offset < 0 ? '-' : '+';
@@ -70,11 +61,9 @@ export function localTimezone(): TimezoneValue {
     ? (value as TimezoneValue)
     : 'UTC+08:00';
 }
-
 export function timezoneLabel(value: string): string {
   return t(`Schedule.TZ.${value}`, { value });
 }
-
 export function durationLabel(minutes: number): string {
   if (minutes < 60) {
     return t('Schedule.DurationMinutes', { count: minutes });
@@ -84,7 +73,6 @@ export function durationLabel(minutes: number): string {
     ? t('Schedule.DurationHour', { count: 1 })
     : t('Schedule.DurationHours', { count: hours });
 }
-
 export function timeSlots(): string[] {
   const slots: string[] = [];
   for (let hour = 0; hour < 24; hour += 1) {
@@ -94,7 +82,6 @@ export function timeSlots(): string[] {
   }
   return slots;
 }
-
 export function formatScheduleDate(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
   if (!year || !month || !day) {
@@ -109,7 +96,6 @@ export function formatScheduleDate(date: string): string {
     year: 'numeric',
   });
 }
-
 export function formatScheduleMonth(year: number, month: number): string {
   if (isChinese()) {
     return `${year}年${month}月`;
@@ -119,31 +105,25 @@ export function formatScheduleMonth(year: number, month: number): string {
     year: 'numeric',
   });
 }
-
 export function wallTimeToEpochMs(date: string, time: string, timezone: string): number {
   const [year, month, day] = date.split('-').map(Number);
   const [hour, minute] = time.split(':').map(Number);
   return Date.UTC(year, month - 1, day, hour, minute) - parseTimezoneOffsetMs(timezone);
 }
-
 export function epochMsToWall(time: number, timezone: string): { date: string; time: string } {
   const shifted = new Date(time + parseTimezoneOffsetMs(timezone));
   const date = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(shifted.getUTCDate()).padStart(2, '0')}`;
   const clock = `${String(shifted.getUTCHours()).padStart(2, '0')}:${String(shifted.getUTCMinutes()).padStart(2, '0')}`;
   return { date, time: clock };
 }
-
 function formatClock(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
-
-/** Share card: both ends keep the numeric date, matching the pre-conference prototype. */
 export function formatScheduleRange(startSeconds: number, endSeconds: number): string {
   const start = new Date(startSeconds * 1000);
   const end = new Date(endSeconds * 1000);
   return `${dateKey(start)} ${formatClock(start)} - ${dateKey(end)} ${formatClock(end)}`;
 }
-
 export function roomShareLink(roomId: string): string {
   if (typeof window === 'undefined') {
     return roomId;
@@ -158,13 +138,9 @@ export function roomShareLink(roomId: string): string {
   }
   return url.toString();
 }
-
-/** Calendar keys use local time, matching the native date/time inputs. */
 export function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
-
-/** Days that still have a meeting the calendar list would show. */
 export function eventDayKeys(
   meetings: Array<{ scheduledStartTime: number; scheduledEndTime: number }>,
   nowMs: number,
@@ -175,38 +151,29 @@ export function eventDayKeys(
       .map(meeting => dateKey(new Date(meeting.scheduledStartTime * 1000))),
   );
 }
-
 export function addDays(date: Date, days: number): Date {
   const result = new Date(date);
   result.setDate(result.getDate() + days);
   return result;
 }
-
 export function startOfLocalDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
-
-/** Scheduled list: today through the next 4 weeks. Past days are not viewable. */
 export const SCHEDULE_DATE_HORIZON_DAYS = 28;
-
 export function scheduleSelectableRange(now = new Date()): { min: string; max: string } {
   const start = startOfLocalDay(now);
   return { min: dateKey(start), max: dateKey(addDays(start, SCHEDULE_DATE_HORIZON_DAYS)) };
 }
-
 export function isScheduleDateSelectable(iso: string, min: string, max?: string): boolean {
   if (iso < min) {
     return false;
   }
   return max === undefined || iso <= max;
 }
-
-/** Schedule panel: reject past dates, keep any future date. */
 export function clampScheduleDate(iso: string, now = new Date()): string {
   const min = dateKey(now);
   return iso < min ? min : iso;
 }
-
 export function clampScheduleListFirstDay(date: Date, now = new Date()): Date {
   const { min, max } = scheduleSelectableRange(now);
   const [maxYear, maxMonth, maxDay] = max.split('-').map(Number);
@@ -222,12 +189,10 @@ export function clampScheduleListFirstDay(date: Date, now = new Date()): Date {
   }
   return start;
 }
-
 export function canShiftScheduleListWeek(firstDay: Date, offset: number, now = new Date()): boolean {
   const next = addDays(startOfLocalDay(firstDay), offset);
   return dateKey(clampScheduleListFirstDay(next, now)) === dateKey(next);
 }
-
 export function formatTime(time: number): string {
   return new Date(time).toLocaleTimeString('zh-CN', {
     hour: '2-digit',

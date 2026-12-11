@@ -1,19 +1,8 @@
 <template>
   <div class="room-view">
-    <SingleLayout v-if="layoutTemplate === RoomLayoutTemplate.SingleLayout" :stage-stream="stageStream">
-      <template #participantViewUI="slotProps">
-        <ParticipantViewOverlay
-          v-if="!hideOverlay"
-          :participant="slotProps.participant"
-          :stream-type="slotProps.streamType"
-          :hide-actions="hideActions"
-        />
-        <slot name="participantViewUI" v-bind="slotProps" />
-      </template>
-    </SingleLayout>
-
-    <GridLayout
-      v-else-if="layoutTemplate === RoomLayoutTemplate.GridLayout"
+    <component
+      :is="layout.component"
+      v-bind="layout.props"
       @stream-double-click="emit('stream-double-click', $event)"
     >
       <template #participantViewUI="slotProps">
@@ -21,28 +10,12 @@
           v-if="!hideOverlay"
           :participant="slotProps.participant"
           :stream-type="slotProps.streamType"
+          :is-stream-stopped="slotProps.isStreamStopped"
           :hide-actions="hideActions"
         />
         <slot name="participantViewUI" v-bind="slotProps" />
       </template>
-    </GridLayout>
-
-    <SpeakerLayout
-      v-else-if="isSpeakerLayout"
-      :layout-template="layoutTemplate"
-      :stage-stream="stageStream"
-      @stream-double-click="emit('stream-double-click', $event)"
-    >
-      <template #participantViewUI="slotProps">
-        <ParticipantViewOverlay
-          v-if="!hideOverlay"
-          :participant="slotProps.participant"
-          :stream-type="slotProps.streamType"
-          :hide-actions="hideActions"
-        />
-        <slot name="participantViewUI" v-bind="slotProps" />
-      </template>
-    </SpeakerLayout>
+    </component>
   </div>
 </template>
 
@@ -71,10 +44,16 @@ const emit = defineEmits<{
   'stream-double-click': [streamInfo: StreamInfo];
 }>();
 
-const isSpeakerLayout = computed(() =>
-  props.layoutTemplate === RoomLayoutTemplate.SidebarLayout
-  || props.layoutTemplate === RoomLayoutTemplate.CinemaLayout,
-);
+const layout = computed(() => {
+  switch (props.layoutTemplate) {
+    case RoomLayoutTemplate.SingleLayout:
+      return { component: SingleLayout, props: { stageStream: props.stageStream } };
+    case RoomLayoutTemplate.GridLayout:
+      return { component: GridLayout, props: {} };
+    default:
+      return { component: SpeakerLayout, props: { layoutTemplate: props.layoutTemplate, stageStream: props.stageStream } };
+  }
+});
 </script>
 
 <style scoped lang="scss">

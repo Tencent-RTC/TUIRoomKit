@@ -7,7 +7,9 @@
   >
     <template #icon>
       <IconMembers :size="22" />
-      <span class="participant-button-badge">{{ count }}</span>
+    </template>
+    <template #badge>
+      <span v-if="count > 0" class="participant-button-badge" aria-hidden="true">{{ countLabel }}</span>
     </template>
   </ToolbarButtonPC>
 </template>
@@ -21,7 +23,7 @@ withDefaults(defineProps<{ active?: boolean; label?: string }>(), { active: fals
 const emit = defineEmits<{ click: [] }>();
 
 const { refreshParticipants } = useParticipantAutoLoad();
-const { count } = useParticipantCount();
+const { count, countLabel } = useParticipantCount();
 
 /** The room watch can miss the first empty load if the engine is not ready yet. */
 function handleClick() {

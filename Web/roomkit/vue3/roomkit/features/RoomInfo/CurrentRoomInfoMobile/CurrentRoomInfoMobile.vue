@@ -12,7 +12,7 @@
     @keydown.space.prevent="isOpen = !isOpen"
   >
     <span class="current-room-info-mobile-title">{{ displayRoomName }}</span>
-    <span class="current-room-info-mobile-time">{{ duration }}</span>
+    <span class="current-room-info-mobile-time">{{ elapsedTime }}</span>
     <IconChevron class="current-room-info-mobile-caret" :size="11" />
   </div>
 
@@ -34,21 +34,19 @@
       <div v-for="field in fields" :key="field.key" class="room-info-sheet-row">
         <span class="room-info-sheet-label">{{ field.label }}</span>
         <span class="room-info-sheet-value" :title="field.raw">{{ field.raw || '—' }}</span>
-        <button
+        <TUICopyButton
           v-if="field.raw"
           class="room-info-sheet-copy"
-          :class="{ 'is-copied': copiedKeys.has(field.key) }"
-          type="button"
+          :copied="copiedKeys.has(field.key)"
+          size="lg"
+          tone="brand"
           :aria-label="t('RoomInfo.Copy', { field: field.label })"
-          @click="copy(field.key)"
-        >
-          <IconCheck v-if="copiedKeys.has(field.key)" :size="16" />
-          <IconCopy v-else :size="16" />
-        </button>
+          @click="copyField(field.key, field.raw)"
+        />
       </div>
     </div>
-    <p v-if="copyError" class="room-info-sheet-error" role="alert">
-      {{ copyError }}
+    <p v-if="isCopyFailed" class="room-info-sheet-error" role="alert">
+      {{ t('RoomInfo.CopyFailed') }}
     </p>
 
     <template #footer>
@@ -61,7 +59,7 @@
           block
           :icon="copiedKeys.has('invitation') ? IconCheck : undefined"
           :disabled="!roomId"
-          @click="copy('invitation')"
+          @click="copyInvitation"
         >
           {{ t(copiedKeys.has('invitation') ? 'RoomInfo.Copied' : 'RoomInfo.Invitation') }}
         </TUIButton>
@@ -71,104 +69,35 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, reactive, ref, watch } from 'vue';
-import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
-import { IconCheck, IconChevron, IconCopy, TUIButton, TUIPopup, resolveShareLink, t } from '../../../base';
-import { copyTextToClipboard, formatCopyFields } from '../../../utils/clipboard';
+import { ref, toRef, watch } from 'vue';
+import { IconCheck, IconChevron, TUIButton, TUICopyButton, TUIPopup, t } from '../../../base';
+import { useMeetingInfo, useRoomElapsed } from '../CurrentRoomInfoPC/useRoomInfo';
 
 const props = defineProps<{
   roomName?: string;
-  inviteUrl?: string;
 }>();
 
-const COPY_RESET_MS = 1800;
-const INVITE_COPY_RESET_MS = 2000;
-
-const { currentRoom } = useRoomState();
-const { loginUserInfo } = useLoginState();
-
 const isOpen = ref(false);
-const copiedKeys = reactive(new Set<string>());
-const copyError = ref('');
-const now = ref(Date.now());
-const resetTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const clock = setInterval(() => {
-  now.value = Date.now();
-}, 1000);
-
-const roomId = computed(() => currentRoom.value?.roomId ?? '');
-const displayRoomName = computed(() => currentRoom.value?.roomName || props.roomName || '');
-const password = computed(() => currentRoom.value?.password ?? '');
-const ownerName = computed(() => {
-  const owner = currentRoom.value?.roomOwner;
-  const name = owner?.userName || owner?.userId || '—';
-  return owner?.userId && owner.userId === loginUserInfo.value?.userId
-    ? `${name}${t('RoomInfo.Me')}`
-    : name;
-});
-const inviteUrl = computed(() => {
-  if (props.inviteUrl) return props.inviteUrl;
-  if (!roomId.value) return '';
-  return resolveShareLink(roomId.value) ?? window.location.href;
-});
-const duration = computed(() => {
-  const start = currentRoom.value?.createTime;
-  const seconds = start ? Math.max(0, Math.floor((now.value - start) / 1000)) : 0;
-  const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
-  if (seconds >= 3600) parts.unshift(Math.floor(seconds / 3600));
-  return parts.map(value => String(value).padStart(2, '0')).join(':');
-});
-const fields = computed(() => [
-  { key: 'id', label: t('Invitation.RoomId'), raw: roomId.value },
-  ...(password.value ? [{ key: 'password', label: t('Invitation.Password'), raw: password.value }] : []),
-  ...(inviteUrl.value ? [{ key: 'link', label: t('Invitation.Link'), raw: inviteUrl.value }] : []),
-]);
-const invitationText = computed(() =>
-  formatCopyFields([
-    { label: t('Invitation.RoomName'), value: displayRoomName.value },
-    ...fields.value.map(field => ({ label: field.label, value: field.raw })),
-  ]),
-);
-
-async function copy(key: string) {
-  const text = key === 'invitation'
-    ? invitationText.value
-    : fields.value.find(field => field.key === key)?.raw;
-  if (!text) return;
-  try {
-    await copyTextToClipboard(text);
-  } catch {
-    copyError.value = t('RoomInfo.CopyFailed');
-    return;
-  }
-  copyError.value = '';
-  copiedKeys.add(key);
-  clearTimeout(resetTimers.get(key));
-  resetTimers.set(key, setTimeout(() => {
-    copiedKeys.delete(key);
-    resetTimers.delete(key);
-  }, key === 'invitation' ? INVITE_COPY_RESET_MS : COPY_RESET_MS));
-}
-
-function resetCopyState() {
-  resetTimers.forEach(clearTimeout);
-  resetTimers.clear();
-  copiedKeys.clear();
-}
+const {
+  roomId,
+  displayRoomName,
+  ownerName,
+  fields,
+  copiedKeys,
+  isCopyFailed,
+  copyField,
+  copyInvitation,
+} = useMeetingInfo(toRef(props, 'roomName'));
+const elapsedTime = useRoomElapsed();
 
 watch(roomId, () => {
   isOpen.value = false;
-  copyError.value = '';
-  resetCopyState();
-});
-
-onScopeDispose(() => {
-  clearInterval(clock);
-  resetCopyState();
 });
 </script>
 
 <style scoped lang="scss">
+@use '../../../base/styles/mixins' as mixins;
+
 /* The chip sits flush with the topbar's 16px inset; the negative margin keeps the
    text aligned while the pressed tint still has room around it. */
 .current-room-info-mobile {
@@ -191,12 +120,11 @@ onScopeDispose(() => {
 }
 
 .current-room-info-mobile-title {
+  @include mixins.ellipsis;
+
   min-width: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-md);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .current-room-info-mobile-time {
@@ -210,10 +138,7 @@ onScopeDispose(() => {
 }
 
 .current-room-info-mobile-caret {
-  flex-shrink: 0;
-  margin-left: 2px;
-  color: var(--rk-text-tertiary);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  @include mixins.caret;
 }
 
 .current-room-info-mobile.is-open .current-room-info-mobile-caret {
@@ -230,14 +155,13 @@ onScopeDispose(() => {
 }
 
 .room-info-sheet-name {
-  overflow: hidden;
+  @include mixins.ellipsis;
+
   font-size: 16px;
   font-weight: 500;
   line-height: 1.3;
   color: var(--rk-text-primary);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .room-info-sheet-divider {
@@ -248,7 +172,7 @@ onScopeDispose(() => {
 /* Label, value and copy share one column grid so every value starts on the same line. */
 .room-info-sheet-fields {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) 22px;
+  grid-template-columns: max-content minmax(0, 1fr) 26px;
   column-gap: 16px;
 }
 
@@ -269,36 +193,15 @@ onScopeDispose(() => {
 }
 
 .room-info-sheet-value {
+  @include mixins.ellipsis;
+
   grid-column: 2;
   min-width: 0;
-  overflow: hidden;
   color: var(--rk-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .room-info-sheet-copy {
-  display: flex;
   grid-column: 3;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  color: var(--rk-brand);
-  cursor: pointer;
-  background: transparent;
-  border: none;
-  border-radius: 5px;
-}
-
-.room-info-sheet-copy:active {
-  opacity: 0.72;
-}
-
-.room-info-sheet-copy.is-copied {
-  color: color-mix(in srgb, var(--rk-success) 80%, var(--rk-text-primary));
-  background: color-mix(in srgb, var(--rk-success) 12%, transparent);
 }
 
 .room-info-sheet-error {
@@ -313,8 +216,8 @@ onScopeDispose(() => {
 
 /* TUIButton has no success tone; the selector has to outrank its sticky touch :hover. */
 .room-info-sheet-footer .room-info-sheet-invite.is-copied:not(:disabled) {
-  color: color-mix(in srgb, var(--rk-success) 80%, var(--rk-text-primary));
-  background: color-mix(in srgb, var(--rk-success) 14%, transparent);
+  color: var(--rk-success);
+  background: var(--rk-success-soft);
   border-color: transparent;
 }
 </style>

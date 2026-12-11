@@ -7,7 +7,7 @@
     @click.stop="toggle"
   >
     <template #icon>
-      <IconMark :size="14" />
+      <IconMark :size="16" />
     </template>
     {{ isAnnotationOn ? t('Whiteboard.EndAnnotation') : t('Whiteboard.Annotation') }}
   </TUIButton>
@@ -24,11 +24,13 @@ import {
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 import { IconMark, TUIButton, t } from '../../../base';
 import { useWhiteboardState } from '../WhiteboardState';
+import type { WhiteboardToolbarApps } from '../WhiteboardState';
 import { toastRoomError } from '../../../utils/roomError';
 
 const props = defineProps<{
   participant: RoomParticipant;
   streamType: VideoStreamType;
+  toolBarApps?: WhiteboardToolbarApps;
 }>();
 
 const { loginUserInfo } = useLoginState();
@@ -42,7 +44,9 @@ const isShareTile = computed(() => props.streamType === VideoStreamType.Screen &
 
 function toggle() {
   const isStopping = isAnnotationOn.value;
-  const run = isStopping ? stopAnnotation() : startAnnotation();
+  const run = isStopping
+    ? stopAnnotation()
+    : startAnnotation(props.toolBarApps ? { toolBarApps: props.toolBarApps } : undefined);
   run.catch((error: unknown) => {
     console.warn('[AnnotationButton] toggle annotation failed:', error);
     toastRoomError(error, { fallback: isStopping ? 'Whiteboard.AnnotationStopFailed' : 'Whiteboard.AnnotationStartFailed' });
@@ -51,25 +55,24 @@ function toggle() {
 </script>
 
 <style scoped lang="scss">
-/* Same chip as the "sharing screen" badge on the opposite corner of the share tile. */
+/* Same height and color as the "sharing screen" badge on the opposite corner of the share
+   tile. Annotating shows only in the label, not in a pressed look. */
 .rk-btn.annotation-button {
   gap: 4px;
-  height: auto;
-  padding: 4px 9px;
-  font-size: var(--rk-fs-xs);
-  font-weight: 600;
-  line-height: inherit;
-  color: #fff;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--rk-on-accent, #fff);
   white-space: nowrap;
   pointer-events: auto;
-  background: rgba(77, 124, 255, 0.92);
-  backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--rk-brand) 92%, transparent);
   border: none;
   border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(77, 124, 255, 0.35);
 
   &:hover:not(:disabled) {
-    background: rgba(77, 124, 255, 1);
+    background: color-mix(in srgb, var(--rk-brand) 82%, #000);
   }
 }
 </style>

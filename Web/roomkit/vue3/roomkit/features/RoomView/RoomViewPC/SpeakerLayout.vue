@@ -1,51 +1,56 @@
 <template>
-  <div class="speaker-layout" :class="streamContainerClass">
-    <div
-      v-if="enlargeStreamInfo?.participant"
-      class="speaker-layout-main"
-    >
+  <div
+    class="speaker-layout"
+    :class="layoutTemplate === RoomLayoutTemplate.CinemaLayout ? 'is-cinema' : 'is-sidebar'"
+  >
+    <div v-if="mainStream" class="speaker-layout-main">
       <div class="speaker-layout-tile speaker-layout-tile-main">
         <RoomParticipantView
           class="speaker-layout-video"
-          :class="{
-            'is-hidden': isCameraOff(enlargeStreamInfo),
-            'is-screen': enlargeStreamInfo.streamType === VideoStreamType.Screen,
-          }"
-          :participant="enlargeStreamInfo.participant"
-          :stream-type="enlargeStreamInfo.streamType"
+          :class="{ 'is-screen': mainStream.streamType === VideoStreamType.Screen }"
+          :participant="mainStream.participant"
+          :stream-type="mainStream.streamType"
           :fill-mode="FillMode.Fit"
           :lazy-load="{ enable: false }"
-        />
-        <slot
-          name="participantViewUI"
-          :participant="enlargeStreamInfo.participant"
-          :stream-type="enlargeStreamInfo.streamType"
-          tile-role="stage"
-        />
+        >
+          <template #participantViewUI="{ isStreamStopped }">
+            <slot
+              name="participantViewUI"
+              :participant="mainStream.participant"
+              :stream-type="mainStream.streamType"
+              :is-stream-stopped="isStreamStopped"
+              tile-role="stage"
+            />
+          </template>
+        </RoomParticipantView>
       </div>
     </div>
 
     <div class="speaker-layout-list">
       <div class="speaker-layout-list-content">
         <div
-          v-for="streamInfo in sideStreamInfoList"
+          v-for="streamInfo in stripStreamList"
           :key="`${streamInfo.participant.userId}_${streamInfo.streamType}`"
           class="speaker-layout-tile"
-          @dblclick.capture="handleStreamViewDblclick(streamInfo, $event)"
+          @dblclick.capture="handleStripDoubleClick(streamInfo, $event)"
         >
           <RoomParticipantView
             class="speaker-layout-video"
-            :class="{ 'is-hidden': isCameraOff(streamInfo), 'is-screen': streamInfo.streamType === VideoStreamType.Screen }"
+            :class="{ 'is-screen': streamInfo.streamType === VideoStreamType.Screen }"
             :participant="streamInfo.participant"
             :stream-type="streamInfo.streamType"
             :fill-mode="FillMode.Fit"
-          />
-          <slot
-            name="participantViewUI"
-            :participant="streamInfo.participant"
-            :stream-type="streamInfo.streamType"
-            tile-role="thumb"
-          />
+          >
+            <template #participantViewUI="{ isStreamStopped }">
+              <slot
+                name="participantViewUI"
+                :participant="streamInfo.participant"
+                :stream-type="streamInfo.streamType"
+                :is-stream-stopped="isStreamStopped"
+                tile-role="thumb"
+              />
+            </template>
+          </RoomParticipantView>
         </div>
       </div>
     </div>
@@ -60,7 +65,7 @@ import {
   VideoStreamType,
 } from 'tuikit-atomicx-vue3/room';
 import { RoomLayoutTemplate } from '../../../core/types';
-import { isCameraOff, useParticipantStreams } from '../useParticipantStreams';
+import { useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo } from '../useParticipantStreams';
 
 const props = defineProps<{
@@ -73,52 +78,26 @@ const emit = defineEmits<{
   'stream-double-click': [streamInfo: StreamInfo];
 }>();
 
-const { sortedParticipantCameraList, participantStreamList, participantWithScreen } = useParticipantStreams();
+const { cameraStreamList, screenStream, participantStreamList } = useParticipantStreams();
 
-const enlargeStreamInfo = computed<StreamInfo | null>(() =>
-  props.stageStream ?? participantStreamList.value[0] ?? null,
+const mainStream = computed(() => props.stageStream ?? participantStreamList.value[0] ?? null);
+
+/** The share sits in the strip unless it holds the stage; every camera tile stays in the
+    strip, matching AtomicX SpeakerLayout. */
+const stripStreamList = computed(() =>
+  screenStream.value && mainStream.value?.streamType !== VideoStreamType.Screen
+    ? [screenStream.value, ...cameraStreamList.value]
+    : cameraStreamList.value,
 );
 
-function isSameStream(a: StreamInfo, b: StreamInfo) {
-  return a.participant.userId === b.participant.userId
-    && a.streamType === b.streamType;
-}
-
-const sideStreamInfoList = computed(() => {
-  const result: StreamInfo[] = [];
-  const enlarged = enlargeStreamInfo.value;
-
-  if (participantWithScreen.value) {
-    const screenStream: StreamInfo = {
-      participant: participantWithScreen.value,
-      streamType: VideoStreamType.Screen,
-    };
-    if (!enlarged || !isSameStream(screenStream, enlarged)) {
-      result.push(screenStream);
-    }
-  }
-
-  // Keep all camera tiles in the strip, matching AtomicX SpeakerLayout.
-  result.push(...sortedParticipantCameraList.value);
-  return result;
-});
-
-function handleStreamViewDblclick(streamInfo: StreamInfo, event: MouseEvent) {
+function handleStripDoubleClick(streamInfo: StreamInfo, event: MouseEvent) {
   // Capture runs before a covering whiteboard can stop the click. The more chip
   // still opts out, so opening that menu does not also swap the stage.
-  const target = event.target;
-  if (target instanceof Element && target.closest('.participant-view-overlay-more')) {
+  if ((event.target as Element).closest('.participant-view-overlay-more')) {
     return;
   }
   emit('stream-double-click', streamInfo);
 }
-
-const streamContainerClass = computed(() => {
-  if (props.layoutTemplate === RoomLayoutTemplate.CinemaLayout) {
-    return 'is-cinema';
-  }
-  return 'is-sidebar';
-});
 </script>
 
 <style scoped lang="scss">
@@ -179,10 +158,6 @@ const streamContainerClass = computed(() => {
   flex-shrink: 0;
   background: var(--room-view-tile-bg);
   border-radius: var(--speaker-tile-radius);
-}
-
-.speaker-layout-video.is-hidden {
-  opacity: 0;
 }
 
 .speaker-layout-tile-main {

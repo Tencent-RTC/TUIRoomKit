@@ -4,6 +4,77 @@
 
 ---
 
+## [7.2.0] - 2026-12-11
+
+### 新增
+
+- 教育场景支持课件：新增 `RoomKit.setCoursewareList(coursewareList)` 与类型 `CoursewareItem`，进入课堂前传入课件列表后，老师可在课堂内打开 PPT、PDF、文档和图片课件。
+- 新增导出 `DeviceDetect` 设备检测组件，宿主可在自己的会前页完成摄像头、麦克风、扬声器检测，并把检测结果作为 `mediaPreference` 传给 `createAndJoin` / `join`。
+- 预约会议支持直接输入 userId 添加参会人，校验用户存在后即可加入名单。
+- 课堂信息面板新增本地网络信息（信号强度、延迟、丢包等指标）。
+
+### 变更
+
+- 升级 `tuikit-atomicx-vue3` 至 6.8.0，`@tencentcloud/tuiroom-engine-js` 至 4.3.6（`trtc-cloud-js-sdk` 2.16.1）。
+- 屏幕共享与白板默认推流码率调整为 3000 kbps。
+- 教育场景课前检测移至宿主会前页，进入课堂后不再重复弹出设备检测。
+- 优化会中聊天的消息列表、输入框与成员进出提示；同步教育场景 PC、H5 与 Electron 的界面样式。
+- 成员人数为 0 时成员按钮不再显示角标；开始屏幕共享前先校验当前是否允许共享。
+
+### 修复
+
+- 修复卸载视图后未停止拉流，导致翻页后仍拉取非当前页视频流、之后无法打开本地摄像头的问题。
+- 修复 PC 小窗模式下批注绑定到隐藏的共享视图的问题。
+- 修复设备检测下拉框位置错误的问题。
+
+## [7.1.8] - 2026-11-30
+
+### 新增
+
+- 会前页收进 RoomKit：新增导出 `PreConferenceView`（会议会前页，PC/移动端自动适配）与 `PreClassView`（教育会前页，按需加载；H5 仅学生入口），宿主无需再自行实现会前页。
+- 教育场景支持隐藏邀请链接：`setUIConfig({ shareLink: '' })` 后，课堂信息、课程详情、移动端会前页与邀请文案中不再展示链接。
+- 运行在 App WebView 内（页面 URL 带 `tuikit_host=uniapp-x`）时，摄像头/麦克风异常弹窗改为引导开启 App 系统权限，「去设置」直接打开 App 设置页，且不再提供刷新页面操作。
+
+### 变更
+
+- `SchedulePanel` 的 `schedule` 属性改为可选，不传时由 RoomKit 内置完成预约与修改预约。
+- Electron 屏幕共享选择框默认选中第一个屏幕；无缩略图的共享源不再显示破图。
+
+### 修复
+
+- 修复 Windows 下屏幕共享源被占用或拒绝采集时误提示系统权限问题，改为提示更换共享目标。
+
+## [7.1.7] - 2026-11-24
+
+### 变更
+
+- Electron 屏幕共享弹窗内部样式修改。
+
+## [7.1.6] - 2026-11-23
+
+### 修复
+
+- 修复发布产物从 `@tencentcloud/tuiroom-engine-js/src/utils/environment` 引入 `isElectron` 的问题：该子路径只存在于引擎源码中，npm 发布包内没有 `src/` 目录，外部用户构建会解析失败。Electron 环境检测改为包内 `utils/environment` 自持。
+
+## [7.1.5] - 2026-11-23
+
+### 新增
+
+- 支持 Electron 平台屏幕共享。包内新增宿主接入用的 `electron/main.cjs` 与 `electron/preload.cjs`；`RoomKit` 新增 `setScreenSourceProvider(provider | null)` API，`ScreenSource`、`ScreenSourceProvider`、`ScreenPermissionStatus` 类型从包入口导出。安装 preload 桥接后，内置 `ElectronScreenSourcePicker` 取代浏览器原生弹窗：屏幕/窗口实时预览、支持同时共享系统声音，macOS 屏幕录制权限被拒时引导用户前往系统设置开启。教育课堂自动注册 Electron provider，传入 `null` 恢复浏览器内置选择流程。
+- PC 端设备故障弹窗覆盖系统权限被拒、设备未接入、屏幕录制被拒等场景，提示原因与处理方式。
+
+## [7.1.4] - 2026-11-20
+
+### 新增
+
+- 预约课堂支持按 userId 添加成员。`UserPickerPC` 新增 `canAddByUserId`：输入合法且存在的 userId 时显示「按 userId 添加」操作行，回车或点击即可加入；格式不合法时提示 userId 格式，不存在时显示未找到。
+- 已选列表支持显示不在联系人中的 userId。
+- `contactData` 新增 `isValidUserId`、`useUserIdLookup`，其中 `useUserIdLookup` 从包入口导出。
+- 新增 `TUICopyButton` 与 `TUIIconButton` 基础组件。`TUICopyButton` 复制后在复制/对勾图标间切换并给出绿色反馈，支持 `sm`/`lg` 两档尺寸与 `neutral`/`brand` 两种色调；`TUIIconButton` 为 22px 纯图标按钮，自带 hover/active/focus 状态。两者均从包入口导出。
+- `TUIPopover` 新增 `bare`：去掉浮层自身底色、边框、圆角、阴影与内边距，由内容自绘卡片；默认关闭，不与 `showArrow` 同用。
+- `copyTextToClipboard` 与新的 `useCopyFeedback` headless hook 迁入 base，`useCopyFeedback` 从包入口导出。
+- 图标库新增 `logout`（`IconLogout`）。
+
 ## [7.1.3] - 2026-11-18
 
 ### 新增

@@ -14,6 +14,8 @@ import {
 } from 'tuikit-atomicx-vue3/room';
 import { TUIMessageBox, TUIToast, t } from '../../base';
 import { hasInterceptor, runInterceptors } from '../../core/interceptors';
+import { getScreenSourceProvider } from '../../core/screenSourceProvider';
+import type { ScreenSource } from '../../core/types';
 import { useDeviceFault } from '../Device/useDeviceFault';
 
 /** Webinar speaker-count ceiling from RoomEngine; kept named so it is not a magic number. */
@@ -24,7 +26,7 @@ const SCREEN_SHARE_ENCODER_PARAM = {
   videoResolution: TRTCVideoResolution.TRTCVideoResolution_1920_1080,
   resMode: TRTCVideoResolutionMode.TRTCVideoResolutionModeLandscape,
   videoFps: 15,
-  videoBitrate: 5000,
+  videoBitrate: 3000,
 };
 
 /**
@@ -57,7 +59,9 @@ export const SCREEN_SHARE_ENTRY_KEY: InjectionKey<(source: () => ScreenShareEntr
   = Symbol('rk-screen-share-entry');
 
 /** Desktop Safari; every other desktop browser also carries "Safari" in its UA. */
-const isSafari = /Safari/i.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|FxiOS|Edg|Android/i.test(navigator.userAgent);
+const isSafari = typeof navigator !== 'undefined'
+  && /Safari/i.test(navigator.userAgent)
+  && !/Chrome|Chromium|CriOS|FxiOS|Edg|Android/i.test(navigator.userAgent);
 
 /** Settings writes it, the next share reads it; the engine takes it only at start time. */
 export const shareSystemAudio = ref(true);
@@ -93,6 +97,9 @@ function createScreenShare() {
     const sharerId = participantWithScreen.value?.userId;
     return sharerId && sharerId !== loginUserInfo.value?.userId ? 'remote' : 'none';
   });
+
+  /** Open state of the built-in source picker; only ever turned on with a provider registered. */
+  const pickerOpen = ref(false);
 
   /**
    * Sharing is a permission, not a role, and it covers the board too. Ownership reads from the
@@ -164,6 +171,51 @@ function createScreenShare() {
       });
   }
 
+  /**
+   * Shared tail of both start paths: point the share sub-stream at the encoder profile, then
+   * start. Every failure raises its own UI, so callers just await it.
+   */
+  async function startEngineFromFreeSlot(): Promise<void> {
+    try {
+      await roomEngine.instance?.getTRTCCloud().setSubStreamEncoderParam(SCREEN_SHARE_ENCODER_PARAM);
+    } catch (error) {
+      console.warn('[RoomKit.startScreenShare] Failed to set the screen share encoder param:', error);
+    }
+    try {
+      await startEngine({ screenAudio: shareSystemAudio.value });
+    } catch (error) {
+      // A capture fault raises its own dialog; a closed picker is the user's own cancel.
+      const err = error as { code?: number; name?: string };
+      if (handleScreenShareError(error) || err.name === 'NotAllowedError') {
+        return;
+      }
+      // atomicx gap: the engine throws raw errors, so the failure is read from the code here.
+      if (err.code === TUIErrorCode.ERR_OPEN_SCREEN_SHARE_NEED_PERMISSION_FROM_ADMIN) {
+        // The ban can land between our check and the engine's.
+        TUIToast.warning(t('ScreenShare.Failure.not-allowed'));
+      } else if (err.code === TUIErrorCode.ERR_FREQ_LIMIT) {
+        TUIToast.warning(t('ScreenShare.Failure.frequency-limit'));
+      } else if (err.code === ERROR_SPEAKER_LIMIT_EXCEEDED) {
+        TUIToast.warning(t('ScreenShare.Failure.speaker-limit'));
+      } else {
+        console.error('[RoomKit.startScreenShare] Failed to start screen share:', error);
+        TUIToast.error(t('ScreenShare.Failure.failed'));
+      }
+    }
+  }
+
+  /** Frees the slot held by a local board; false means it stayed and the caller must give up. */
+  async function freeSlotFromBoard(): Promise<boolean> {
+    try {
+      await board.value!.stop();
+      return true;
+    } catch (error) {
+      console.error('[RoomKit.startScreenShare] Failed to free the share slot:', error);
+      TUIToast.error(t('ScreenShare.Failure.failed'));
+      return false;
+    }
+  }
+
   async function startScreenShare() {
     if (isBusy.value || holder.value === 'local-screen' || !ensureCanStart()) {
       return;
@@ -171,6 +223,14 @@ function createScreenShare() {
     if (screenLastError.value === DeviceError.NotSupportCapture) {
       // Synthesised because the engine reported this through state, not a thrown error.
       handleScreenShareError({ name: 'NotSupportedError' });
+      return;
+    }
+    if (getScreenSourceProvider()) {
+      // A registered provider means the host enumerates sources itself (electron via
+      // electronScreenSource.ts, or a web host on the public provider API). Choosing a
+      // source in its picker is stronger consent than a dialog's yes, so it replaces the
+      // confirmation; confirmScreenShare runs the guarded start.
+      pickerOpen.value = true;
       return;
     }
     /**
@@ -188,49 +248,42 @@ function createScreenShare() {
         return;
       }
       // The local board holds the slot; it gives way only once the user has confirmed.
-      if (holder.value === 'local-board') {
-        try {
-          await board.value!.stop();
-        } catch (error) {
-          console.error('[RoomKit.startScreenShare] Failed to free the share slot:', error);
-          TUIToast.error(t('ScreenShare.Failure.failed'));
-          return;
-        }
+      if (holder.value === 'local-board' && !(await freeSlotFromBoard())) {
+        return;
       }
       if (isBoardClosedFirst && (!(await confirmStart()) || !ensureCanStart())) {
         return;
       }
-      /**
-       * No success toast: when two people start sharing at once the engine keeps
-       * only one stream, so a toast here would confirm a share that is about to be
-       * dropped. Silence means success; the active button state is the feedback.
-       */
-      try {
-        await roomEngine.instance?.getTRTCCloud().setSubStreamEncoderParam(SCREEN_SHARE_ENCODER_PARAM);
-      } catch (error) {
-        console.warn('[RoomKit.startScreenShare] Failed to set the screen share encoder param:', error);
+      await startEngineFromFreeSlot();
+    });
+  }
+
+  /**
+   * The built-in picker's confirm. Records the choice with the host so its
+   * setDisplayMediaRequestHandler answers the engine's getDisplayMedia with that source,
+   * then runs the same guarded start the confirm-dialog path runs.
+   */
+  async function confirmScreenShare(source: ScreenSource) {
+    const provider = getScreenSourceProvider();
+    if (!provider || isBusy.value) {
+      return;
+    }
+    try {
+      await provider.selectSource(source);
+    } catch (error) {
+      console.error('[RoomKit.confirmScreenShare] Failed to select the source:', error);
+      TUIToast.error(t('ScreenShare.Failure.failed'));
+      return;
+    }
+    await runLocked(async () => {
+      // The room may have moved on while the picker was open.
+      if (holder.value === 'local-screen' || !ensureCanStart()) {
+        return;
       }
-      try {
-        await startEngine({ screenAudio: shareSystemAudio.value });
-      } catch (error) {
-        // A capture fault raises its own dialog; a closed picker is the user's own cancel.
-        const err = error as { code?: number; name?: string };
-        if (handleScreenShareError(error) || err.name === 'NotAllowedError') {
-          return;
-        }
-        // atomicx gap: the engine throws raw errors, so the failure is read from the code here.
-        if (err.code === TUIErrorCode.ERR_OPEN_SCREEN_SHARE_NEED_PERMISSION_FROM_ADMIN) {
-          // The ban can land between our check and the engine's.
-          TUIToast.warning(t('ScreenShare.Failure.not-allowed'));
-        } else if (err.code === TUIErrorCode.ERR_FREQ_LIMIT) {
-          TUIToast.warning(t('ScreenShare.Failure.frequency-limit'));
-        } else if (err.code === ERROR_SPEAKER_LIMIT_EXCEEDED) {
-          TUIToast.warning(t('ScreenShare.Failure.speaker-limit'));
-        } else {
-          console.error('[RoomKit.startScreenShare] Failed to start screen share:', error);
-          TUIToast.error(t('ScreenShare.Failure.failed'));
-        }
+      if (holder.value === 'local-board' && !(await freeSlotFromBoard())) {
+        return;
       }
+      await startEngineFromFreeSlot();
     });
   }
 
@@ -276,8 +329,10 @@ function createScreenShare() {
     holder,
     canShare,
     isBusy: readonly(isBusy),
+    pickerOpen,
     ensureCanStart,
     startScreenShare,
+    confirmScreenShare,
     stopScreenShare,
     registerBoard,
   };

@@ -161,7 +161,7 @@ function dotVars(dot: { angle: number; distance: number; size: number }, index: 
   };
 }
 
-/** Badge anchor on the awarded member's tile (ParticipantTileEduPC .edu-trophy):
+/** Badge anchor on the awarded member's tile (EducationParticipantOverlay's trophy pill):
  * top/right 4px inset, ~34x18 pill, so its center sits (21, 13) inside the corner. */
 const LANDING_BADGE_OFFSET_X = 21;
 const LANDING_BADGE_OFFSET_Y = 13;
