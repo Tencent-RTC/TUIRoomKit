@@ -1,9 +1,11 @@
+import type { ContactListProvider } from '../../../core';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   IconChevron,
   IconSearch,
   IconUserPlus,
+  TUIEmptyState,
   TUIInput,
 } from '../../../base';
 import { useI18n } from '../../../i18n';
@@ -18,6 +20,7 @@ import PendingRow from './PendingRow';
 import './ParticipantListMobile.scss';
 
 export interface ParticipantListMobileProps {
+  contactList?: ContactListProvider;
   className?: string;
   style?: CSSProperties;
 }
@@ -36,21 +39,19 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
   const {
     searchKeyword,
     setSearchKeyword,
-    isSearching,
     isSearchEmpty,
-    searchEmptyParts,
+    searchEmptyDesc,
     joinedRows,
     pendingRows,
     joinedCount,
     pendingCount,
     hasPending,
     canCallAll,
+    joinedIds,
     occupiedIds,
   } = useParticipantList();
-  // Hidden when nobody is pending, or when a search matches no pending member.
-  const isPendingVisible = isSearching ? pendingRows.length > 0 : hasPending;
   const { bodyRef, joinedSectionRef, joinedTall } = useSectionFlex(
-    [joinedRows.length, pendingRows.length, joinedExpanded, pendingExpanded, isPendingVisible],
+    [joinedRows.length, pendingRows.length, joinedExpanded, pendingExpanded, hasPending],
   );
   const { canManageMembers, microphoneControl, cameraControl, screenShareControl } = useRoomControls();
   const { toggleAllMicrophone, toggleAllCamera, toggleAllScreenShare } = useRoomControlActions();
@@ -90,37 +91,28 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
           </div>
         </div>
 
-        {isSearchEmpty
+        {isSearchEmpty && !hasPending
           ? (
             <div className="participant-list-mobile-empty">
-              <svg className="participant-list-mobile-empty-art" viewBox="0 0 80 64" fill="none" aria-hidden="true">
-                <rect className="art-card" x="4" y="8" width="52" height="44" rx="12" />
-                <circle className="art-dim" cx="19" cy="22" r="6" />
-                <rect className="art-dim" x="30" y="18" width="16" height="4" rx="2" />
-                <rect className="art-faint" x="30" y="25" width="10" height="3" rx="1.5" />
-                <circle className="art-dim" cx="19" cy="39" r="6" />
-                <rect className="art-dim" x="30" y="35" width="13" height="4" rx="2" />
-                <rect className="art-faint" x="30" y="42" width="8" height="3" rx="1.5" />
-                <circle className="art-lens" cx="56" cy="40" r="12" />
-                <path className="art-handle" d="M64.5 48.5 72 56" />
-                <path className="art-mark" d="M52 36l8 8M60 36l-8 8" />
-              </svg>
-              <div className="participant-list-mobile-empty-title">
-                {t('Participants.SearchEmpty')}
-              </div>
-              <div className="participant-list-mobile-empty-desc">
-                {searchEmptyParts.before}
-                <mark>{searchEmptyParts.query}</mark>
-                {searchEmptyParts.after}
-              </div>
-              <div className="participant-list-mobile-empty-actions">
-                <div className="participant-list-mobile-empty-btn" role="button" tabIndex={0} onClick={() => setSearchKeyword('')}>
-                  {t('Participants.ClearSearch')}
+              <TUIEmptyState
+                title={t('Participants.SearchEmpty')}
+                desc={(
+                  <>
+                    {searchEmptyDesc.before}
+                    <mark>{searchEmptyDesc.query}</mark>
+                    {searchEmptyDesc.after}
+                  </>
+                )}
+              >
+                <div className="participant-list-mobile-empty-actions">
+                  <div className="participant-list-mobile-empty-btn" role="button" tabIndex={0} onClick={() => setSearchKeyword('')}>
+                    {t('Participants.ClearSearch')}
+                  </div>
+                  <div className="participant-list-mobile-empty-btn is-primary" role="button" tabIndex={0} onClick={openInvitePicker}>
+                    {t('Participants.Invite')}
+                  </div>
                 </div>
-                <div className="participant-list-mobile-empty-btn is-primary" role="button" tabIndex={0} onClick={openInvitePicker}>
-                  {t('Participants.Invite')}
-                </div>
-              </div>
+              </TUIEmptyState>
             </div>
           )
           : (
@@ -147,12 +139,15 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
                 </div>
                 {joinedExpanded && (
                   <div className="participant-list-mobile-section-body">
+                    {joinedRows.length === 0 && (
+                      <TUIEmptyState compact title={t('Participants.Empty')} />
+                    )}
                     {joinedRows.map(row => <ParticipantRow key={row.userId} row={row} onSelect={openMemberSheet} />)}
                   </div>
                 )}
               </section>
 
-              {isPendingVisible && (
+              {hasPending && (
                 <section className="participant-list-mobile-section is-pending">
                   <div className="participant-list-mobile-section-bar">
                     <div
@@ -184,6 +179,9 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
                   </div>
                   {pendingExpanded && (
                     <div className="participant-list-mobile-section-body">
+                      {pendingRows.length === 0 && (
+                        <TUIEmptyState compact title={t('Participants.Empty')} />
+                      )}
                       {pendingRows.map(row => <PendingRow key={row.userId} row={row} />)}
                     </div>
                   )}
@@ -233,8 +231,11 @@ export function ParticipantListMobile(props: ParticipantListMobileProps) {
       />
 
       <UserPickerMobile
+        contactList={props.contactList}
         open={invitePickerOpen}
         occupiedIds={occupiedIds}
+        joinedIds={joinedIds}
+        canAddByUserId
         onUpdateOpen={setInvitePickerOpen}
         onConfirm={(contacts) => {
           void inviteContacts(contacts);

@@ -387,10 +387,11 @@ export function useParticipantList() {
   const hasPending = pendingCount > 0;
   const canCallAll = pendingParticipants.some(item => item.roomStatus !== RoomParticipantStatus.InCalling);
   const isSearchEmpty = isSearching && joinedRows.length === 0 && pendingRows.length === 0;
-  /** The no-result copy split around the query, so the view can highlight it. */
+  /** The no-match line split around the query, so the query can be highlighted. */
   const marker = '\u0000';
   const [before = '', after = ''] = t('Participants.SearchEmptyDesc', { query: marker }).split(marker);
-  const searchEmptyParts = { before, query: searchKeyword.trim(), after };
+  const searchEmptyDesc = { before, query: searchKeyword.trim(), after };
+  const joinedIds = joinedParticipants.map(item => item.userId);
   /** Members already in the room or being rung cannot be picked again. */
   const occupiedIds = useMemo(() => [...new Set([
     ...joinedParticipants.map(item => item.userId),
@@ -419,13 +420,14 @@ export function useParticipantList() {
     setSearchKeyword,
     isSearching,
     isSearchEmpty,
-    searchEmptyParts,
+    searchEmptyDesc,
     joinedRows,
     pendingRows,
     joinedCount,
     pendingCount,
     hasPending,
     canCallAll,
+    joinedIds,
     occupiedIds,
   };
 }

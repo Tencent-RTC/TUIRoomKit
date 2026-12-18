@@ -31,6 +31,7 @@ export function useScheduleForm(
   props: {
     open: boolean;
     userName: string;
+    defaultRoomName?: string;
     meeting?: RoomInfo | null;
     schedule?: (input: ScheduleRoomInput) => Promise<ScheduleOutcome>;
     onUpdateOpen?: (open: boolean) => void;
@@ -66,7 +67,7 @@ export function useScheduleForm(
     if (!props.open) {
       return;
     }
-    const { meeting, userName } = propsRef.current;
+    const { meeting, userName, defaultRoomName } = propsRef.current;
     const nextStart = new Date(Math.ceil((Date.now() + 60000) / 1800000) * 1800000);
     const timezone = localTimezone();
     const start = meeting?.scheduledStartTime ?? 0;
@@ -80,7 +81,8 @@ export function useScheduleForm(
     setForm({
       ...wall,
       timezone,
-      roomName: meeting?.roomName ?? t('Schedule.DefaultTopic', { name: [...userName.trim()].slice(0, 10).join('') }),
+      roomName: meeting?.roomName
+        ?? (defaultRoomName?.trim() || t('Schedule.DefaultTopic', { name: [...userName.trim()].slice(0, 10).join('') })),
       duration: (DURATION_MINUTES as readonly number[]).includes(duration) ? duration : DEFAULT_DURATION,
       scheduleAttendees: (meeting?.scheduleAttendees ?? []).map(user => user.userId),
       isPasswordProtected: !!meeting?.password,

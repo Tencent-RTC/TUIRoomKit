@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useRoomKitState } from '../../core/useRoomKitState';
+import { useEffect, useRef, useState } from 'react';
 import { FillMode, RoomParticipantView, VideoStreamType, useRoomState } from 'tuikit-atomicx-react/room';
 import {
   IconChat,
@@ -21,13 +22,10 @@ import {
   TUITooltip,
   useFullscreen,
   useI18n,
-  useUIConfig,
 } from '../../base';
 import type { DragContainerEdge, DragContainerPosition, RoomKitProviderExpose } from '../../base';
 import type { ElementRef } from '../../base/headless/types';
-import { roomEntry } from '../../core/session';
-import type { RoomEntryPhase } from '../../core/session';
-import type { CoursewareItem } from '../../core/types';
+import { useRoomEntry } from '../hooks/useRoomEntry';
 import {
   AnnotationButton,
   CameraButton,
@@ -55,27 +53,23 @@ import { useRoomExit } from './hooks/useRoomExit';
 import { useClassroomNotices } from './hooks/useClassroomNotices';
 import { useClassroomBoard } from './hooks/useClassroomBoard';
 import { coursewareToolbarApps, useCoursewareList } from '../../features/EduTools/CoursewareList/useCoursewareList';
+import ElectronScreenSourcePicker from '../../features/ScreenShare/ElectronScreenSourcePicker';
 import './EducationViewPC.scss';
 
 export interface EducationViewPCProps {
   /** Accepted so every scene view shares one signature; the topbar reads the room record. */
   roomName?: string;
   onLeave?: () => void;
-  coursewareList?: CoursewareItem[];
 }
 
-const LOADING_KEYS: Partial<Record<RoomEntryPhase, string>> = {
-  login: 'RoomEntry.LoggingIn',
-  profile: 'Education.Entry.Preparing',
-  joining: 'Education.Entry.Joining',
-};
-
 export function EducationViewPC(props: EducationViewPCProps) {
-  const { onLeave, coursewareList } = props;
+  const { onLeave } = props;
   const { t } = useI18n();
-  const { uiConfig } = useUIConfig();
+  const uiConfig = useRoomKitState();
 
-  const { phase } = useSyncExternalStore(roomEntry.subscribe, roomEntry.getSnapshot, roomEntry.getSnapshot);
+  const {
+    isEnteringRoom, isPasswordRequired, loadingKey, password, passwordErrorKey, onPasswordInput, submitPassword, cancelPassword,
+  } = useRoomEntry('education');
   const hostRef = useRef<RoomKitProviderExpose | null>(null);
   const rootRef = useRef<ElementRef>({
     get current() {
@@ -88,33 +82,6 @@ export function EducationViewPC(props: EducationViewPCProps) {
   // Mounted before the join runs, so tips catch events a late joiner receives.
   useClassroomNotices(classroom, { onLeave: () => onLeave?.() });
   useAutoPlayDialog();
-
-  const loadingKey = LOADING_KEYS[phase];
-
-  const [password, setPassword] = useState('');
-  const [passwordErrorKey, setPasswordErrorKey] = useState('');
-
-  // A wrong password sends the entry back to this phase with an `incorrect` challenge.
-  useEffect(() => {
-    if (phase !== 'password') {
-      return;
-    }
-    setPassword('');
-    setPasswordErrorKey(roomEntry.isPasswordIncorrect ? 'RoomEntry.WrongPassword' : '');
-  }, [phase]);
-
-  function onPasswordInput(value: string | number | null) {
-    setPassword(String(value ?? '').replace(/\D/g, '').slice(0, 6));
-    setPasswordErrorKey('');
-  }
-
-  function submitPassword() {
-    if (!/^\d{6}$/.test(password)) {
-      setPasswordErrorKey('RoomEntry.InvalidPassword');
-      return;
-    }
-    roomEntry.submitPassword(password);
-  }
 
   const { leaveRoom, endRoom } = useRoomExit();
   const [leaveMenuOpen, setLeaveMenuOpen] = useState(false);
@@ -207,13 +174,14 @@ export function EducationViewPC(props: EducationViewPCProps) {
     shareButton,
     retry: retryBoard,
     toggleScreenShare,
-  } = useClassroomBoard(classroom, rootRef);
+    pickerProps,
+  } = useClassroomBoard(classroom, rootRef, isEnteringRoom);
   const [coursewareOpen, setCoursewareOpen] = useState(false);
   const {
     rows: coursewareRows,
     open: openCourseware,
     addUploads,
-  } = useCoursewareList(coursewareList ?? []);
+  } = useCoursewareList(uiConfig.coursewareList);
   const { fullscreen, toggle: toggleFullscreen } = useFullscreen(rootRef);
 
   // Classroom events ride the chat group; wire them at view level.
@@ -238,11 +206,11 @@ export function EducationViewPC(props: EducationViewPCProps) {
   return (
     <RoomKitProvider ref={hostRef} className="education-root" scene="education">
       <div className="education-view">
-        {phase === 'idle' && (
+        {!isEnteringRoom && (
           <>
             <header className="education-topbar">
               <div className="education-topbar-left">
-                <CurrentEduRoomInfoPC />
+                <CurrentEduRoomInfoPC shareLink={uiConfig.shareLink} />
                 <LocalNetworkInfoPC />
               </div>
 
@@ -569,7 +537,7 @@ export function EducationViewPC(props: EducationViewPCProps) {
           </div>
         )}
         <TUIDialog
-          open={phase === 'password'}
+          open={isPasswordRequired}
           title={t('RoomEntry.PasswordTitle')}
           width="420px"
           confirmText={t('RoomEntry.Join')}
@@ -577,10 +545,10 @@ export function EducationViewPC(props: EducationViewPCProps) {
           closable={false}
           closeOnOverlay={false}
           onConfirm={submitPassword}
-          onCancel={() => roomEntry.cancelPassword()}
+          onCancel={cancelPassword}
           onUpdateOpen={(open) => {
-            if (!open && phase === 'password') {
-              roomEntry.cancelPassword();
+            if (!open && isPasswordRequired) {
+              cancelPassword();
             }
           }}
         >
@@ -602,6 +570,7 @@ export function EducationViewPC(props: EducationViewPCProps) {
           )}
         </TUIDialog>
       </div>
+      {pickerProps && <ElectronScreenSourcePicker {...pickerProps} />}
     </RoomKitProvider>
   );
 }

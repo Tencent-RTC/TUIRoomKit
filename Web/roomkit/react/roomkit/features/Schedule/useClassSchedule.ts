@@ -5,7 +5,6 @@ import { TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
 import { LoginStatus, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
 import type { RoomInfo, RoomUser } from 'tuikit-atomicx-react/room';
 import type { PickedContact } from '../Participants/contactData';
-import { resolveShareLink } from '../../base';
 import type { ScheduleOutcome, ScheduleRoomInput } from './SchedulePanel/scheduleForm';
 import { scheduleRoom, updateScheduledRoom } from './scheduleActions';
 import { getClassMode } from './classMode';
@@ -42,11 +41,6 @@ function toRoomInput(input: BookInput): ScheduleRoomInput {
     scheduleAttendees: input.attendees.map(user => user.userId),
     isAllMicrophoneDisabled: input.muteAll,
   };
-}
-
-/** The host's `setUIConfig({ shareLink })`, or the current page, same as the in-class room info. */
-export function shareLinkOf(roomId: string): string {
-  return resolveShareLink(roomId) ?? window.location.href;
 }
 
 export function useClassSchedule() {

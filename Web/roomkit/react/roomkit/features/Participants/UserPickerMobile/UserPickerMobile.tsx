@@ -1,24 +1,35 @@
+import type { ContactListProvider } from '../../../core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import {
   IconCheck,
   IconChevron,
+  IconInfo,
+  IconPlus,
   IconSearch,
+  IconUserPlus,
   TUIAvatar,
+  TUIEmptyState,
   TUIInput,
   TUIPopup,
+  TUIToast,
 } from '../../../base';
 import { useI18n } from '../../../i18n';
-import { useContactPicker } from '../contactData';
+import { listEmptyState, useContactPicker, useUserIdLookup } from '../contactData';
 import type { PickedContact } from '../contactData';
 import './UserPickerMobile.scss';
 
 const EMPTY_IDS: string[] = [];
 
 export interface UserPickerMobileProps {
+  contactList?: ContactListProvider;
   open: boolean;
   /** Ids already in the room or being called; shown checked and locked. Pass a memoised array. */
   occupiedIds?: string[];
+  /** Accounts already in the room; typing one shows it as joined instead of addable. */
+  joinedIds?: string[];
+  /** Lets the search add a real account that is not in the contacts, by its userId. */
+  canAddByUserId?: boolean;
   onUpdateOpen?: (open: boolean) => void;
   onConfirm?: (contacts: PickedContact[]) => void;
   className?: string;
@@ -29,6 +40,8 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
   const {
     open,
     occupiedIds = EMPTY_IDS,
+    joinedIds = EMPTY_IDS,
+    canAddByUserId = false,
     onUpdateOpen,
     onConfirm,
     className,
@@ -40,16 +53,25 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
   const facesRef = useRef<HTMLDivElement | null>(null);
   const [facesScrolled, setFacesScrolled] = useState(false);
   const {
+    contacts,
     searchKeyword,
     setSearchKeyword,
     visibleContacts,
     picked,
-    emptyText,
     isPicked,
     toggle,
+    addUserId,
     reset,
     pickedContacts,
-  } = useContactPicker(occupiedIds);
+  } = useContactPicker(occupiedIds, props.contactList);
+
+  const typedUserId = searchKeyword.trim();
+  const isTypedUserIdTaken = isPicked(typedUserId) || contacts.some(contact => contact.userId === typedUserId);
+  const userIdLookupStatus = useUserIdLookup(canAddByUserId && !isTypedUserIdTaken ? typedUserId : '');
+  const isTypedUserIdJoined = joinedIds.includes(typedUserId);
+  const canAddTypedUserId = userIdLookupStatus === 'found';
+  const isUserIdChecking = userIdLookupStatus === 'checking';
+  const emptyState = listEmptyState(userIdLookupStatus, searchKeyword);
 
   function syncFacesEdge() {
     setFacesScrolled((facesRef.current?.scrollLeft ?? 0) > 0);
@@ -97,6 +119,16 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
     }
     event.preventDefault();
     action();
+  }
+
+  function addTypedUserId() {
+    if (!canAddTypedUserId || isTypedUserIdJoined) {
+      return;
+    }
+    const userId = typedUserId;
+    addUserId(userId);
+    TUIToast.success(t('UserPicker.UserIdAdded', { name: userId }));
+    setSearchKeyword('');
   }
 
   return (
@@ -154,6 +186,7 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
               size="sm"
               placeholder={t('Participants.SearchPlaceholder')}
               prefixSlot={<IconSearch className="user-picker-mobile-search-icon" size={14} />}
+              onEnter={addTypedUserId}
             />
           </div>
 
@@ -187,7 +220,7 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
             </div>
           )}
 
-          <div className="user-picker-mobile-list">
+          <div className={['user-picker-mobile-list', !canAddTypedUserId && !visibleContacts.length ? 'is-empty' : ''].filter(Boolean).join(' ')}>
             {visibleContacts.map((contact) => {
               const checked = isPicked(contact.userId) || contact.occupied;
               return (
@@ -215,9 +248,52 @@ export function UserPickerMobile(props: UserPickerMobileProps) {
                 </div>
               );
             })}
-            {visibleContacts.length === 0 && (
+            {canAddTypedUserId && (
+              <>
+                {visibleContacts.length
+                  ? <div className="user-picker-mobile-uid-sep" />
+                  : (
+                    <p className="user-picker-mobile-uid-hint">
+                      <IconInfo size={12} />
+                      <span>{t('UserPicker.UserIdNotInContacts', { id: typedUserId })}</span>
+                    </p>
+                  )}
+                {/* Adding by userId is an action, not a search hit, so it does not pretend to be a contact. */}
+                <div
+                  className={[
+                    'user-picker-mobile-row',
+                    'user-picker-mobile-uid-action',
+                    isTypedUserIdJoined ? 'is-occupied' : '',
+                  ].filter(Boolean).join(' ')}
+                  role="button"
+                  aria-disabled={isTypedUserIdJoined || undefined}
+                  tabIndex={isTypedUserIdJoined ? -1 : 0}
+                  onClick={addTypedUserId}
+                  onKeyDown={event => onEnterKeyDown(event, addTypedUserId)}
+                >
+                  <span className="user-picker-mobile-uid-icon"><IconUserPlus size={18} /></span>
+                  <div className="user-picker-mobile-info">
+                    <span className="user-picker-mobile-uid-title">
+                      <span>{t('UserPicker.UserIdAddTitle')}</span>
+                      <span className="user-picker-mobile-uid-code">{typedUserId}</span>
+                    </span>
+                    <span className="user-picker-mobile-sub">
+                      {t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoomDesc' : 'UserPicker.UserIdAddDesc')}
+                    </span>
+                  </div>
+                  <span className={['user-picker-mobile-uid-btn', isTypedUserIdJoined ? 'is-joined' : ''].filter(Boolean).join(' ')}>
+                    {!isTypedUserIdJoined && <IconPlus size={10} />}
+                    {t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoom' : 'UserPicker.UserIdAdd')}
+                  </span>
+                </div>
+              </>
+            )}
+            {!canAddTypedUserId && visibleContacts.length === 0 && (
               <div className="user-picker-mobile-empty">
-                {emptyText}
+                {/* A lookup still running gets its own line: it is not an empty result yet. */}
+                {isUserIdChecking
+                  ? <div className="user-picker-mobile-empty-text">{t('Schedule.AttendeeSearch')}</div>
+                  : <TUIEmptyState kind={emptyState.kind} title={emptyState.title} />}
               </div>
             )}
           </div>

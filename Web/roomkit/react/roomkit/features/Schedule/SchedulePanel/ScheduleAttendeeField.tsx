@@ -1,12 +1,25 @@
+import type { ContactListProvider } from '../../../core';
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { IconClose, IconUserPlus, TUIAvatar, TUIButton, TUIInput, useFloating, useOverlay } from '../../../base';
+import {
+  IconClose,
+  IconInfo,
+  IconPlus,
+  IconUserPlus,
+  TUIAvatar,
+  TUIButton,
+  TUIEmptyState,
+  TUIInput,
+  useFloating,
+  useOverlay,
+} from '../../../base';
 import { useI18n } from '../../../i18n';
 import UserPickerPC from '../../Participants/UserPickerPC/UserPickerPC';
 import { useScheduleAttendees } from '../useScheduleAttendees';
 import './ScheduleAttendeeField.scss';
 
 export interface ScheduleAttendeeFieldProps {
+  contactList?: ContactListProvider;
   modelValue: string[];
   knownNames?: Record<string, string>;
   onUpdateModelValue?: (value: string[]) => void;
@@ -25,8 +38,9 @@ export const ScheduleAttendeeField = forwardRef<ScheduleAttendeeFieldExpose, Sch
   const {
     searchKeyword, setSearchKeyword, isAttendeeMenuOpen, setIsAttendeeMenuOpen, attendeeHits,
     isContactsOpen, setIsContactsOpen, scheduleAttendees,
+    typedUserId, canAddTypedUserId, isUserIdChecking, attendeeEmptyText, addTypedUserId,
     searchAttendees, openContacts, applyContacts, pickAttendee, removeAttendee, addAttendee, flushInput,
-  } = useScheduleAttendees({ modelValue, knownNames }, userIds => onUpdateModelValue?.(userIds));
+  } = useScheduleAttendees({ modelValue, knownNames, contactList: props.contactList }, userIds => onUpdateModelValue?.(userIds));
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [menuWidth, setMenuWidth] = useState(0);
@@ -88,14 +102,55 @@ export const ScheduleAttendeeField = forwardRef<ScheduleAttendeeFieldExpose, Sch
               className="rk-float sch-attendee-menu"
               style={{ left: `${x}px`, top: `${y}px`, zIndex, width: `${menuWidth}px` }}
             >
-              {!attendeeHits.length
-                ? <div className="sch-attendee-empty">{t('Schedule.AttendeeEmpty')}</div>
-                : attendeeHits.map(hit => (
-                  <div key={hit.userId} className="sch-attendee-hit" onClick={() => pickAttendee(hit.userId)}>
-                    <TUIAvatar className="sch-attendee-hit-av" size={15} src={hit.avatarUrl} alt={hit.displayName} />
-                    <span className="sch-attendee-hit-name">{hit.displayName}</span>
+              {!attendeeHits.length && !canAddTypedUserId && isUserIdChecking && (
+                <div className="sch-attendee-empty">{attendeeEmptyText}</div>
+              )}
+              {!attendeeHits.length && !canAddTypedUserId && !isUserIdChecking && (
+                <TUIEmptyState compact title={attendeeEmptyText} />
+              )}
+              {attendeeHits.map(hit => (
+                <div key={hit.userId} className="sch-attendee-hit" onClick={() => pickAttendee(hit.userId)}>
+                  <TUIAvatar className="sch-attendee-hit-av" size={15} src={hit.avatarUrl} alt={hit.displayName} />
+                  <span className="sch-attendee-hit-name">{hit.displayName}</span>
+                </div>
+              ))}
+              {canAddTypedUserId && (
+                <>
+                  {attendeeHits.length > 0
+                    ? <div className="sch-attendee-uid-sep" />
+                    : (
+                      <p className="sch-attendee-uid-hint">
+                        <IconInfo size={12} />
+                        <span>{t('UserPicker.UserIdNotInContacts', { id: typedUserId })}</span>
+                      </p>
+                    )}
+                  <div
+                    className="sch-attendee-hit sch-attendee-uid-action"
+                    role="button"
+                    tabIndex={0}
+                    onClick={addTypedUserId}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        addTypedUserId();
+                      }
+                    }}
+                  >
+                    <span className="sch-attendee-uid-icon"><IconUserPlus size={18} /></span>
+                    <span className="sch-attendee-uid-text">
+                      <span className="sch-attendee-uid-title">
+                        {t('UserPicker.UserIdAddTitle')}
+                        <code>{typedUserId}</code>
+                      </span>
+                      <span className="sch-attendee-uid-desc">{t('UserPicker.UserIdAddDesc')}</span>
+                    </span>
+                    <span className="sch-attendee-uid-btn">
+                      <IconPlus size={10} />
+                      {t('UserPicker.UserIdAdd')}
+                    </span>
                   </div>
-                ))}
+                </>
+              )}
             </div>,
             host,
           )}
@@ -122,9 +177,11 @@ export const ScheduleAttendeeField = forwardRef<ScheduleAttendeeFieldExpose, Sch
         </div>
       </div>
       <UserPickerPC
+        contactList={props.contactList}
         open={isContactsOpen}
         onUpdateOpen={setIsContactsOpen}
         mode="schedule"
+        canAddByUserId
         selectedIds={modelValue}
         onConfirm={applyContacts}
       />

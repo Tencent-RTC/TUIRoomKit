@@ -1,3 +1,4 @@
+import type { ContactListProvider } from '../../../core';
 import { useEffect, useRef, useState } from 'react';
 import { IconCalendar, TUIButton, TUICheckbox, TUIDatePicker, TUIInput, TUIOption, TUISelect, TUIToast, useI18n } from '../../../base';
 import type { PickedContact } from '../../Participants/contactData';
@@ -12,6 +13,7 @@ import './ClassBookFormPC.scss';
 
 const CLOCKS = clockOptions();
 interface BookFormProps {
+  contactList?: ContactListProvider;
   course?: ClassCourse;
   attendees?: PickedContact[];
   defaultTitle: string;
@@ -22,7 +24,7 @@ interface BookFormProps {
   onCancel: () => void;
 }
 
-export default function BookForm({ course, attendees, defaultTitle, defaultDateKey, submitting, onSubmit, onCancel }: BookFormProps) {
+export default function BookForm({ contactList, course, attendees, defaultTitle, defaultDateKey, submitting, onSubmit, onCancel }: BookFormProps) {
   const { t } = useI18n();
   const [initialZone] = useState(localTimezone);
   const [defaultSlot] = useState(() => nextSlot(Date.now(), initialZone));
@@ -115,6 +117,7 @@ export default function BookForm({ course, attendees, defaultTitle, defaultDateK
         <div className="preclass-field is-top">
           <span className="preclass-field-label">{t('Preclass.Members')}</span>
           <MemberField
+            contactList={contactList}
             ref={membersField}
             modelValue={members}
             onUpdateModelValue={(users) => {

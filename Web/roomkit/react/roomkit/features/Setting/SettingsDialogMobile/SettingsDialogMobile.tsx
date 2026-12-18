@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ComponentType } from 'react';
 import { createPortal } from 'react-dom';
 import { MirrorType, VideoQuality, useDeviceState } from 'tuikit-atomicx-react/room';
 import {
   IconCheck,
-  IconChevron,
+  IconChevronRightMobile,
   TUISwitch,
   TUIToast,
   useOverlay,
@@ -12,10 +13,12 @@ import {
 import { i18n, useI18n } from '../../../i18n';
 import type { Language } from '../../../i18n';
 import type { ThemeName } from '../../../base';
+import { STABLE_NETWORK_STATUS, useLocalNetworkStatus } from '../../RoomInfo/LocalNetworkInfoPC/useLocalNetworkStatus';
 import type { SettingsItem } from '../GeneralSettings/GeneralSettings';
 import './SettingsDialogMobile.scss';
 
 type PickKey = 'resolution' | 'language' | 'theme';
+type SettingsPage = PickKey | 'qualityMonitor';
 type PickValue = VideoQuality | Language | ThemeName;
 
 interface PickConfig {
@@ -49,28 +52,30 @@ const PICKS: Record<PickKey, PickConfig> = {
   },
 };
 
-const GENERAL_PICKS = ['language', 'theme'] as const;
+const GENERAL_PAGES = ['language', 'theme', 'qualityMonitor'] as const;
 
 /** Long enough for the check mark to register before the list slides back. */
 const AUTO_BACK_DELAY = 180;
 
 export interface SettingsDialogMobileProps {
   open: boolean;
+  qualityMonitor?: ComponentType;
   hiddenItems?: SettingsItem[];
   onClose?: () => void;
 }
 
 export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
-  const { open, hiddenItems = [], onClose } = props;
+  const { open, qualityMonitor: QualityMonitor, hiddenItems = [], onClose } = props;
   const { t, language } = useI18n();
-  const generalPicks = GENERAL_PICKS.filter(key => !hiddenItems.includes(key));
+  const generalPages = GENERAL_PAGES.filter(key => !hiddenItems.includes(key) && (key !== 'qualityMonitor' || QualityMonitor));
+  const network = useLocalNetworkStatus();
   const { isFrontCamera, localMirrorType, localVideoQuality, switchMirror, updateVideoQuality } = useDeviceState();
   const { uiConfig, setUIConfig } = useUIConfig();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const [pick, setPick] = useState<PickKey | null>(null);
+  const [page, setPage] = useState<SettingsPage | null>(null);
   // Keeps the sub page painted while it slides back out.
-  const [renderedPick, setRenderedPick] = useState<PickKey | null>(null);
+  const [renderedPage, setRenderedPage] = useState<SettingsPage | null>(null);
   const backTimerRef = useRef(0);
 
   // The back camera never mirrors; the switch reads off there and comes back with the front one.
@@ -81,8 +86,8 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
     open,
     closeOnOutside: false,
     onClose: () => {
-      if (pick) {
-        popPick();
+      if (page) {
+        goBack();
         return;
       }
       onClose?.();
@@ -99,20 +104,25 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
     return uiConfig.theme;
   }
 
-  function currentLabel(key: PickKey): string {
+  function pageTitle(key: SettingsPage) {
+    return t(key === 'qualityMonitor' ? 'Settings.TabQualityMonitor' : PICKS[key].titleKey);
+  }
+
+  function currentLabel(key: SettingsPage): string {
+    if (key === 'qualityMonitor') return t((network.status ?? STABLE_NETWORK_STATUS).label);
     const hit = PICKS[key].options.find(option => option.value === currentValue(key));
     return hit ? t(hit.labelKey) : '';
   }
 
-  function pushPick(key: PickKey) {
+  function openPage(key: SettingsPage) {
     clearTimeout(backTimerRef.current);
-    setRenderedPick(key);
-    setPick(key);
+    setRenderedPage(key);
+    setPage(key);
   }
 
-  function popPick() {
+  function goBack() {
     clearTimeout(backTimerRef.current);
-    setPick(null);
+    setPage(null);
   }
 
   async function selectOption(key: PickKey, value: PickValue) {
@@ -131,7 +141,7 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
       }
     }
     clearTimeout(backTimerRef.current);
-    backTimerRef.current = window.setTimeout(popPick, AUTO_BACK_DELAY);
+    backTimerRef.current = window.setTimeout(() => setPage(current => current === key ? null : current), AUTO_BACK_DELAY);
   }
 
   async function toggleMirror(enabled: boolean) {
@@ -142,18 +152,10 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
     }
   }
 
-  const isFirstOpenRunRef = useRef(true);
   useEffect(() => {
-    if (isFirstOpenRunRef.current) {
-      isFirstOpenRunRef.current = false;
-      return;
-    }
-    if (open) {
-      clearTimeout(backTimerRef.current);
-      setPick(null);
-      setRenderedPick(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    clearTimeout(backTimerRef.current);
+    setPage(null);
+    setRenderedPage(null);
   }, [open]);
 
   useEffect(() => () => {
@@ -170,7 +172,7 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
       className={[
         'settings-dialog-mobile',
         open ? 'is-open' : '',
-        pick ? 'is-sub' : '',
+        page ? 'is-sub' : '',
       ].filter(Boolean).join(' ')}
       style={{ zIndex }}
       role="dialog"
@@ -180,7 +182,7 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
     >
       <section
         className="settings-dialog-mobile-page settings-dialog-mobile-root"
-        aria-hidden={pick ? 'true' : undefined}
+        aria-hidden={page ? 'true' : undefined}
       >
         <header className="settings-dialog-mobile-nav">
           <div
@@ -195,7 +197,7 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
               }
             }}
           >
-            <IconChevron className="settings-dialog-mobile-back-icon" size={22} />
+            <IconChevronRightMobile className="settings-dialog-mobile-back-icon" size={22} />
           </div>
           <h2 className="settings-dialog-mobile-title">
             {t('Settings.Title')}
@@ -224,16 +226,16 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
               className="settings-dialog-mobile-row is-pickable"
               role="button"
               tabIndex={0}
-              onClick={() => pushPick('resolution')}
+              onClick={() => openPage('resolution')}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
-                  pushPick('resolution');
+                  openPage('resolution');
                 }
               }}
             >
               <span className="settings-dialog-mobile-label">{t('Settings.Resolution')}</span>
               <span className="settings-dialog-mobile-value">{currentLabel('resolution')}</span>
-              <IconChevron className="settings-dialog-mobile-arrow" size={16} />
+              <IconChevronRightMobile className="settings-dialog-mobile-arrow" size={16} />
             </div>
           </div>
 
@@ -241,22 +243,23 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
             {t('Settings.TabGeneral')}
           </h3>
           <div className="settings-dialog-mobile-section">
-            {generalPicks.map(key => (
+            {generalPages.map(key => (
               <div
                 key={key}
                 className="settings-dialog-mobile-row is-pickable"
                 role="button"
                 tabIndex={0}
-                onClick={() => pushPick(key)}
+                onClick={() => openPage(key)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    pushPick(key);
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openPage(key);
                   }
                 }}
               >
-                <span className="settings-dialog-mobile-label">{t(PICKS[key].titleKey)}</span>
+                <span className="settings-dialog-mobile-label">{pageTitle(key)}</span>
                 <span className="settings-dialog-mobile-value">{currentLabel(key)}</span>
-                <IconChevron className="settings-dialog-mobile-arrow" size={16} />
+                <IconChevronRightMobile className="settings-dialog-mobile-arrow" size={16} />
               </div>
             ))}
           </div>
@@ -265,7 +268,7 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
 
       <section
         className="settings-dialog-mobile-page settings-dialog-mobile-sub"
-        aria-hidden={pick ? undefined : 'true'}
+        aria-hidden={page ? undefined : 'true'}
       >
         <header className="settings-dialog-mobile-nav">
           <div
@@ -273,39 +276,40 @@ export function SettingsDialogMobile(props: SettingsDialogMobileProps) {
             role="button"
             tabIndex={0}
             aria-label={t('Settings.Back')}
-            onClick={popPick}
+            onClick={goBack}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
-                popPick();
+                goBack();
               }
             }}
           >
-            <IconChevron className="settings-dialog-mobile-back-icon" size={22} />
+            <IconChevronRightMobile className="settings-dialog-mobile-back-icon" size={22} />
           </div>
           <h2 className="settings-dialog-mobile-title">
-            {renderedPick ? t(PICKS[renderedPick].titleKey) : ''}
+            {renderedPage ? pageTitle(renderedPage) : ''}
           </h2>
         </header>
 
-        <div className="settings-dialog-mobile-body">
-          {renderedPick && (
+        <div key={renderedPage} className="settings-dialog-mobile-body">
+          {open && page === 'qualityMonitor' && QualityMonitor && <QualityMonitor />}
+          {renderedPage && renderedPage !== 'qualityMonitor' && (
             <div className="settings-dialog-mobile-section" role="radiogroup">
-              {PICKS[renderedPick].options.map(option => (
+              {PICKS[renderedPage].options.map(option => (
                 <div
                   key={String(option.value)}
                   className="settings-dialog-mobile-row is-pickable"
                   role="radio"
                   tabIndex={0}
-                  aria-checked={option.value === currentValue(renderedPick)}
-                  onClick={() => selectOption(renderedPick, option.value)}
+                  aria-checked={option.value === currentValue(renderedPage)}
+                  onClick={() => selectOption(renderedPage, option.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
-                      selectOption(renderedPick, option.value);
+                      selectOption(renderedPage, option.value);
                     }
                   }}
                 >
                   <span className="settings-dialog-mobile-label">{t(option.labelKey)}</span>
-                  {option.value === currentValue(renderedPick) && (
+                  {option.value === currentValue(renderedPage) && (
                     <IconCheck
                       className="settings-dialog-mobile-check"
                       size={20}

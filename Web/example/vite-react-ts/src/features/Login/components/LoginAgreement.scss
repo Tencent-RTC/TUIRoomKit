@@ -5,6 +5,7 @@
 
   /* Top-aligned so the box stays on the first line when the text wraps */
   .login-agreement-check {
+    display: flex;
     gap: 6px;
     align-items: flex-start;
     font-size: inherit;

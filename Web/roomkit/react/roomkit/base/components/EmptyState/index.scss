@@ -1,0 +1,65 @@
+/* Empty-list art and copy. The kind's art sets its own colors from the theme tokens. */
+.rk-empty-state {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  min-height: 180px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+/* `.rk-empty-state` in front so these beat the `.rk-icon` box the icon facade sets. */
+.rk-empty-state .rk-empty-state-art {
+  flex: none;
+  width: 120px;
+  height: 96px;
+}
+
+.rk-empty-state-title {
+  font-size: var(--rk-fs-md);
+  line-height: calc(var(--rk-fs-md) + 6px);
+  color: var(--rk-text-secondary);
+}
+
+.rk-empty-state-desc {
+  max-width: 260px;
+  margin-top: -4px;
+  font-size: var(--rk-fs-sm);
+  line-height: calc(var(--rk-fs-sm) + 6px);
+  color: var(--rk-text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+/* The caller marks the matched query inside the description. */
+.rk-empty-state-desc mark {
+  color: var(--rk-brand);
+  background: none;
+}
+
+.rk-empty-state.is-compact {
+  flex: none;
+  gap: 6px;
+  min-height: 0;
+  padding: 14px 12px;
+}
+
+.rk-empty-state.is-compact .rk-empty-state-art {
+  width: 80px;
+  height: 64px;
+}
+
+.rk-empty-state.is-compact .rk-empty-state-title {
+  font-size: var(--rk-fs-sm);
+  line-height: calc(var(--rk-fs-sm) + 6px);
+  color: var(--rk-text-tertiary);
+}
+
+.is-h5 .rk-empty-state .rk-empty-state-title {
+  font-size: calc(var(--rk-fs-md) + 1px);
+  line-height: calc(var(--rk-fs-md) + 7px);
+}

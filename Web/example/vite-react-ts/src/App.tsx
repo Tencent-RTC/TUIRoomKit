@@ -2,14 +2,16 @@ import { useEffect, useRef } from 'react';
 import { TUIMessageBox, t, useUIConfig } from '@tencentcloud/roomkit-web-react';
 import { LoginEvent, useLoginState } from 'tuikit-atomicx-react/room';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { suppressAutoLogin } from './features/Login/hooks/useLoginSession';
+import { endSession } from './features/Login';
+import type { SessionEndReason } from './features/Login';
 import { RouterView } from './router/index';
+import type { RouterViewProps } from './router/index';
 import './App.scss';
 
 const EXIT_OVERLAY_TARGET = 'body';
 export const THEME_STORAGE_KEY = 'tuiRoom-theme';
 
-export function App() {
+export function App(props: RouterViewProps) {
   const { uiConfig } = useUIConfig();
   const { subscribeEvent, unsubscribeEvent } = useLoginState();
   const navigate = useNavigate();
@@ -29,9 +31,8 @@ export function App() {
   latestRef.current = { navigate, path: location.pathname };
 
   useEffect(() => {
-    function goToLogin() {
-      sessionStorage.removeItem('tuiRoom-userInfo');
-      suppressAutoLogin();
+    function goToLogin(reason: SessionEndReason) {
+      endSession(reason);
       if (latestRef.current.path !== '/login') {
         latestRef.current.navigate({ pathname: '/login' }, { replace: true });
       }
@@ -43,7 +44,7 @@ export function App() {
         message: t('Login.ExpiredDescription'),
         appendTo: EXIT_OVERLAY_TARGET,
       });
-      goToLogin();
+      goToLogin('expired');
     }
 
     function onKickedOffline() {
@@ -52,7 +53,7 @@ export function App() {
         message: t('Login.KickedOfflineDescription'),
         appendTo: EXIT_OVERLAY_TARGET,
       });
-      goToLogin();
+      goToLogin('kicked');
     }
 
     subscribeEvent(LoginEvent.onLoginExpired, onLoginExpired);
@@ -65,7 +66,7 @@ export function App() {
 
   return (
     <div id="app">
-      <RouterView />
+      <RouterView {...props} />
     </div>
   );
 }

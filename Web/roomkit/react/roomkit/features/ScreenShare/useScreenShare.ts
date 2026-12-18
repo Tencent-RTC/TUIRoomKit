@@ -1,4 +1,4 @@
-import { createContext, useEffect, useSyncExternalStore } from 'react';
+import { createContext, useEffect, useState, useSyncExternalStore } from 'react';
 import type { ComponentType } from 'react';
 import { TRTCVideoResolution, TRTCVideoResolutionMode, TUIErrorCode } from '@tencentcloud/tuiroom-engine-js';
 import {
@@ -13,7 +13,7 @@ import {
 } from 'tuikit-atomicx-react/room';
 import { TUIMessageBox, TUIToast } from '../../base';
 import type { IconProps } from '../../base';
-import { hasInterceptor, runInterceptors } from '../../core/interceptors';
+import { getElectronScreenShareBridge } from './electronScreenSource';
 import { t } from '../../i18n';
 import { useDeviceFault } from '../Device/useDeviceFault';
 
@@ -200,7 +200,8 @@ function ensureCanStart(): boolean {
  * take it; starts and stops a screen share with the checks, the `startScreenShare`
  * interceptor, confirm dialogs, the board handoff and failure toasts all handled here.
  */
-export function useScreenShare() {
+export function useScreenShare(beforeStart?: () => Promise<boolean> | undefined) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const { currentRoom } = useRoomState();
   const { loginUserInfo } = useLoginState();
   const {
@@ -258,9 +259,8 @@ export function useScreenShare() {
   }, [shareBanned]);
 
   function confirmStart(): Promise<boolean> {
-    return hasInterceptor('startScreenShare')
-      ? runInterceptors('startScreenShare')
-      : TUIMessageBox.confirm({
+    return beforeStart?.()
+      ?? TUIMessageBox.confirm({
         title: t('ScreenShare.StartTitle'),
         message: t('ScreenShare.StartMessage'),
         confirmText: t('ScreenShare.StartConfirm'),
@@ -268,7 +268,7 @@ export function useScreenShare() {
       });
   }
 
-  async function startScreenShare() {
+  async function startScreenShare(sourceId?: string) {
     if (isBusy || resolveHolder() === 'local-screen' || !ensureCanStart()) {
       return;
     }
@@ -277,19 +277,36 @@ export function useScreenShare() {
       handleScreenShareError({ name: 'NotSupportedError' });
       return;
     }
+    const bridge = getElectronScreenShareBridge();
+    if (bridge && !sourceId) {
+      setPickerOpen(true);
+      return;
+    }
+    if (sourceId && !bridge) {
+      return;
+    }
     /**
      * Safari only lets getDisplayMedia run from a click with no server round trip in between,
      * and closing the board waits on one. There the board closes first and the confirm click
      * starts the share; the lock stays held across the dialog so the board is not reopened.
      */
-    const isBoardClosedFirst = isSafari && resolveHolder() === 'local-board';
-    if (!isBoardClosedFirst && !(await confirmStart())) {
+    const isBoardClosedFirst = !bridge && isSafari && resolveHolder() === 'local-board';
+    if (!bridge && !isBoardClosedFirst && !(await confirmStart())) {
       return;
     }
     await runLocked(async () => {
       // The room may have moved on while the dialog was open.
       if (resolveHolder() === 'local-screen' || !ensureCanStart()) {
         return;
+      }
+      if (bridge && sourceId) {
+        try {
+          await bridge.selectSource(sourceId);
+        } catch (error) {
+          console.error('[RoomKit.startScreenShare] Failed to select the source:', error);
+          TUIToast.error(t('ScreenShare.Failure.failed'));
+          return;
+        }
       }
       // The local board holds the slot; it gives way only once the user has confirmed.
       if (resolveHolder() === 'local-board') {
@@ -373,6 +390,15 @@ export function useScreenShare() {
     ensureCanStart,
     startScreenShare,
     stopScreenShare,
+    pickerProps: pickerOpen
+      ? {
+        onClose: () => setPickerOpen(false),
+        onConfirm: (sourceId: string) => {
+          setPickerOpen(false);
+          void startScreenShare(sourceId);
+        },
+      }
+      : undefined,
     registerBoard,
   };
 }

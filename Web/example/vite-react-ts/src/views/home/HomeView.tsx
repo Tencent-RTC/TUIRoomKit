@@ -1,21 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { getPlatform } from '@tencentcloud/universal-api';
 import { LoginStatus, useDeviceState, useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
-import { PreConferenceView, RoomKit, RoomKitProvider, t } from '@tencentcloud/roomkit-web-react';
-import { clearAutoLoginRecord } from '../../features/Login/hooks/useLoginSession';
-import { RoomInvitation, useRoomInvitation } from '../../features/Invitation';
+import { PreConferenceView, RoomKitEvent, RoomKitManager, RoomKitProvider, TUIToast, t } from '@tencentcloud/roomkit-web-react';
+import { endSession, getSession } from '../../features/Login';
+import type { LoginUserInfo } from '../../features/Login';
+import { RoomInvitation, RoomInvitationMobile, useRoomInvitation } from '../../features/Invitation';
 import { generateRoomId } from '../../utils/generateRoomId';
 import './HomeView.scss';
+
+/** Same platform check RoomKit uses to pick its PC or H5 scene, so the invite matches it. */
+const isMobile = getPlatform() !== 'pc';
 
 const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
 const isReload = navigation?.type === 'reload';
 
 function readCredentials() {
-  const user = JSON.parse(sessionStorage.getItem('tuiRoom-userInfo') || '{}');
+  // The router guard only lets a signed-in user reach this page.
+  const user = getSession() as LoginUserInfo;
   return { sdkAppId: user.SDKAppID, userId: user.userID, userSig: user.userSig };
 }
 
-export function HomeView() {
+export function HomeView({ testEnv }: { testEnv?: boolean }) {
   const [credentials] = useState(readCredentials);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -27,7 +33,7 @@ export function HomeView() {
 
   const roomContainer = useRef<HTMLDivElement>(null);
   const [showConference, setShowConference] = useState(false);
-  const [roomKit] = useState(() => RoomKit.getInstance(credentials));
+  const manager = useRef<RoomKitManager | null>(null);
 
   // Read after an await, so these must be the values of the latest render.
   const latestRef = useRef({ setSearchParams });
@@ -47,7 +53,12 @@ export function HomeView() {
 
   /** Carry the preconference preview into the room. */
   function getMediaPreference() {
-    return { preferCameraOn: isCameraTesting, preferMicrophoneOn: isMicrophoneTesting };
+    return { autoOpenCamera: isCameraTesting, autoOpenMicrophone: isMicrophoneTesting };
+  }
+
+  function closeConference() {
+    setRoomQuery();
+    setShowConference(false);
   }
 
   async function createMeeting() {
@@ -61,26 +72,35 @@ export function HomeView() {
     }
     // Cap the name so a long nickname can't push roomName past the create limit.
     const name = [...(loginUserInfo?.userName || credentials.userId)].slice(0, 10).join('');
-    await roomKit.createAndJoin({
-      roomId,
-      roomName: t('Schedule.DefaultTopic', { name }),
-      container: { appendTo: roomContainer.current! },
-      mediaPreference,
-    });
-    setRoomQuery(roomId);
+    const roomKitManager = manager.current;
+    if (!roomKitManager || !roomContainer.current) return;
+    try {
+      await roomKitManager.createAndJoin(roomId, {
+        roomName: t('Schedule.DefaultTopic', { name }),
+        container: { appendTo: roomContainer.current },
+        ...mediaPreference,
+      });
+      if (manager.current === roomKitManager) setRoomQuery(roomId);
+    } catch {
+      if (manager.current === roomKitManager) closeConference();
+    }
   }
 
   async function joinMeeting(roomId: string, password?: string) {
+    const roomKitManager = manager.current;
+    if (!roomKitManager || !roomContainer.current) return;
     const mediaPreference = getMediaPreference();
     setShowConference(true);
-
-    await roomKit.join({ roomId, password, container: { appendTo: roomContainer.current! }, mediaPreference });
-    setRoomQuery(roomId);
+    try {
+      await roomKitManager.join(roomId, { password, container: { appendTo: roomContainer.current }, ...mediaPreference });
+      if (manager.current === roomKitManager) setRoomQuery(roomId);
+    } catch {
+      if (manager.current === roomKitManager) closeConference();
+    }
   }
 
   async function logout() {
-    sessionStorage.removeItem('tuiRoom-userInfo');
-    clearAutoLoginRecord();
+    endSession('logout');
     await logoutUser().catch(() => {});
     navigate('/login', { replace: true });
   }
@@ -90,16 +110,27 @@ export function HomeView() {
   });
 
   useEffect(() => {
+    let disposed = false;
+    // A reload drops the SDK connection but keeps the tab's session.
     if (loginStatus !== LoginStatus.LOGINED) {
-      login(credentials);
+      login({ ...credentials, testEnv }).catch((error) => {
+        if (disposed) {
+          return;
+        }
+        console.error('[Home] Failed to log in:', error);
+        TUIToast.error({ message: t('Login.LoginFailed') });
+        endSession('expired');
+        navigate('/login', { replace: true });
+      });
     }
-    const offExited = roomKit.on('exited', () => {
-      setRoomQuery();
-      setShowConference(false);
-    });
+    const roomKitManager = RoomKitManager.getInstance(credentials);
+    manager.current = roomKitManager;
+    roomKitManager.subscribeEvent(RoomKitEvent.onRoomExited, closeConference);
     return () => {
-      offExited();
-      RoomKit.destroyInstance();
+      disposed = true;
+      roomKitManager.unsubscribeEvent(RoomKitEvent.onRoomExited, closeConference);
+      manager.current = null;
+      RoomKitManager.destroyInstance().catch(error => console.error('[Home] Failed to destroy RoomKitManager:', error));
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -125,12 +156,23 @@ export function HomeView() {
           className="home-conference"
           style={{ display: showConference ? undefined : 'none' }}
         />
-        <RoomInvitation
-          invitation={incoming}
-          countdown={countdown}
-          onAccept={acceptInvitation}
-          onReject={rejectInvitation}
-        />
+        {isMobile
+          ? (
+            <RoomInvitationMobile
+              invitation={incoming}
+              countdown={countdown}
+              onAccept={acceptInvitation}
+              onReject={rejectInvitation}
+            />
+          )
+          : (
+            <RoomInvitation
+              invitation={incoming}
+              countdown={countdown}
+              onAccept={acceptInvitation}
+              onReject={rejectInvitation}
+            />
+          )}
       </div>
     </RoomKitProvider>
   );

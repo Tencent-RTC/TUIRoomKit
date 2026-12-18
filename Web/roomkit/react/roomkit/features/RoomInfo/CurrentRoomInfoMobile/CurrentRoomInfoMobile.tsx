@@ -1,3 +1,4 @@
+import type { ShareLink } from '../../../core';
 import { useEffect, useState } from 'react';
 import { IconCheck, IconChevron, TUIButton, TUICopyButton, TUIPopup } from '../../../base';
 import { useI18n } from '../../../i18n';
@@ -5,6 +6,7 @@ import { useMeetingInfo, useRoomElapsed } from '../CurrentRoomInfoPC/useRoomInfo
 import './CurrentRoomInfoMobile.scss';
 
 export interface CurrentRoomInfoMobileProps {
+  shareLink?: ShareLink;
   roomName?: string;
 }
 
@@ -21,7 +23,7 @@ export function CurrentRoomInfoMobile(props: CurrentRoomInfoMobileProps) {
     isCopyFailed,
     copyField,
     copyInvitation,
-  } = useMeetingInfo(roomName);
+  } = useMeetingInfo(roomName, props.shareLink);
   const elapsedTime = useRoomElapsed();
   const isInvitationCopied = copiedKeys.has('invitation');
 

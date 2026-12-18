@@ -1,9 +1,11 @@
+import type { ContactListProvider } from '../../../core';
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   TUIButton,
   TUIDropdown,
   TUIDropdownItem,
+  TUIEmptyState,
   TUIInput,
   IconChevron,
   IconSearch,
@@ -19,6 +21,7 @@ import { useSectionFlex } from '../useSectionFlex';
 import './ParticipantListPC.scss';
 
 export interface ParticipantListPCProps {
+  contactList?: ContactListProvider;
   className?: string;
   style?: CSSProperties;
 }
@@ -35,12 +38,15 @@ export function ParticipantListPC(props: ParticipantListPCProps) {
   const {
     searchKeyword,
     setSearchKeyword,
+    isSearchEmpty,
+    searchEmptyDesc,
     joinedRows,
     pendingRows,
     joinedCount,
     pendingCount,
     hasPending,
     canCallAll,
+    joinedIds,
     occupiedIds,
   } = useParticipantList();
   const { canManageMembers, microphoneControl, cameraControl, screenShareControl } = useRoomControls();
@@ -75,76 +81,96 @@ export function ParticipantListPC(props: ParticipantListPCProps) {
         </TUIButton>
       </div>
 
-      <div ref={bodyRef} className="participant-panel-body">
-        <section
-          ref={joinedSectionRef}
-          className={['participant-panel-section is-joined', joinedTall ? 'is-fill' : ''].filter(Boolean).join(' ')}
-        >
-          <header className="participant-panel-heading">
-            <button
-              className="participant-panel-toggle"
-              type="button"
-              aria-expanded={joinedExpanded}
-              title={joinedExpanded ? t('Participants.Collapse') : t('Participants.Expand')}
-              onClick={() => setJoinedExpanded(!joinedExpanded)}
+      {isSearchEmpty && !hasPending
+        ? (
+          <TUIEmptyState
+            title={t('Participants.SearchEmpty')}
+            desc={(
+              <>
+                {searchEmptyDesc.before}
+                <mark>{searchEmptyDesc.query}</mark>
+                {searchEmptyDesc.after}
+              </>
+            )}
+          >
+            <div className="participant-panel-search-empty-actions">
+              <button type="button" className="participant-panel-search-empty-btn" onClick={() => setSearchKeyword('')}>
+                {t('Participants.ClearSearch')}
+              </button>
+              <button type="button" className="participant-panel-search-empty-btn is-primary" onClick={openInvitePicker}>
+                {t('Participants.Invite')}
+              </button>
+            </div>
+          </TUIEmptyState>
+        )
+        : (
+          <div ref={bodyRef} className="participant-panel-body">
+            <section
+              ref={joinedSectionRef}
+              className={['participant-panel-section is-joined', joinedTall ? 'is-fill' : ''].filter(Boolean).join(' ')}
             >
-              <IconChevron size={12} className={joinedExpanded ? undefined : 'is-collapsed'} />
-              <span className="participant-panel-title">{t('Participants.Joined')}</span>
-              <span className="participant-panel-count">{joinedCount}</span>
-            </button>
-          </header>
-          {joinedExpanded && (
-            <div className="participant-panel-rows">
-              {joinedRows.length === 0 && (
-                <div className="participant-panel-empty">
-                  {t('Participants.Empty')}
+              <header className="participant-panel-heading">
+                <button
+                  className="participant-panel-toggle"
+                  type="button"
+                  aria-expanded={joinedExpanded}
+                  title={joinedExpanded ? t('Participants.Collapse') : t('Participants.Expand')}
+                  onClick={() => setJoinedExpanded(!joinedExpanded)}
+                >
+                  <IconChevron size={12} className={joinedExpanded ? undefined : 'is-collapsed'} />
+                  <span className="participant-panel-title">{t('Participants.Joined')}</span>
+                  <span className="participant-panel-count">{joinedCount}</span>
+                </button>
+              </header>
+              {joinedExpanded && (
+                <div className="participant-panel-rows">
+                  {joinedRows.length === 0 && (
+                    <TUIEmptyState compact title={t('Participants.Empty')} />
+                  )}
+                  {joinedRows.map(row => <ParticipantRow key={row.userId} row={row} />)}
                 </div>
               )}
-              {joinedRows.map(row => <ParticipantRow key={row.userId} row={row} />)}
-            </div>
-          )}
-        </section>
+            </section>
 
-        {hasPending && (
-          <section className="participant-panel-section is-pending">
-            <header className="participant-panel-heading">
-              <button
-                className="participant-panel-toggle"
-                type="button"
-                aria-expanded={pendingExpanded}
-                title={pendingExpanded ? t('Participants.Collapse') : t('Participants.Expand')}
-                onClick={() => setPendingExpanded(!pendingExpanded)}
-              >
-                <IconChevron size={12} className={pendingExpanded ? undefined : 'is-collapsed'} />
-                <span className="participant-panel-title">{t('Participants.Pending')}</span>
-                <span className="participant-panel-count">{pendingCount}</span>
-              </button>
-              <button
-                className="participant-panel-call-all"
-                type="button"
-                disabled={!canCallAll}
-                title={t('Participants.CallAllTip')}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void callAll();
-                }}
-              >
-                {t('Participants.CallAll')}
-              </button>
-            </header>
-            {pendingExpanded && (
-              <div className="participant-panel-rows">
-                {pendingRows.length === 0 && (
-                  <div className="participant-panel-empty">
-                    {t('Participants.Empty')}
+            {hasPending && (
+              <section className="participant-panel-section is-pending">
+                <header className="participant-panel-heading">
+                  <button
+                    className="participant-panel-toggle"
+                    type="button"
+                    aria-expanded={pendingExpanded}
+                    title={pendingExpanded ? t('Participants.Collapse') : t('Participants.Expand')}
+                    onClick={() => setPendingExpanded(!pendingExpanded)}
+                  >
+                    <IconChevron size={12} className={pendingExpanded ? undefined : 'is-collapsed'} />
+                    <span className="participant-panel-title">{t('Participants.Pending')}</span>
+                    <span className="participant-panel-count">{pendingCount}</span>
+                  </button>
+                  <button
+                    className="participant-panel-call-all"
+                    type="button"
+                    disabled={!canCallAll}
+                    title={t('Participants.CallAllTip')}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void callAll();
+                    }}
+                  >
+                    {t('Participants.CallAll')}
+                  </button>
+                </header>
+                {pendingExpanded && (
+                  <div className="participant-panel-rows">
+                    {pendingRows.length === 0 && (
+                      <TUIEmptyState compact title={t('Participants.Empty')} />
+                    )}
+                    {pendingRows.map(row => <PendingRow key={row.userId} row={row} />)}
                   </div>
                 )}
-                {pendingRows.map(row => <PendingRow key={row.userId} row={row} />)}
-              </div>
+              </section>
             )}
-          </section>
+          </div>
         )}
-      </div>
 
       {canManageMembers && (
         <footer className="participant-panel-footer">
@@ -195,8 +221,11 @@ export function ParticipantListPC(props: ParticipantListPCProps) {
       )}
 
       <UserPickerPC
+        contactList={props.contactList}
         open={invitePickerOpen}
         occupiedIds={occupiedIds}
+        joinedIds={joinedIds}
+        canAddByUserId
         onUpdateOpen={setInvitePickerOpen}
         onConfirm={(contacts) => {
           void inviteContacts(contacts);

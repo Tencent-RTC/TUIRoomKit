@@ -44,6 +44,8 @@ export { default as CurrentRoomInfoMobile } from './RoomInfo/CurrentRoomInfoMobi
 export { default as CurrentEduRoomInfoMobile } from './RoomInfo/CurrentRoomInfoMobile/CurrentEduRoomInfoMobile';
 export { default as LocalNetworkInfoPC } from './RoomInfo/LocalNetworkInfoPC/LocalNetworkInfoPC';
 export { default as LocalNetworkInfoMobile } from './RoomInfo/LocalNetworkInfoMobile/LocalNetworkInfoMobile';
+export { QualityMonitor } from './RoomInfo/LocalNetworkInfoPC/NetworkMetricList';
+export { useQualityMonitor } from './RoomInfo/LocalNetworkInfoPC/useLocalNetworkStatus';
 
 export { default as LayoutButton } from './RoomView/LayoutButton/index';
 export { default as RoomViewPC } from './RoomView/RoomViewPC/RoomViewPC';

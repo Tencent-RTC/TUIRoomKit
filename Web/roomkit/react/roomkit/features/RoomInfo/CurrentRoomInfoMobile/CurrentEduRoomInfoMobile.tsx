@@ -1,3 +1,4 @@
+import type { ShareLink } from '../../../core';
 import { useEffect, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { IconChevron, TUIPopover, TUIPopup } from '../../../base';
@@ -7,6 +8,7 @@ import EduRoomInfoCard from '../CurrentRoomInfoPC/EduRoomInfoCard';
 import './CurrentEduRoomInfoMobile.scss';
 
 export interface CurrentEduRoomInfoMobileProps {
+  shareLink?: ShareLink;
   roomName?: string;
   orientation?: 'portrait' | 'landscape';
 }
@@ -59,7 +61,7 @@ export function CurrentEduRoomInfoMobile(props: CurrentEduRoomInfoMobileProps) {
         offset={5}
         unstyled
         onUpdateOpen={setIsOpen}
-        contentSlot={<EduRoomInfoCard roomName={roomName} />}
+        contentSlot={<EduRoomInfoCard shareLink={props.shareLink} roomName={roomName} />}
       >
         <div
           className={['current-room-info-mobile', 'is-edu', 'is-landscape', isOpen ? 'is-open' : ''].filter(Boolean).join(' ')}
@@ -102,7 +104,7 @@ export function CurrentEduRoomInfoMobile(props: CurrentEduRoomInfoMobileProps) {
           </div>
         )}
       >
-        <EduRoomInfoCard plain roomName={roomName} />
+        <EduRoomInfoCard shareLink={props.shareLink} plain roomName={roomName} />
       </TUIPopup>
     </>
   );

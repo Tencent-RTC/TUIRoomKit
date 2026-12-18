@@ -3,8 +3,7 @@ import { i18n, useI18n } from '../../../i18n';
 import type { Language } from '../../../i18n';
 import './GeneralSettings.scss';
 
-/** 'share' hides the whole share tab on the PC settings dialog. */
-export type SettingsItem = 'theme' | 'language' | 'share';
+export type SettingsItem = 'theme' | 'language' | 'share' | 'qualityMonitor';
 
 export interface GeneralSettingsProps {
   hiddenItems?: SettingsItem[];

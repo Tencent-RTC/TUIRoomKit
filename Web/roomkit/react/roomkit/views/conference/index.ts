@@ -1,8 +1,8 @@
 import { getPlatform } from '@tencentcloud/universal-api';
-import ConferenceViewMobile from './ConferenceViewMobile';
-import ConferenceViewPC from './ConferenceViewPC';
-import PreConferenceViewMobile from './PreConferenceView/PreConferenceViewMobile';
-import PreConferenceViewPC from './PreConferenceView/PreConferenceViewPC';
+import ConferenceViewMobile from './inConference/ConferenceViewMobile';
+import ConferenceViewPC from './inConference/ConferenceViewPC';
+import PreConferenceViewMobile from './preConference/PreConferenceView/PreConferenceViewMobile';
+import PreConferenceViewPC from './preConference/PreConferenceView/PreConferenceViewPC';
 
 /**
  * The platform is read from the user agent once at load, so a static pick behaves the
@@ -16,4 +16,4 @@ export const ConferenceView = getPlatform() === 'pc' ? ConferenceViewPC : Confer
  * return-to-meeting prompt); events: `onCreate`, `onJoin(roomId, password?)`, `onLogout`, `onResumeDismiss`.
  */
 export const PreConferenceView = getPlatform() === 'pc' ? PreConferenceViewPC : PreConferenceViewMobile;
-export type { PreConferenceViewProps } from './PreConferenceView/PreConferenceViewPC';
+export type { PreConferenceViewProps } from './preConference/PreConferenceView/PreConferenceViewPC';

@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle } from 'react';
 import { useAITranscriberState } from 'tuikit-atomicx-react/room';
-import { IconTranscriptEmpty, TUIAvatar, TUIList, TUIListItem } from '../../../base';
+import { TUIAvatar, TUIEmptyState, TUIList, TUIListItem } from '../../../base';
 import { useI18n } from '../../../i18n';
 import { formatTimestampToTime } from '../../../utils/formatTimestamp';
 import {
@@ -104,18 +104,16 @@ export const TranscriptLog = forwardRef<TranscriptLogHandle, TranscriptLogProps>
     return (
       <div className={['transcript-list', mobile ? 'transcript-list-mobile' : ''].filter(Boolean).join(' ')}>
         {isSearchEmpty && (
-          <div className="transcript-empty is-middle">
-            {t('AITools.SearchNoResult', { keyword: keywordLabel })}
-          </div>
+          <TUIEmptyState
+            kind="search"
+            title={t('AITools.SearchNoResult', { keyword: keywordLabel })}
+          />
         )}
         {!isSearchEmpty && isIdleEmpty && (
-          <div className="transcript-empty is-middle">
-            <IconTranscriptEmpty
-              className="transcript-empty-icon"
-              size={26}
-            />
-            <div>{t('AITools.TranscriptEmpty')}</div>
-          </div>
+          <TUIEmptyState
+            kind="transcript"
+            title={t('AITools.TranscriptEmpty')}
+          />
         )}
         {!isSearchEmpty && !isIdleEmpty && (
           <div className="transcript-scroll">

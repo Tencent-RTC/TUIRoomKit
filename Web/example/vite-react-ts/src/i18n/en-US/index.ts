@@ -56,4 +56,10 @@ export const resource = {
   'RoomInvitation.Rejected': 'Invitation declined',
   'RoomInvitation.HandleByOtherDevice': 'Handled on another device',
   'RoomInvitation.AcceptFailed': 'Failed to join. Please try again later.',
+  'RoomInvite.InvitesYou': 'invites you to join the meeting',
+  'RoomInvite.JoinHint': 'You will join the meeting right after accepting',
+  'RoomInvite.Decline': 'Not now',
+  'RoomInvite.AcceptJoin': 'Accept and join',
+  'RoomInvite.Attendees': '{{count}} attendees',
+  'RoomInvite.MonthDay': '{{month}}/{{day}}',
 };

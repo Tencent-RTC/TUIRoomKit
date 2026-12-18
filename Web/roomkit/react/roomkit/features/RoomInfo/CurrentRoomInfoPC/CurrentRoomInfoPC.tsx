@@ -1,3 +1,4 @@
+import type { ShareLink } from '../../../core';
 import { useEffect, useState } from 'react';
 import {
   IconCheck,
@@ -14,6 +15,7 @@ import { useMeetingInfo, useRoomElapsed } from './useRoomInfo';
 import './CurrentRoomInfoPC.scss';
 
 export interface CurrentRoomInfoPCProps {
+  shareLink?: ShareLink;
   narrow?: boolean;
 }
 
@@ -31,7 +33,7 @@ export function CurrentRoomInfoPC(props: CurrentRoomInfoPCProps) {
     isCopyFailed,
     copyField,
     copyInvitation,
-  } = useMeetingInfo();
+  } = useMeetingInfo(undefined, props.shareLink);
   const elapsedTime = useRoomElapsed();
   const isInvitationCopied = copiedKeys.has('invitation');
 

@@ -14,6 +14,10 @@ import { IconChatEmpty as OfficialIconChatEmpty } from './official/IconChatEmpty
 import { IconAgendaEmpty as OfficialIconAgendaEmpty } from './official/IconAgendaEmpty';
 import { IconCourseEmpty as OfficialIconCourseEmpty } from './official/IconCourseEmpty';
 import { IconPipEmpty as OfficialIconPipEmpty } from './official/IconPipEmpty';
+import { IconNoResultEmpty as OfficialIconNoResultEmpty } from './official/IconNoResultEmpty';
+import { IconContactsEmpty as OfficialIconContactsEmpty } from './official/IconContactsEmpty';
+import { IconPickedEmpty as OfficialIconPickedEmpty } from './official/IconPickedEmpty';
+import { IconTranscriptListEmpty as OfficialIconTranscriptListEmpty } from './official/IconTranscriptListEmpty';
 import { IconChatOff as OfficialIconChatOff } from './official/IconChatOff';
 import { IconMembers as OfficialIconMembers } from './official/IconMembers';
 import { IconPhone as OfficialIconPhone } from './official/IconPhone';
@@ -199,6 +203,10 @@ export const IconChatEmpty = defineIcon('IconChatEmpty', 'chat-empty', OfficialI
 export const IconAgendaEmpty = defineIcon('IconAgendaEmpty', 'agenda-empty', OfficialIconAgendaEmpty);
 export const IconCourseEmpty = defineIcon('IconCourseEmpty', 'course-empty', OfficialIconCourseEmpty);
 export const IconPipEmpty = defineIcon('IconPipEmpty', 'pip-empty', OfficialIconPipEmpty);
+export const IconNoResultEmpty = defineIcon('IconNoResultEmpty', 'no-result-empty', OfficialIconNoResultEmpty);
+export const IconContactsEmpty = defineIcon('IconContactsEmpty', 'contacts-empty', OfficialIconContactsEmpty);
+export const IconPickedEmpty = defineIcon('IconPickedEmpty', 'picked-empty', OfficialIconPickedEmpty);
+export const IconTranscriptListEmpty = defineIcon('IconTranscriptListEmpty', 'transcript-list-empty', OfficialIconTranscriptListEmpty);
 export const IconChatOff = defineIcon('IconChatOff', 'chat-off', OfficialIconChatOff);
 export const IconMembers = defineIcon('IconMembers', 'members', OfficialIconMembers);
 export const IconPhone = defineIcon('IconPhone', 'phone', OfficialIconPhone);

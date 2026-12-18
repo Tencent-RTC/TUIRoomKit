@@ -7,7 +7,7 @@ import type {
   KeyboardEvent,
   ReactNode,
 } from 'react';
-import { IconClear, IconEye, IconEyeOff } from '../../icons';
+import { IconClose, IconEye, IconEyeOff } from '../../icons';
 import { useComposition } from './useComposition';
 import './index.scss';
 
@@ -260,7 +260,7 @@ export function TUIInput(props: TUIInputProps) {
           type="button"
           onClick={clear}
         >
-          <IconClear />
+          <IconClose size={14} />
         </button>
       )}
       {showPassword && type === 'password' && !isTextarea && (

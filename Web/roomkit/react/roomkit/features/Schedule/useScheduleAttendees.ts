@@ -1,13 +1,16 @@
+import type { ContactListProvider } from '../../core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLoginState } from 'tuikit-atomicx-react/room';
-import { useResolvedContacts } from '../Participants/contactData';
+import { TUIToast } from '../../base';
+import { t } from '../../i18n';
+import { useResolvedContacts, useUserIdLookup } from '../Participants/contactData';
 import type { PickedContact } from '../Participants/contactData';
 import { attendeeChipLabel, attendeeSearchHits, uniqueParticipantIds } from './SchedulePanel/scheduleForm';
 import type { AttendeeHit } from './SchedulePanel/scheduleForm';
 
 const NO_OCCUPIED_IDS: string[] = [];
 export function useScheduleAttendees(
-  props: { modelValue: string[]; knownNames: Record<string, string> },
+  props: { contactList?: ContactListProvider; modelValue: string[]; knownNames: Record<string, string> },
   emit: (userIds: string[]) => void,
 ) {
   const [searchKeyword, setSearchKeywordState] = useState('');
@@ -18,13 +21,27 @@ export function useScheduleAttendees(
   const { loginUserInfo } = useLoginState();
   const loginUserId = loginUserInfo?.userId;
   const excludeIds = useMemo(() => (loginUserId ? [loginUserId] : []), [loginUserId]);
-  const { contacts, refreshContacts } = useResolvedContacts(NO_OCCUPIED_IDS, excludeIds);
+  const { contacts, refreshContacts } = useResolvedContacts(NO_OCCUPIED_IDS, excludeIds, props.contactList);
   const contactsById = new Map(contacts.map(contact => [contact.userId, contact]));
   const searchKeywordRef = useRef(searchKeyword);
   const attendeeHitsRef = useRef(attendeeHits);
   const attendeeNamesRef = useRef(attendeeNames);
   const modelValueRef = useRef(props.modelValue);
   modelValueRef.current = props.modelValue;
+  const typedUserId = searchKeyword.trim();
+  const isTypedUserIdTaken = props.modelValue.includes(typedUserId) || contactsById.has(typedUserId);
+  const userIdLookupStatus = useUserIdLookup(isTypedUserIdTaken ? '' : typedUserId);
+  const canAddTypedUserId = userIdLookupStatus === 'found';
+  const isUserIdChecking = userIdLookupStatus === 'checking';
+  const attendeeEmptyText = (() => {
+    if (userIdLookupStatus === 'invalid') {
+      return t('UserPicker.UserIdInvalid');
+    }
+    if (userIdLookupStatus === 'checking') {
+      return t('Schedule.AttendeeSearch');
+    }
+    return t('Schedule.AttendeeEmpty');
+  })();
   function setSearchKeyword(value: string) {
     searchKeywordRef.current = value;
     setSearchKeywordState(value);
@@ -103,7 +120,19 @@ export function useScheduleAttendees(
     }
     return attendeeHitsRef.current.length === 1 ? attendeeHitsRef.current[0].userId : undefined;
   }
+  function addTypedUserId() {
+    if (!canAddTypedUserId) {
+      return;
+    }
+    const userId = typedUserId;
+    commitAttendee(userId);
+    TUIToast.success(t('UserPicker.UserIdAdded', { name: userId }));
+  }
   function addAttendee() {
+    if (canAddTypedUserId) {
+      addTypedUserId();
+      return;
+    }
     const userId = resolveContactId();
     if (userId || !searchKeywordRef.current.trim()) {
       commitAttendee(userId);
@@ -118,6 +147,7 @@ export function useScheduleAttendees(
   return {
     searchKeyword, setSearchKeyword, isAttendeeMenuOpen, setIsAttendeeMenuOpen, attendeeHits,
     isContactsOpen, setIsContactsOpen, scheduleAttendees,
+    typedUserId, canAddTypedUserId, isUserIdChecking, attendeeEmptyText, addTypedUserId,
     searchAttendees, openContacts, applyContacts, pickAttendee, removeAttendee, addAttendee, flushInput,
   };
 }

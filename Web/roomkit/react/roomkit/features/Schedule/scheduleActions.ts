@@ -20,9 +20,8 @@ async function isRoomIdFree(roomId: string): Promise<boolean> {
   }
 }
 
-/** Books a room under a free random six-digit id; a scene marks its rooms with `roomIdPrefix`. */
-export async function scheduleRoom(input: ScheduleRoomInput, roomIdPrefix = ''): Promise<ScheduleOutcome> {
-  const options = {
+function buildScheduleOptions(input: ScheduleRoomInput) {
+  return {
     roomName: input.roomName,
     scheduleStartTime: input.scheduledStartTime,
     scheduleEndTime: input.scheduledEndTime,
@@ -31,6 +30,11 @@ export async function scheduleRoom(input: ScheduleRoomInput, roomIdPrefix = ''):
     isAllMicrophoneDisabled: !!input.isAllMicrophoneDisabled,
     isAllCameraDisabled: !!input.isAllCameraDisabled,
   };
+}
+
+/** Books a room under a free random six-digit id; a scene marks its rooms with `roomIdPrefix`. */
+export async function scheduleRoom(input: ScheduleRoomInput, roomIdPrefix = ''): Promise<ScheduleOutcome> {
+  const options = buildScheduleOptions(input);
   try {
     for (let attempt = 0; attempt < ROOM_ID_ATTEMPTS; attempt += 1) {
       const roomId = `${roomIdPrefix}${Math.floor(100000 + Math.random() * 900000)}`;
@@ -45,6 +49,20 @@ export async function scheduleRoom(input: ScheduleRoomInput, roomIdPrefix = ''):
     }
     return { failure: 'id-exhausted' };
   } catch (error) {
+    console.error('[Schedule] Failed to schedule room:', error);
+    return { failure: 'failed' };
+  }
+}
+
+/** Books a room under the id the host chose; an id that is already taken is reported, not replaced. */
+export async function scheduleRoomWithId(roomId: string, input: ScheduleRoomInput): Promise<ScheduleOutcome> {
+  try {
+    await roomClient.scheduleRoom({ roomId, options: buildScheduleOptions(input) });
+    return { roomId };
+  } catch (error) {
+    if (errorCode(error) === TUIErrorCode.ERR_ROOM_ID_OCCUPIED) {
+      return { failure: 'id-occupied' };
+    }
     console.error('[Schedule] Failed to schedule room:', error);
     return { failure: 'failed' };
   }

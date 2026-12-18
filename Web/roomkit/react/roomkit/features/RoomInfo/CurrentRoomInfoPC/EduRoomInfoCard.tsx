@@ -1,10 +1,12 @@
+import type { ShareLink } from '../../../core';
 import { useRoomState } from 'tuikit-atomicx-react/room';
 import { TUICopyButton, useCopyFeedback } from '../../../base';
 import { useI18n } from '../../../i18n';
-import { formatRoomId, useRoomIdentity } from './useRoomInfo';
+import { formatRoomId, resolveShareLink, useRoomIdentity } from './useRoomInfo';
 import './EduRoomInfoCard.scss';
 
 export interface EduRoomInfoCardProps {
+  shareLink?: ShareLink;
   roomName?: string;
   /** H5 portrait sheet: larger rows and copy targets. The popup owns the surface. */
   plain?: boolean;
@@ -26,7 +28,8 @@ export function EduRoomInfoCard(props: EduRoomInfoCardProps) {
   const { roomName, plain = false } = props;
   const { t, language } = useI18n();
   const { currentRoom } = useRoomState();
-  const { roomId, displayRoomName, shareLink } = useRoomIdentity(roomName);
+  const { roomId, displayRoomName } = useRoomIdentity(roomName);
+  const shareLink = resolveShareLink(roomId, props.shareLink);
   const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
 
   const scheduledStart = currentRoom?.scheduledStartTime;

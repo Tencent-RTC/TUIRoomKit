@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TUIToast, t } from '../../../base';
-import type { CoursewareItem } from '../../../core/types';
+import type { CoursewareItem } from '../../../core';
 import { useScreenShare } from '../../ScreenShare/useScreenShare';
 import { useWhiteboardState } from '../../Whiteboard/WhiteboardState';
 import type { WhiteboardToolbarApps, WhiteboardWindowState } from '../../Whiteboard/WhiteboardState';

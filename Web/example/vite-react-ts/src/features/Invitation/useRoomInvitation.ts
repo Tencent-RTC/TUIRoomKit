@@ -16,6 +16,10 @@ export interface IncomingInvitation {
   inviterAvatar: string;
   password?: string;
   roomType?: RoomType;
+  hostName?: string;
+  participantCount?: number;
+  scheduledStartTime?: number;
+  scheduledEndTime?: number;
 }
 
 export interface AcceptCallParams {
@@ -34,9 +38,9 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
   // Event handlers and the timer outlive a render, so they read the current values here.
   const incomingRef = useRef<IncomingInvitation | null>(null);
   const countdownRef = useRef(0);
-  const { currentRoom, subscribeEvent, unsubscribeEvent, acceptCall, rejectCall } = useRoomState();
-  const latestRef = useRef({ options, currentRoom, acceptCall, rejectCall });
-  latestRef.current = { options, currentRoom, acceptCall, rejectCall };
+  const { currentRoom, subscribeEvent, unsubscribeEvent, acceptCall, rejectCall, getRoomInfo } = useRoomState();
+  const latestRef = useRef({ options, currentRoom, acceptCall, rejectCall, getRoomInfo });
+  latestRef.current = { options, currentRoom, acceptCall, rejectCall, getRoomInfo };
   const countdownTimerRef = useRef<ReturnType<typeof setInterval>>();
 
   function setIncoming(next: IncomingInvitation | null) {
@@ -110,6 +114,19 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
   }
 
   useEffect(() => {
+    async function loadSchedule(roomId: string) {
+      try {
+        const { scheduledStartTime, scheduledEndTime } = await latestRef.current.getRoomInfo({ roomId });
+        const { current } = incomingRef;
+        if (!scheduledStartTime || !scheduledEndTime || current?.roomId !== roomId) {
+          return;
+        }
+        setIncoming({ ...current, scheduledStartTime, scheduledEndTime });
+      } catch (error) {
+        console.warn('[useRoomInvitation] Failed to load room schedule:', error);
+      }
+    }
+
     function onCallReceived({ roomInfo, call }: { roomInfo: RoomInfo; call: RoomCall }) {
       if (latestRef.current.currentRoom?.roomId) {
         void latestRef.current.rejectCall({
@@ -125,7 +142,10 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
         inviterAvatar: call.caller.avatarUrl || '',
         password: roomInfo.password || undefined,
         roomType: roomInfo.roomType,
+        hostName: roomInfo.roomOwner?.userName || roomInfo.roomOwner?.userId || undefined,
+        participantCount: roomInfo.participantCount || undefined,
       });
+      loadSchedule(roomInfo.roomId);
     }
 
     function onCallHandledByOtherDevice() {

@@ -1,3 +1,5 @@
+import { useRoomKitState } from '../../../core/useRoomKitState';
+import { resolveShareLink } from '../../../features/RoomInfo/CurrentRoomInfoPC/useRoomInfo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLoginState } from 'tuikit-atomicx-react/room';
 import {
@@ -20,7 +22,7 @@ import BookForm from '../../../features/Schedule/ClassBookFormPC/ClassBookFormPC
 import CourseList from '../../../features/Schedule/ClassBoardPC/CourseList';
 import CourseCancelDialog from '../../../features/Schedule/ClassCancelDialog/ClassCancelDialog';
 import CourseDetailDialog from '../../../features/Schedule/ClassDetailDialog/ClassDetailDialog';
-import { shareLinkOf, useClassSchedule } from '../../../features/Schedule/useClassSchedule';
+import { useClassSchedule } from '../../../features/Schedule/useClassSchedule';
 import { addDays, dayStart, formatClock, sameDay, toDateKey } from '../../../features/Schedule/classScheduleTime';
 import type { BookInput, CourseMoreCommand } from '../../../features/Schedule/useClassSchedule';
 import type { ClassCourse, ClassRole } from '../../../features/Schedule/classTypes';
@@ -61,6 +63,8 @@ export interface PreClassViewPCProps {
 
 export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, onLogout, onRoleChange, onResumeDismiss }: PreClassViewPCProps) {
   const { t } = useI18n();
+  const config = useRoomKitState();
+  const shareLinkOf = (roomId: string) => resolveShareLink(roomId, config.shareLink);
   const { loginUserInfo } = useLoginState();
   const userName = loginUserInfo?.userName || loginUserInfo?.userId || '';
   const avatarUrl = loginUserInfo?.avatarUrl || '';
@@ -468,6 +472,7 @@ export default function PreClassViewPC({ className, role, resumeRoomId, onJoin, 
                 {pane === 'book' && (
                   <div className="preclass-pane">
                     <BookForm
+                      contactList={config.contactList}
                       key={formKey}
                       course={editingCourse}
                       attendees={editingCourse ? attendeesOf(editingCourse.roomId) : undefined}

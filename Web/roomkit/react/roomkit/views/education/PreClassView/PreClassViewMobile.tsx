@@ -1,3 +1,5 @@
+import { useRoomKitState } from '../../../core/useRoomKitState';
+import { resolveShareLink } from '../../../features/RoomInfo/CurrentRoomInfoPC/useRoomInfo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useLoginState } from 'tuikit-atomicx-react/room';
@@ -36,7 +38,7 @@ import {
   toDateKey,
   weekStart,
 } from '../../../features/Schedule/classScheduleTime';
-import { shareLinkOf, useClassSchedule } from '../../../features/Schedule/useClassSchedule';
+import { useClassSchedule } from '../../../features/Schedule/useClassSchedule';
 import './PreClassViewMobile.scss';
 
 type Screen = 'home' | 'detail' | 'members';
@@ -63,6 +65,8 @@ export default function PreClassViewMobile({
   onResumeDismiss,
 }: PreClassViewProps) {
   const { t } = useI18n();
+  const config = useRoomKitState();
+  const shareLinkOf = (roomId: string) => resolveShareLink(roomId, config.shareLink);
   const { loginUserInfo } = useLoginState();
   const userName = loginUserInfo?.userName || loginUserInfo?.userId || '';
   const avatarUrl = loginUserInfo?.avatarUrl || '';

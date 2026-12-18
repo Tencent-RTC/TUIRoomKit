@@ -1,3 +1,4 @@
+import { useRoomKitState } from '../../core/useRoomKitState';
 import { VideoStreamType } from 'tuikit-atomicx-react/room';
 import type { RoomParticipant } from 'tuikit-atomicx-react/room';
 import {
@@ -9,7 +10,6 @@ import {
   IconTrophyUi,
   TUIAvatar,
   useI18n,
-  useUIConfig,
 } from '../../base';
 import BoardAuthButton from '../../features/EduTools/ClassControls/BoardAuthButton';
 import CameraControlButton from '../../features/EduTools/ClassControls/CameraControlButton';
@@ -52,7 +52,7 @@ export function EducationParticipantOverlay(props: EducationParticipantOverlayPr
     hideLabel = false,
   } = props;
   const { t } = useI18n();
-  const { uiConfig } = useUIConfig();
+  const uiConfig = useRoomKitState();
   const {
     displayName,
     isMicOn,

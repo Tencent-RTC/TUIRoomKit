@@ -21,6 +21,7 @@ export function ScheduleCancelDialog(props: ScheduleCancelDialogProps) {
       width={isMobile ? '320px' : '380px'}
       confirmText=""
       cancelText=""
+      closable={false}
       closeOnOverlay={!busy}
       closeOnEsc={!busy}
       onUpdateOpen={value => onUpdateOpen?.(value)}

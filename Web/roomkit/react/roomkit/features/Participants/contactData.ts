@@ -1,9 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ContactStoreRaw, useContactListState } from 'tuikit-atomicx-react/chat';
 import { useLoginState } from 'tuikit-atomicx-react/room';
-import { loadContactList } from '../../base';
-import type { RoomKitContact } from '../../base';
+import type { ContactListProvider, RoomKitContact } from '../../core';
 import { t } from '../../i18n';
+
+/** Host contacts, or `undefined` when no provider is set and the IM friend list should be used. */
+async function loadContactList(provider?: ContactListProvider): Promise<RoomKitContact[] | undefined> {
+  if (!provider) {
+    return undefined;
+  }
+  try {
+    const list = await provider();
+    if (!Array.isArray(list)) {
+      console.error('[RoomKit.contactList] The contactList function must return an array of contacts.');
+      return [];
+    }
+    return list.filter(item => typeof item?.userId === 'string' && item.userId.trim() !== '');
+  } catch (error) {
+    console.error('[RoomKit.contactList] The contactList function failed.', error);
+    return [];
+  }
+}
 
 export interface PickerContact {
   userId: string;
@@ -46,6 +63,25 @@ export function isValidUserId(userId: string): boolean {
 }
 
 export type UserIdLookupStatus = 'idle' | 'invalid' | 'checking' | 'found' | 'missing';
+
+export interface PickerEmptyState {
+  kind: 'search' | 'contacts';
+  title: string;
+}
+
+/** The empty row for a list without matches; a malformed userId explains itself instead. */
+export function listEmptyState(
+  lookupStatus: UserIdLookupStatus,
+  query: string,
+): PickerEmptyState {
+  if (lookupStatus === 'invalid') {
+    return { kind: 'search', title: t('UserPicker.UserIdInvalid') };
+  }
+  if (query.trim()) {
+    return { kind: 'search', title: t('Schedule.AttendeeEmpty') };
+  }
+  return { kind: 'contacts', title: t('Participants.ContactEmpty') };
+}
 
 const USER_ID_LOOKUP_DELAY = 300;
 
@@ -155,6 +191,7 @@ export function toggleSelectedId(
 export function useResolvedContacts(
   occupiedIds: Iterable<string> = EMPTY_IDS,
   excludeIds: Iterable<string> = EMPTY_IDS,
+  contactList?: ContactListProvider,
 ) {
   const { friendList } = useContactListState();
   // `useContactStore` is not exported from tuikit-atomicx-react/chat;
@@ -207,7 +244,7 @@ export function useResolvedContacts(
   }, [loadTick]);
 
   async function refreshContacts() {
-    const provided = await loadContactList();
+    const provided = await loadContactList(contactList);
     setHostContacts(provided ?? null);
     if (provided) {
       return;
@@ -224,11 +261,11 @@ export function useResolvedContacts(
 }
 
 /** Search and multi-select over the resolved friends, minus the local user. */
-export function useContactPicker(occupiedIds: Iterable<string> = EMPTY_IDS) {
+export function useContactPicker(occupiedIds: Iterable<string> = EMPTY_IDS, contactList?: ContactListProvider) {
   const { loginUserInfo } = useLoginState();
   const userId = loginUserInfo?.userId;
   const excludeIds = useMemo(() => (userId ? [userId] : []), [userId]);
-  const { contacts, refreshContacts } = useResolvedContacts(occupiedIds, excludeIds);
+  const { contacts, refreshContacts } = useResolvedContacts(occupiedIds, excludeIds, contactList);
 
   const [searchKeyword, setSearchKeyword] = useState('');
   const [pickedIds, setPickedIds] = useState(() => new Set<string>());
@@ -240,7 +277,6 @@ export function useContactPicker(occupiedIds: Iterable<string> = EMPTY_IDS) {
     return [...pickedIds].map(id => byId.get(id)
       ?? { userId: id, userName: id, occupied: false, avatarUrl: '' });
   }, [contacts, pickedIds]);
-  const emptyText = t(searchKeyword.trim() ? 'Participants.ContactNotFound' : 'Participants.ContactEmpty');
 
   function isPicked(id: string): boolean {
     return pickedIds.has(id);
@@ -278,7 +314,6 @@ export function useContactPicker(occupiedIds: Iterable<string> = EMPTY_IDS) {
     visibleContacts,
     picked,
     pickedCount: pickedIds.size,
-    emptyText,
     isPicked,
     toggle,
     addUserId,
