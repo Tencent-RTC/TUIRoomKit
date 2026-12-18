@@ -2,6 +2,8 @@
   <ToolbarButtonMobile
     v-if="canRecord"
     :label="label"
+    class="cloud-recording-button-mobile"
+    :class="{ 'is-recording': isRecording }"
     :disabled="isBusy"
     @click="handleClick"
   >
@@ -106,3 +108,10 @@ async function handleClick() {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.cloud-recording-button-mobile.is-recording {
+  color: var(--rk-danger);
+  background: color-mix(in srgb, var(--rk-danger) 14%, transparent);
+}
+</style>

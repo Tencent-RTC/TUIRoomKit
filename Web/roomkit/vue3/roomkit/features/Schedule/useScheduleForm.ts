@@ -16,6 +16,7 @@ export function useScheduleForm(
     open: boolean;
     userName: string;
     meeting?: RoomInfo | null;
+    defaultRoomName?: string;
     schedule?: (input: ScheduleRoomInput) => Promise<ScheduleOutcome>;
   },
   emit: {
@@ -53,7 +54,9 @@ export function useScheduleForm(
     const duration = meeting ? Math.round(((meeting.scheduledEndTime ?? start) - start) / 60) : DEFAULT_DURATION;
     Object.assign(form, wall, {
       timezone,
-      roomName: meeting?.roomName ?? t('Schedule.DefaultTopic', { name: [...props.userName.trim()].slice(0, 10).join('') }),
+      roomName: meeting?.roomName
+        ?? (props.defaultRoomName?.trim()
+          || t('Schedule.DefaultTopic', { name: [...props.userName.trim()].slice(0, 10).join('') })),
       duration: (DURATION_MINUTES as readonly number[]).includes(duration) ? duration : DEFAULT_DURATION,
       scheduleAttendees: (meeting?.scheduleAttendees ?? []).map(user => user.userId),
       isPasswordProtected: !!meeting?.password,

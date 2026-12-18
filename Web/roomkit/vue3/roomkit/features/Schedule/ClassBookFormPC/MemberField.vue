@@ -85,6 +85,7 @@
     </div>
 
     <UserPickerPC
+      :load-contact-list="loadContactList"
       v-model:open="pickerOpen"
       mode="schedule"
       can-add-by-user-id
@@ -120,10 +121,11 @@ import {
 } from '../../../base';
 import UserPickerPC from '../../Participants/UserPickerPC/UserPickerPC.vue';
 import { useResolvedContacts, useUserIdLookup } from '../../Participants/contactData';
-import type { PickedContact, PickerContact } from '../../Participants/contactData';
+import type { ContactLoader, PickedContact, PickerContact } from '../../Participants/contactData';
 import { CLASS_MODES } from '../classMode';
 
 const props = defineProps<{
+  loadContactList?: ContactLoader;
   modelValue: PickedContact[];
   /** Unset means no limit. The search field ignores it; the contact picker still enforces it. */
   maxCount?: number;
@@ -138,7 +140,7 @@ const excludeIds = computed(() => {
   const userId = loginUserInfo.value?.userId;
   return userId ? [userId] : [];
 });
-const { contacts, refreshContacts } = useResolvedContacts([], excludeIds);
+const { contacts, refreshContacts } = useResolvedContacts([], excludeIds, props.loadContactList);
 
 const fieldRef = ref<HTMLElement | null>(null);
 const query = ref('');

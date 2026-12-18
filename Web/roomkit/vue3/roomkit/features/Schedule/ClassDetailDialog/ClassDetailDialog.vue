@@ -54,13 +54,13 @@
               size="sm"
               :icon="copied === row.key ? IconCheck : IconCopy"
               :aria-label="row.copyLabel"
-              @click="copy(row.key, row.value)"
+              @click="copyRow(row.key, row.value)"
             />
           </div>
         </div>
 
         <div class="preclass-detail-foot">
-          <TUIButton @click="copy('invite', inviteText(course, link))">
+          <TUIButton @click="copyInvite">
             {{ copied === 'invite' ? t('Preclass.Copied') : t('Preclass.CopyInvite') }}
           </TUIButton>
           <TUIButton variant="primary" @click="emit('join', course.roomId)">
@@ -131,6 +131,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:open': [open: boolean];
   'join': [roomId: string];
+  /** The invite text or the class link reached the clipboard. */
+  'invite': [];
 }>();
 
 /** The close button floats over the content, so the shell's header and footer rows take no space. */
@@ -142,6 +144,20 @@ const DIALOG_STYLE = {
 
 const { copied, copy, reset } = useCopyFeedback();
 const attendeeKeyword = ref('');
+
+async function copyRow(key: string, value: string) {
+  await copy(key, value);
+  if (copied.value === key && (key === 'invite' || key === 'link')) {
+    emit('invite');
+  }
+}
+
+async function copyInvite() {
+  await copy('invite', inviteText(props.course!, props.link));
+  if (copied.value === 'invite') {
+    emit('invite');
+  }
+}
 
 watch(() => props.open, (open) => {
   if (!open) {

@@ -4,6 +4,25 @@
 
 ---
 
+## [7.3.0] - 2026-12-18
+
+### Added
+
+- Added `RoomKitManager` with a consistent API across platforms for joining and leaving rooms, scheduling with a chosen room ID, UI configuration, contacts, courseware, exit events and screen sharing interceptors. You can continue using `RoomKit`. Both APIs share the same account and room session.
+- Set `theme: 'auto'` to follow the system theme.
+- Added a quality monitoring panel for PC and H5 meetings. It shows latency, packet loss, upload and download rates, and real-time statistics for audio, video and screen sharing.
+
+### Changed
+
+- `RoomKitManager.setCoursewareList()` and `RoomKit.setCoursewareList()` now update the current classroom immediately. Passing `[]` clears preset courseware without removing local uploads.
+- Improved participant search and invitations. Users already in the meeting cannot be invited again. Ending a meeting and signing out now require confirmation.
+- Upgraded `tuikit-atomicx-vue3` to 6.8.2 and `@tencentcloud/tuiroom-engine-js` to 4.3.8 (`trtc-cloud-js-sdk` 2.16.2).
+
+### Upgrade notes
+
+- Calls to `RoomKit.join(options)` are unchanged. If you explicitly typed `options` as `RoomKitJoinOptions` in TypeScript, use `LegacyRoomKitJoinOptions` instead. `RoomKitJoinOptions` now applies to `RoomKitManager.join(roomId, options)`.
+- Screen sharing on Electron now detects the host bridge automatically. `RoomKit.setScreenSourceProvider()` and the `ScreenSourceProvider`, `ScreenSource` and `ScreenPermissionStatus` types are no longer public. Hosts that used these APIs should integrate `electron/main.cjs` and `electron/preload.cjs` instead.
+
 ## [7.2.0] - 2026-12-11
 
 ### Added

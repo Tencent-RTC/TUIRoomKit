@@ -19,6 +19,7 @@
       @join="emit('join', $event)"
       @open="emit('open', $event)"
       @more="(item, command) => emit('more', item, command)"
+      @invite="emit('invite', $event)"
     />
   </div>
 </template>
@@ -40,6 +41,7 @@ const emit = defineEmits<{
   join: [roomId: string];
   open: [course: ClassCourse];
   more: [course: ClassCourse, command: CourseMoreCommand];
+  invite: [course: ClassCourse];
 }>();
 </script>
 

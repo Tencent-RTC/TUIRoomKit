@@ -23,7 +23,7 @@
       <IconChevron class="current-room-info-mobile-caret" :size="12" />
     </div>
     <template #content>
-      <EduRoomInfoCard :room-name="roomName" />
+      <EduRoomInfoCard :room-name="roomName" :share-link="shareLink" />
     </template>
   </TUIPopover>
 
@@ -51,7 +51,7 @@
           {{ t('Education.Info.Sheet') }}
         </div>
       </template>
-      <EduRoomInfoCard plain :room-name="roomName" />
+      <EduRoomInfoCard plain :room-name="roomName" :share-link="shareLink" />
     </TUIPopup>
   </template>
 </template>
@@ -67,6 +67,7 @@ import EduRoomInfoCard from '../CurrentRoomInfoPC/EduRoomInfoCard.vue';
  * Portrait opens the classroom sheet. The meeting chip stays `CurrentRoomInfoMobile`.
  */
 const props = defineProps<{
+  shareLink: string;
   roomName?: string;
   orientation?: Orientation;
 }>();

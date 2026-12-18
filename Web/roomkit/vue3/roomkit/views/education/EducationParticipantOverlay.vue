@@ -80,8 +80,8 @@ import {
   IconTrophyUi,
   TUIAvatar,
   t,
-  useUIConfig,
 } from '../../base';
+import { useRoomKitState } from '../../core';
 import BoardAuthButton from '../../features/EduTools/ClassControls/BoardAuthButton.vue';
 import CameraControlButton from '../../features/EduTools/ClassControls/CameraControlButton.vue';
 import MicControlButton from '../../features/EduTools/ClassControls/MicControlButton.vue';
@@ -106,8 +106,7 @@ const props = withDefaults(defineProps<{
   hideLabel?: boolean;
 }>(), { participant: undefined, viewerIsTeacher: false, isMobile: false, showSpeakingHalo: false, hideLabel: false });
 
-const { uiConfig } = useUIConfig();
-const customUI = computed(() => uiConfig.participantViewUI);
+const { participantViewUI: customUI } = useRoomKitState();
 
 const showActions = computed(() => props.viewerIsTeacher && props.role === 'student');
 const micSize = computed(() => (props.isMobile ? 12 : 14));

@@ -170,7 +170,7 @@
                     :class="{ 'is-copied': copied === 'link' }"
                     type="button"
                     :aria-label="t('Preclass.CopyLink')"
-                    @click="copy('link', shareLink)"
+                    @click="copyLink"
                   >
                     <IconCheck v-if="copied === 'link'" :size="14" />
                     <IconCopy v-else :size="14" />
@@ -303,7 +303,9 @@ import {
   toDateKey,
   weekStart,
 } from '../../../features/Schedule/classScheduleTime';
-import { shareLinkOf, useClassSchedule } from '../../../features/Schedule/useClassSchedule';
+import { useRoomKitState } from '../../../core';
+import { useShareLink } from '../../../features';
+import { useClassSchedule } from '../../../features/Schedule/useClassSchedule';
 
 withDefaults(defineProps<{
   resumeRoomId?: string;
@@ -319,6 +321,8 @@ const emit = defineEmits<{
   logout: [];
   resumeDismiss: [];
   roleChange: [role: ClassRole];
+  /** An invite text or class link reached the clipboard. */
+  invite: [];
 }>();
 
 type Screen = 'home' | 'detail' | 'members';
@@ -341,6 +345,8 @@ const WEEK_KEYS = [
   'Schedule.CalSat',
 ];
 
+const { shareLink: configuredLink } = useRoomKitState();
+const shareLinkOf = useShareLink(configuredLink);
 const { courses, isLoaded, fetchAttendees } = useClassSchedule();
 const { copied, copy, reset } = useCopyFeedback();
 
@@ -480,8 +486,19 @@ async function copyInvite() {
   try {
     await copyText(text);
     TUIToast.success(t('Preclass.Copied'));
+    emit('invite');
   } catch {
     TUIToast.error(t('Preclass.CopyFailed'));
+  }
+}
+
+async function copyLink() {
+  if (!shareLink.value) {
+    return;
+  }
+  await copy('link', shareLink.value);
+  if (copied.value === 'link') {
+    emit('invite');
   }
 }
 

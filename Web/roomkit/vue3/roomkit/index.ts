@@ -4,16 +4,31 @@ import './base/theme/reset.scss';
 import './base/theme/index.scss';
 // Registers the built-in locale bundles onto the shared i18n table
 import './i18n';
-import { registerSceneViews } from './core/mount';
-import { SCENE_VIEWS } from './views';
+import { registerViews } from './core/roomkitManager/session/viewMount';
+import { SCENE_VIEWS, SCHEDULE_VIEW } from './views';
 
 // Core mounts whatever the views layer registers here, so core never imports views.
-registerSceneViews(SCENE_VIEWS);
+registerViews({ scenes: SCENE_VIEWS, schedule: SCHEDULE_VIEW });
 
 // Core API
-export { RoomKit, ExitReason, RoomLayoutTemplate, RoomScene, genTestUserSig } from './core';
+export { RoomLayoutTemplate } from './features/RoomView/layoutRules';
+export { RoomKit, ExitReason, RoomScene, RoomWidget, genTestUserSig, setUIConfig, useUIConfig } from './core';
+export {
+  RoomKitManager,
+  RoomKitEvent,
+  RoomKitExitReason,
+  RoomKitInterceptorAction,
+  RoomKitLanguage,
+  RoomKitScene,
+  RoomKitTheme,
+} from './core';
 export type {
   CoursewareItem,
+  ContactListProvider,
+  RoomKitContact,
+  ShareLink,
+  UIConfig,
+  WidgetVisible,
   CreateAndJoinOptions,
   Credentials,
   ExitedPayload,
@@ -21,13 +36,21 @@ export type {
   GenTestUserSigResult,
   InterceptorAction,
   InterceptorHandler,
+  LegacyRoomKitJoinOptions,
   MediaPreference,
   RoomContainer,
+  RoomKitContainer,
+  RoomKitCreateOptions,
+  RoomKitCredentials,
+  RoomKitEventPayloads,
   RoomKitEventMap,
+  RoomKitExitedPayload,
+  RoomKitInterceptorHandler,
   RoomKitJoinOptions,
-  ScreenPermissionStatus,
-  ScreenSource,
-  ScreenSourceProvider,
+  RoomKitScheduleOptions,
+  RoomKitShareLink,
+  RoomKitThemeOptions,
+  RoomKitUIConfig,
 } from './core';
 
 // Scene views
@@ -44,9 +67,6 @@ export { useCopyFeedback } from './base';
 // UI config and base components
 export {
   RoomKitProvider,
-  RoomWidget,
-  setUIConfig,
-  useUIConfig,
   TUIActionSheet,
   TUIAvatar,
   TUIBadge,
@@ -79,16 +99,11 @@ export {
 } from './base';
 export type {
   ActionSheetAction,
-  ContactListProvider,
-  RoomKitContact,
-  ShareLink,
   SwiperChangeSource,
   SwiperDirection,
   ThemeName,
   ThemeOptions,
-  UIConfig,
   UILanguage,
-  WidgetVisible,
 } from './base';
 
 // Icons: named components plus the override types used by setUIConfig({ icons })

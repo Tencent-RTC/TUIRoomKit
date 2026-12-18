@@ -1,8 +1,8 @@
 import { getPlatform } from '@tencentcloud/universal-api';
-import ConferenceViewMobile from './ConferenceViewMobile.vue';
-import ConferenceViewPC from './ConferenceViewPC.vue';
-import PreConferenceViewMobile from './PreConferenceView/PreConferenceViewMobile.vue';
-import PreConferenceViewPC from './PreConferenceView/PreConferenceViewPC.vue';
+import ConferenceViewMobile from './inConference/ConferenceViewMobile.vue';
+import ConferenceViewPC from './inConference/ConferenceViewPC.vue';
+import PreConferenceViewMobile from './preConference/PreConferenceView/PreConferenceViewMobile.vue';
+import PreConferenceViewPC from './preConference/PreConferenceView/PreConferenceViewPC.vue';
 
 /**
  * The platform is read from the user agent once at load, so a static pick behaves the

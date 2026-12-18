@@ -42,6 +42,20 @@
   background: var(--rk-bg-raised, var(--rk-bg-surface));
   border: 1px solid var(--rk-border);
 }
+
+/* The dialog body sets these fields' text at --rk-fs-sm; the design draws them at
+   the dialog's own 14px scale on a single line. */
+.sch-topic-card,
+.sch-pw-field {
+  font-size: var(--rk-fs-md);
+  font-weight: 400;
+}
+
+.sch-pw-field {
+  padding-left: 6px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.16em;
+}
 .schedule-body .sch-topic-card:focus-within {
   box-shadow: 0 0 0 1px var(--rk-brand);
 }

@@ -56,4 +56,10 @@ export const resource = {
   'RoomInvitation.Rejected': '已拒绝邀请',
   'RoomInvitation.HandleByOtherDevice': '已在其他设备处理',
   'RoomInvitation.AcceptFailed': '加入失败，请稍后重试',
+  'RoomInvite.InvitesYou': '邀请你加入会议',
+  'RoomInvite.JoinHint': '接受邀请后，将直接加入会议',
+  'RoomInvite.Decline': '暂不加入',
+  'RoomInvite.AcceptJoin': '接受并加入',
+  'RoomInvite.Attendees': '{{count}} 人参会',
+  'RoomInvite.MonthDay': '{{month}}月{{day}}日',
 };

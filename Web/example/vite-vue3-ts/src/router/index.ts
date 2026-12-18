@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import Login from '@/views/login/LoginView.vue';
+import { hasSession } from '../features/Login';
 
 const routes = [
   {
@@ -21,8 +22,15 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to, from, next) => {
-  const isLoggedIn = Boolean(sessionStorage.getItem('tuiRoom-userInfo'));
+let autoLogin: (() => Promise<boolean>) | null = null;
+
+/** Lets the entry plug in auto login, so a remembered user skips the login page. The open source build has none. */
+export function setAutoLogin(handler: () => Promise<boolean>): void {
+  autoLogin = handler;
+}
+
+router.beforeEach(async (to, from, next) => {
+  const isLoggedIn = hasSession() || Boolean(await autoLogin?.());
   if (to.path === '/login') {
     if (isLoggedIn) {
       next({ path: '/home', replace: true });

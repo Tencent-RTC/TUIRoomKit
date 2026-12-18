@@ -1,11 +1,21 @@
 import { computed, ref, watch } from 'vue';
+import type { Ref } from 'vue';
 import { TUIToast, t } from '../../../base';
-import type { CoursewareItem } from '../../../core/types';
 import { useWhiteboardState } from '../../Whiteboard/WhiteboardState';
 import type { WhiteboardToolbarApps } from '../../Whiteboard/WhiteboardState';
 import { useScreenShare } from '../../ScreenShare/useScreenShare';
 
 export type CoursewareKind = 'ppt' | 'pdf' | 'img' | 'file';
+
+interface CoursewareItem {
+  coursewareId: string;
+  name: string;
+  url: string;
+  ext?: string;
+  size?: number;
+  totalPageCount?: number;
+  previewImageUrl?: string;
+}
 
 const KIND_BY_EXT: Record<string, 'ppt' | 'pdf' | 'img'> = {
   ppt: 'ppt',
@@ -31,6 +41,7 @@ const PROVIDER_TYPE_BY_KIND = {
   ppt: 'ppt',
   pdf: 'pdf',
   img: 'image',
+  file: undefined,
 } as const;
 
 const WINDOW_ID_PREFIX = 'cw-';
@@ -121,7 +132,7 @@ interface UploadedCourseware {
 
 let uploadSeq = 0;
 
-export function useCoursewareList(files: () => CoursewareItem[]) {
+export function useCoursewareList(coursewareList: Readonly<Ref<readonly CoursewareItem[]>>) {
   const { isWhiteboardOn, updatePlugin, windowState } = useWhiteboardState();
   const { holder } = useScreenShare();
   const uploadList = ref<UploadedCourseware[]>([]);
@@ -139,7 +150,7 @@ export function useCoursewareList(files: () => CoursewareItem[]) {
       preview: item.preview,
       source: item.file,
     })),
-    ...files().map(toRow),
+    ...coursewareList.value.map(toRow),
   ]);
 
   function addUploads(picked: File[]): void {

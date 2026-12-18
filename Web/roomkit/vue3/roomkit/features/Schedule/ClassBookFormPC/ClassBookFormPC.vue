@@ -81,6 +81,7 @@
       <div class="preclass-field is-top">
         <span class="preclass-field-label">{{ t('Preclass.Members') }}</span>
         <MemberField
+          :load-contact-list="loadContactList"
           ref="membersField"
           v-model="members"
           :max-count="CLASS_MODES[classMode].maxMembers"
@@ -125,7 +126,7 @@ import {
   TUIToast,
   t,
 } from '../../../base';
-import type { PickedContact } from '../../Participants/contactData';
+import type { ContactLoader, PickedContact } from '../../Participants/contactData';
 import MemberField from './MemberField.vue';
 import {
   DEFAULT_DURATION,
@@ -152,6 +153,7 @@ const TITLE_MAX = 25;
 const CLOCKS = clockOptions();
 
 const props = defineProps<{
+  loadContactList?: ContactLoader;
   /** Set when editing; the form is remounted per open, so it only seeds once. */
   course?: ClassCourse;
   /** Loaded after mount when editing. */

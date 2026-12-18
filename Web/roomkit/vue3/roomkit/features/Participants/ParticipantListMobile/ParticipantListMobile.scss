@@ -193,79 +193,17 @@
 }
 
 .participant-list-mobile-empty {
-  box-sizing: border-box;
   display: flex;
   flex: 1;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-  padding: 32px 20px 40px;
-  color: var(--rk-text-tertiary);
-  text-align: center;
+  min-height: 0;
   animation: participant-list-mobile-empty-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.participant-list-mobile-empty-art {
-  display: block;
-  width: 80px;
-  height: 64px;
-  margin-bottom: 14px;
-  overflow: visible;
-
-  .art-card {
-    fill: color-mix(in srgb, var(--rk-text-primary) 4%, var(--rk-bg-surface));
-    stroke: color-mix(in srgb, var(--rk-text-primary) 10%, transparent);
-    stroke-width: 1;
-  }
-
-  .art-dim {
-    fill: color-mix(in srgb, var(--rk-text-primary) 13%, transparent);
-  }
-
-  .art-faint {
-    fill: color-mix(in srgb, var(--rk-text-primary) 7%, transparent);
-  }
-
-  .art-lens {
-    fill: color-mix(in srgb, var(--rk-brand) 10%, var(--rk-bg-surface));
-    stroke: var(--rk-brand);
-    stroke-width: 3;
-  }
-
-  .art-handle {
-    stroke: var(--rk-brand);
-    stroke-linecap: round;
-    stroke-width: 4;
-  }
-
-  .art-mark {
-    opacity: 0.7;
-    stroke: var(--rk-brand);
-    stroke-linecap: round;
-    stroke-width: 2.2;
-  }
-}
-
-.participant-list-mobile-empty-title {
-  font-size: var(--rk-fs-md);
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--rk-text-primary);
-}
-
-.participant-list-mobile-empty-desc {
-  max-width: 240px;
-  margin-top: 4px;
-  font-size: var(--rk-fs-sm);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
 .participant-list-mobile-empty-actions {
   display: flex;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 6px;
 }
 
 .participant-list-mobile-empty-btn {

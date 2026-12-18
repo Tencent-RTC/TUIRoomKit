@@ -41,6 +41,10 @@ import { SCREEN_SHARE_ENTRY_KEY, useScreenShare } from '../useScreenShare';
 import type { ScreenShareEntry } from '../useScreenShare';
 import ElectronScreenSourcePicker from '../ElectronScreenSourcePicker/ElectronScreenSourcePicker.vue';
 
+const props = defineProps<{
+  beforeStart?: () => Promise<boolean> | undefined;
+}>();
+
 defineSlots<{
   /** Renderless entries that inject `SCREEN_SHARE_ENTRY_KEY`; any entry turns the control into a menu. */
   default?(): unknown;
@@ -65,7 +69,7 @@ const {
   stopScreenShare,
   pickerOpen,
   confirmScreenShare,
-} = useScreenShare();
+} = useScreenShare(() => props.beforeStart?.());
 const { screenLastError } = useDeviceState();
 
 const hasScreenFault = computed(() => screenLastError.value !== DeviceError.NoError);

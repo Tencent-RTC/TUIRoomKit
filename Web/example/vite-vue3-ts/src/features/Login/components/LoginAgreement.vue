@@ -42,8 +42,12 @@ watch(() => props.shakeCount, () => {
   line-height: 18px;
   color: var(--rk-text-tertiary);
 
-  /* Top-aligned so the box stays on the first line when the text wraps */
+  /*
+   * Block-level, so the checkmark appearing doesn't shift the line's baseline.
+   * Top-aligned so the box stays on the first line when the text wraps.
+   */
   .login-agreement-check {
+    display: flex;
     align-items: flex-start;
     gap: 6px;
     font-size: inherit;

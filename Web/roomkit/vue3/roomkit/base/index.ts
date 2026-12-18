@@ -1,15 +1,11 @@
 export { default as RoomKitProvider } from './components/RoomKitProvider/index.vue';
-export { loadContactList, resolveShareLink, RoomWidget, setUIConfig, useUIConfig } from './uiConfig';
+export { setUIConfig, stopFollowingSystemTheme, useUIConfig } from './uiConfig';
 export type {
-  ContactListProvider,
-  RoomKitContact,
-  ShareLink,
   ThemeColors,
   ThemeName,
   ThemeOptions,
   UIConfig,
   UILanguage,
-  WidgetVisible,
 } from './uiConfig';
 export { default as TUIAvatar } from './components/Avatar/index.vue';
 export { default as TUIButton } from './components/Button/index.vue';
@@ -18,6 +14,8 @@ export { default as TUIIcon } from './components/Icon/index.vue';
 export { default as TUIIconButton } from './components/IconButton/index.vue';
 export { default as TUILoading } from './components/Loading/index.vue';
 export { default as TUIBadge } from './components/Badge/index.vue';
+export { default as TUIEmptyState } from './components/EmptyState/index.vue';
+export type { EmptyStateKind } from './components/EmptyState/index.vue';
 export { default as TUIInput } from './components/Input/index.vue';
 export { default as TUISwitch } from './components/Switch/index.vue';
 export { default as TUISegmented } from './components/Segmented/index.vue';

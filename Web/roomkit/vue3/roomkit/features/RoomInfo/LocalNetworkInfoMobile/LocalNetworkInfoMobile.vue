@@ -18,7 +18,7 @@
     </div>
 
     <TUIPopup v-model:open="isOpen" height="auto" :title="t(displayStatus.label)">
-      <NetworkMetricList large />
+      <NetworkMetricList :network="networkStatus" large />
     </TUIPopup>
   </template>
 </template>
@@ -29,7 +29,7 @@ import { Orientation, TUIPopup, t } from '../../../base';
 import LocalNetworkInfoPC from '../LocalNetworkInfoPC/LocalNetworkInfoPC.vue';
 import NetworkMetricList from '../LocalNetworkInfoPC/NetworkMetricList.vue';
 import NetworkSignalBars from '../LocalNetworkInfoPC/NetworkSignalBars.vue';
-import { STABLE_NETWORK_STATUS, useLocalNetworkStatus } from '../LocalNetworkInfoPC/useLocalNetworkStatus';
+import { STABLE_NETWORK_STATUS, useLocalNetworkStatus } from '../useQualityMonitor';
 
 const props = withDefaults(defineProps<{
   /** Education H5 passes this. Conference leaves it portrait and keeps the sheet. */
@@ -45,7 +45,7 @@ const networkStatus = useLocalNetworkStatus();
  * state with mic and camera off. The mobile topbar keeps the bars in place, so with
  * no report there is no sign of trouble to show.
  */
-const displayStatus = computed(() => networkStatus.value ?? STABLE_NETWORK_STATUS);
+const displayStatus = computed(() => networkStatus.value.status ?? STABLE_NETWORK_STATUS);
 
 const isOpen = ref(false);
 

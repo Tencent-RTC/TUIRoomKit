@@ -3,14 +3,14 @@
     <div
       ref="rootRef"
       class="settings-dialog-mobile"
-      :class="{ 'is-open': open, 'is-sub': !!pick }"
+      :class="{ 'is-open': open, 'is-sub': !!page }"
       :style="{ zIndex }"
       role="dialog"
       aria-modal="true"
       :aria-label="t('Settings.Title')"
       :aria-hidden="open ? undefined : 'true'"
     >
-      <section class="settings-dialog-mobile-page settings-dialog-mobile-root" :aria-hidden="pick ? 'true' : undefined">
+      <section class="settings-dialog-mobile-page settings-dialog-mobile-root" :inert="!!page" :aria-hidden="page ? 'true' : undefined">
         <header class="settings-dialog-mobile-nav">
           <div
             class="settings-dialog-mobile-back"
@@ -20,7 +20,7 @@
             @click="emit('close')"
             @keydown.enter.prevent="emit('close')"
           >
-            <IconChevron class="settings-dialog-mobile-back-icon" :size="22" />
+            <IconChevronRightMobile class="settings-dialog-mobile-back-icon" :size="22" />
           </div>
           <h2 class="settings-dialog-mobile-title">
             {{ t('Settings.Title') }}
@@ -38,7 +38,7 @@
                 <span class="settings-dialog-mobile-desc">{{ t('Settings.MirrorDesc') }}</span>
               </div>
               <TUISwitch
-                size="h5"
+                size="lg"
                 :model-value="mirrorEnabled"
                 :disabled="!isFrontCamera"
                 :aria-label="t('Settings.Mirror')"
@@ -49,12 +49,12 @@
               class="settings-dialog-mobile-row is-pickable"
               role="button"
               tabindex="0"
-              @click="pushPick('resolution')"
-              @keydown.enter.prevent="pushPick('resolution')"
+              @click="openPage('resolution')"
+              @keydown.enter.prevent="openPage('resolution')"
             >
               <span class="settings-dialog-mobile-label">{{ t('Settings.Resolution') }}</span>
               <span class="settings-dialog-mobile-value">{{ currentLabel('resolution') }}</span>
-              <IconChevron class="settings-dialog-mobile-arrow" :size="16" />
+              <IconChevronRightMobile class="settings-dialog-mobile-arrow" :size="16" />
             </div>
           </div>
 
@@ -63,61 +63,65 @@
           </h3>
           <div class="settings-dialog-mobile-section">
             <div
-              v-for="key in generalPicks"
+              v-for="key in generalPages"
               :key="key"
               class="settings-dialog-mobile-row is-pickable"
               role="button"
               tabindex="0"
-              @click="pushPick(key)"
-              @keydown.enter.prevent="pushPick(key)"
+              @click="openPage(key)"
+              @keydown.enter.prevent="openPage(key)"
+              @keydown.space.prevent="openPage(key)"
             >
-              <span class="settings-dialog-mobile-label">{{ t(PICKS[key].titleKey) }}</span>
+              <span class="settings-dialog-mobile-label">{{ pageTitle(key) }}</span>
               <span class="settings-dialog-mobile-value">{{ currentLabel(key) }}</span>
-              <IconChevron class="settings-dialog-mobile-arrow" :size="16" />
+              <IconChevronRightMobile class="settings-dialog-mobile-arrow" :size="16" />
             </div>
           </div>
         </div>
       </section>
 
-      <section class="settings-dialog-mobile-page settings-dialog-mobile-sub" :aria-hidden="pick ? undefined : 'true'">
-        <header class="settings-dialog-mobile-nav">
-          <div
-            class="settings-dialog-mobile-back"
-            role="button"
-            tabindex="0"
-            :aria-label="t('Settings.Back')"
-            @click="popPick"
-            @keydown.enter.prevent="popPick"
-          >
-            <IconChevron class="settings-dialog-mobile-back-icon" :size="22" />
-          </div>
-          <h2 class="settings-dialog-mobile-title">
-            {{ renderedPick ? t(PICKS[renderedPick].titleKey) : '' }}
-          </h2>
-        </header>
-
-        <div class="settings-dialog-mobile-body">
-          <div v-if="renderedPick" class="settings-dialog-mobile-section" role="radiogroup">
+      <Transition name="settings-sub">
+        <section v-if="page" class="settings-dialog-mobile-page settings-dialog-mobile-sub">
+          <header class="settings-dialog-mobile-nav">
             <div
-              v-for="option in PICKS[renderedPick].options"
-              :key="option.value"
-              class="settings-dialog-mobile-row is-pickable"
-              role="radio"
+              class="settings-dialog-mobile-back"
+              role="button"
               tabindex="0"
-              :aria-checked="option.value === currentValue(renderedPick)"
-              @click="selectOption(renderedPick, option.value)"
-              @keydown.enter.prevent="selectOption(renderedPick, option.value)"
+              :aria-label="t('Settings.Back')"
+              @click="goBack"
+              @keydown.enter.prevent="goBack"
             >
-              <span class="settings-dialog-mobile-label">{{ t(option.labelKey) }}</span>
-              <IconCheck
-                v-if="option.value === currentValue(renderedPick)"
-                class="settings-dialog-mobile-check"
-                :size="20"
-              />
+              <IconChevronRightMobile class="settings-dialog-mobile-back-icon" :size="22" />
+            </div>
+            <h2 class="settings-dialog-mobile-title">
+              {{ pageTitle(page) }}
+            </h2>
+          </header>
+
+          <div class="settings-dialog-mobile-body">
+            <QualityMonitor v-if="page === 'qualityMonitor'" mobile />
+            <div v-else class="settings-dialog-mobile-section" role="radiogroup">
+              <div
+                v-for="option in PICKS[page].options"
+                :key="option.value"
+                class="settings-dialog-mobile-row is-pickable"
+                role="radio"
+                tabindex="0"
+                :aria-checked="option.value === currentValue(page)"
+                @click="selectOption(option.value)"
+                @keydown.enter.prevent="selectOption(option.value)"
+              >
+                <span class="settings-dialog-mobile-label">{{ t(option.labelKey) }}</span>
+                <IconCheck
+                  v-if="option.value === currentValue(page)"
+                  class="settings-dialog-mobile-check"
+                  :size="20"
+                />
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </Transition>
     </div>
   </Teleport>
 </template>
@@ -127,7 +131,7 @@ import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue';
 import { MirrorType, VideoQuality, useDeviceState } from 'tuikit-atomicx-vue3/room';
 import {
   IconCheck,
-  IconChevron,
+  IconChevronRightMobile,
   TUISwitch,
   TUIToast,
   useOverlay,
@@ -137,9 +141,12 @@ import {
   t,
 } from '../../../base';
 import type { ThemeName, Language } from '../../../base';
+import { STABLE_NETWORK_STATUS, useLocalNetworkStatus } from '../../RoomInfo/useQualityMonitor';
 import type { SettingsItem } from '../GeneralSettings/GeneralSettings.vue';
+import QualityMonitor from '../QualityMonitor/QualityMonitor.vue';
 
 type PickKey = 'resolution' | 'language' | 'theme';
+type SettingsPage = PickKey | 'qualityMonitor';
 type PickValue = VideoQuality | Language | ThemeName;
 
 interface PickConfig {
@@ -173,7 +180,7 @@ const PICKS: Record<PickKey, PickConfig> = {
   },
 };
 
-const GENERAL_PICKS = ['language', 'theme'] as const;
+const GENERAL_PAGES = ['language', 'theme', 'qualityMonitor'] as const;
 
 /** Long enough for the check mark to register before the list slides back. */
 const AUTO_BACK_DELAY = 180;
@@ -185,7 +192,7 @@ const props = withDefaults(defineProps<{
   hiddenItems: () => [],
 });
 
-const generalPicks = computed(() => GENERAL_PICKS.filter(key => !props.hiddenItems.includes(key)));
+const generalPages = computed(() => GENERAL_PAGES.filter(key => !props.hiddenItems.includes(key)));
 
 const emit = defineEmits<{
   close: [];
@@ -194,11 +201,10 @@ const emit = defineEmits<{
 const { isFrontCamera, localMirrorType, localVideoQuality, switchMirror, updateVideoQuality } = useDeviceState();
 const { uiConfig, setUIConfig } = useUIConfig();
 const { language } = useI18n();
+const localNetwork = useLocalNetworkStatus();
 
 const rootRef = ref<HTMLElement | null>(null);
-const pick = ref<PickKey | null>(null);
-// Keeps the sub page painted while it slides back out.
-const renderedPick = ref<PickKey | null>(null);
+const page = ref<SettingsPage | null>(null);
 let backTimer = 0;
 
 // The back camera never mirrors; the switch reads off there and comes back with the front one.
@@ -209,13 +215,17 @@ const { host, zIndex } = useOverlay({
   open: toRef(props, 'open'),
   closeOnOutside: false,
   onClose: () => {
-    if (pick.value) {
-      popPick();
+    if (page.value) {
+      goBack();
       return;
     }
     emit('close');
   },
 }, [rootRef]);
+
+function pageTitle(key: SettingsPage) {
+  return t(key === 'qualityMonitor' ? 'Settings.TabQualityMonitor' : PICKS[key].titleKey);
+}
 
 function currentValue(key: PickKey): PickValue | undefined {
   if (key === 'resolution') {
@@ -227,23 +237,27 @@ function currentValue(key: PickKey): PickValue | undefined {
   return uiConfig.theme;
 }
 
-function currentLabel(key: PickKey): string {
+function currentLabel(key: SettingsPage): string {
+  if (key === 'qualityMonitor') {
+    return t((localNetwork.value.status ?? STABLE_NETWORK_STATUS).label);
+  }
   const hit = PICKS[key].options.find(option => option.value === currentValue(key));
   return hit ? t(hit.labelKey) : '';
 }
 
-function pushPick(key: PickKey) {
+function openPage(key: SettingsPage) {
   clearTimeout(backTimer);
-  renderedPick.value = key;
-  pick.value = key;
+  page.value = key;
 }
 
-function popPick() {
+function goBack() {
   clearTimeout(backTimer);
-  pick.value = null;
+  page.value = null;
 }
 
-async function selectOption(key: PickKey, value: PickValue) {
+async function selectOption(value: PickValue) {
+  const key = page.value;
+  if (!key || key === 'qualityMonitor') return;
   if (value !== currentValue(key)) {
     if (key === 'resolution') {
       try {
@@ -258,8 +272,9 @@ async function selectOption(key: PickKey, value: PickValue) {
       setUIConfig({ theme: value as ThemeName });
     }
   }
+  if (page.value !== key) return;
   clearTimeout(backTimer);
-  backTimer = window.setTimeout(popPick, AUTO_BACK_DELAY);
+  backTimer = window.setTimeout(goBack, AUTO_BACK_DELAY);
 }
 
 async function toggleMirror(enabled: boolean) {
@@ -270,13 +285,7 @@ async function toggleMirror(enabled: boolean) {
   }
 }
 
-watch(() => props.open, (open) => {
-  if (open) {
-    clearTimeout(backTimer);
-    pick.value = null;
-    renderedPick.value = null;
-  }
-});
+watch(() => props.open, goBack);
 
 onBeforeUnmount(() => {
   clearTimeout(backTimer);
@@ -290,7 +299,10 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  font-size: var(--rk-fs-md);
+  line-height: 1.5;
   color: var(--rk-text-primary);
+  letter-spacing: normal;
   pointer-events: none;
   visibility: hidden;
   background: var(--rk-bg-page);
@@ -327,9 +339,8 @@ onBeforeUnmount(() => {
   transition: opacity 0.42s ease;
 }
 
-.settings-dialog-mobile-sub {
-  visibility: hidden;
-  transition: transform var(--settings-dialog-mobile-motion), visibility 0s linear 0.42s;
+.settings-sub-enter-from,
+.settings-sub-leave-to {
   transform: translateX(100%);
 }
 
@@ -339,12 +350,6 @@ onBeforeUnmount(() => {
 
 .settings-dialog-mobile.is-sub .settings-dialog-mobile-root::after {
   opacity: 1;
-}
-
-.settings-dialog-mobile.is-sub .settings-dialog-mobile-sub {
-  visibility: visible;
-  transition: transform var(--settings-dialog-mobile-motion);
-  transform: translateX(0);
 }
 
 .settings-dialog-mobile-nav {
@@ -380,13 +385,13 @@ onBeforeUnmount(() => {
 }
 
 .settings-dialog-mobile-back-icon {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
 
 .settings-dialog-mobile-title {
   margin: 0;
   overflow: hidden;
-  font-size: 17px;
+  font-size: var(--rk-fs-xl);
   font-weight: 600;
   color: var(--rk-text-primary);
   text-overflow: ellipsis;
@@ -409,7 +414,7 @@ onBeforeUnmount(() => {
 .settings-dialog-mobile-group {
   padding: 0 16px;
   margin: 4px 0 8px;
-  font-size: 13px;
+  font-size: var(--rk-fs-sm);
   font-weight: 500;
   line-height: 1.4;
   color: var(--rk-text-tertiary);
@@ -438,7 +443,7 @@ onBeforeUnmount(() => {
   right: 0;
   left: 16px;
   content: '';
-  border-top: 0.5px solid var(--rk-border);
+  border-top: 0.5px solid color-mix(in srgb, var(--rk-text-primary) 8%, transparent);
 }
 
 .settings-dialog-mobile-row.is-pickable {
@@ -448,7 +453,7 @@ onBeforeUnmount(() => {
 }
 
 .settings-dialog-mobile-row.is-pickable:active {
-  background: var(--rk-bg-hover);
+  background: color-mix(in srgb, var(--rk-text-primary) 12%, transparent);
 }
 
 .settings-dialog-mobile-text {
@@ -464,13 +469,13 @@ onBeforeUnmount(() => {
 }
 
 .settings-dialog-mobile-label {
-  font-size: 16px;
+  font-size: var(--rk-fs-lg);
   line-height: 1.4;
   color: var(--rk-text-primary);
 }
 
 .settings-dialog-mobile-desc {
-  font-size: 13px;
+  font-size: var(--rk-fs-sm);
   line-height: 1.4;
   color: var(--rk-text-tertiary);
 }
@@ -479,7 +484,7 @@ onBeforeUnmount(() => {
   max-width: 50%;
   margin-left: auto;
   overflow: hidden;
-  font-size: 16px;
+  font-size: var(--rk-fs-lg);
   color: var(--rk-text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -488,7 +493,6 @@ onBeforeUnmount(() => {
 .settings-dialog-mobile-arrow {
   flex-shrink: 0;
   color: var(--rk-text-tertiary);
-  transform: rotate(-90deg);
 }
 
 .settings-dialog-mobile-check {
@@ -498,23 +502,28 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settings-dialog-mobile,
-  .settings-dialog-mobile-sub {
+  .settings-dialog-mobile {
     opacity: 0;
     transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+  }
+
+  .settings-dialog-mobile-sub {
+    transition: opacity 0.2s ease;
+  }
+
+  .settings-sub-enter-from,
+  .settings-sub-leave-to {
+    opacity: 0;
   }
 
   .settings-dialog-mobile,
   .settings-dialog-mobile.is-open,
   .settings-dialog-mobile-page,
-  .settings-dialog-mobile.is-sub .settings-dialog-mobile-root,
-  .settings-dialog-mobile-sub,
-  .settings-dialog-mobile.is-sub .settings-dialog-mobile-sub {
+  .settings-dialog-mobile.is-sub .settings-dialog-mobile-root {
     transform: none;
   }
 
-  .settings-dialog-mobile.is-open,
-  .settings-dialog-mobile.is-sub .settings-dialog-mobile-sub {
+  .settings-dialog-mobile.is-open {
     opacity: 1;
     transition: opacity 0.2s ease, visibility 0s;
   }

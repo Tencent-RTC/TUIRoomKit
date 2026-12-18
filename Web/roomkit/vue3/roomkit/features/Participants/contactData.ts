@@ -1,9 +1,32 @@
 import { computed, onScopeDispose, ref, toValue, watch } from 'vue';
-import type { MaybeRefOrGetter } from 'vue';
+import type { MaybeRefOrGetter, Ref } from 'vue';
 import { useContactListState, useContactStore } from 'tuikit-atomicx-vue3/chat';
 import { useLoginState } from 'tuikit-atomicx-vue3/room';
-import { loadContactList, t } from '../../base';
-import type { RoomKitContact } from '../../base';
+import { t } from '../../base';
+
+type Contact = { userId: string; userName?: string; avatarUrl?: string };
+type ContactProvider = () => Contact[] | Promise<Contact[]>;
+export type ContactLoader = () => Promise<Contact[] | undefined>;
+
+export function useContactLoader(contactList: Ref<ContactProvider | undefined>): ContactLoader {
+  return async () => {
+    const provider = contactList.value;
+    if (!provider) {
+      return undefined;
+    }
+    try {
+      const list = await provider();
+      if (!Array.isArray(list)) {
+        console.error('[RoomKit.contactList] The contactList function must return an array of contacts.');
+        return [];
+      }
+      return list.filter(item => typeof item?.userId === 'string' && item.userId.trim() !== '');
+    } catch (error) {
+      console.error('[RoomKit.contactList] The contactList function failed.', error);
+      return [];
+    }
+  };
+}
 
 export interface PickerContact {
   userId: string;
@@ -45,6 +68,25 @@ export function isValidUserId(userId: string): boolean {
 }
 
 export type UserIdLookupStatus = 'idle' | 'invalid' | 'checking' | 'found' | 'missing';
+
+export interface PickerEmptyState {
+  kind: 'search' | 'contacts';
+  title: string;
+}
+
+/** The empty row for a list without matches; a malformed userId explains itself instead. */
+export function listEmptyState(
+  lookupStatus: UserIdLookupStatus,
+  query: string,
+): PickerEmptyState {
+  if (lookupStatus === 'invalid') {
+    return { kind: 'search', title: t('UserPicker.UserIdInvalid') };
+  }
+  if (query.trim()) {
+    return { kind: 'search', title: t('Schedule.AttendeeEmpty') };
+  }
+  return { kind: 'contacts', title: t('Participants.ContactEmpty') };
+}
 
 const USER_ID_LOOKUP_DELAY = 300;
 
@@ -150,12 +192,13 @@ export function toggleSelectedId(
 export function useResolvedContacts(
   occupiedIds: MaybeRefOrGetter<Iterable<string>> = [],
   excludeIds: MaybeRefOrGetter<Iterable<string>> = [],
+  loadContactList?: ContactLoader,
 ) {
   const { friendList } = useContactListState();
   const { loadFriends, getContactInfo } = useContactStore();
   const resolvedIds = ref<Set<string> | null>(null);
   /** Set when the host supplies `contactList`; those contacts bypass the IM friend list. */
-  const hostContacts = ref<RoomKitContact[] | null>(null);
+  const hostContacts = ref<Contact[] | null>(null);
 
   const contacts = computed<PickerContact[]>(() => {
     if (hostContacts.value) {
@@ -168,7 +211,7 @@ export function useResolvedContacts(
   });
 
   async function refreshContacts() {
-    const provided = await loadContactList();
+    const provided = await loadContactList?.();
     hostContacts.value = provided ?? null;
     if (provided) {
       return;
@@ -197,13 +240,13 @@ export function useResolvedContacts(
 }
 
 /** Search and multi-select over the resolved friends, minus the local user. */
-export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>> = []) {
+export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>> = [], loadContactList?: ContactLoader) {
   const { loginUserInfo } = useLoginState();
   const excludeIds = computed(() => {
     const userId = loginUserInfo.value?.userId;
     return userId ? [userId] : [];
   });
-  const { contacts, refreshContacts } = useResolvedContacts(occupiedIds, excludeIds);
+  const { contacts, refreshContacts } = useResolvedContacts(occupiedIds, excludeIds, loadContactList);
 
   const searchKeyword = ref('');
   const pickedIds = ref(new Set<string>());
@@ -215,9 +258,6 @@ export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>>
     return [...pickedIds.value].map(userId => byId.get(userId)
       ?? { userId, userName: userId, occupied: false, avatarUrl: '' });
   });
-  const emptyText = computed(() => (
-    t(searchKeyword.value.trim() ? 'Participants.ContactNotFound' : 'Participants.ContactEmpty')
-  ));
 
   function isPicked(userId: string): boolean {
     return pickedIds.value.has(userId);
@@ -257,7 +297,6 @@ export function useContactPicker(occupiedIds: MaybeRefOrGetter<Iterable<string>>
     searchKeyword,
     visibleContacts,
     picked,
-    emptyText,
     isPicked,
     toggle,
     addUserId,

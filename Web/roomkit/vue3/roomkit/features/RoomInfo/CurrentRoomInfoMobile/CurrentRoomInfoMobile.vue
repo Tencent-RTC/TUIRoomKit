@@ -74,6 +74,7 @@ import { IconCheck, IconChevron, TUIButton, TUICopyButton, TUIPopup, t } from '.
 import { useMeetingInfo, useRoomElapsed } from '../CurrentRoomInfoPC/useRoomInfo';
 
 const props = defineProps<{
+  shareLink: string;
   roomName?: string;
 }>();
 
@@ -87,7 +88,7 @@ const {
   isCopyFailed,
   copyField,
   copyInvitation,
-} = useMeetingInfo(toRef(props, 'roomName'));
+} = useMeetingInfo(toRef(props, 'shareLink'), toRef(props, 'roomName'));
 const elapsedTime = useRoomElapsed();
 
 watch(roomId, () => {

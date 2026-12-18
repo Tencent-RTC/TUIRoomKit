@@ -28,7 +28,7 @@
 import { computed, inject, watch } from 'vue';
 import { DeviceStatus, useDeviceState } from 'tuikit-atomicx-vue3/room';
 import { IconRestore, OVERLAY_CONTEXT_KEY, TUIToast, useUIConfig, t } from '../../base';
-import { RoomLayoutTemplate } from '../../core/types';
+import { RoomLayoutTemplate } from '../RoomView/layoutRules';
 import ToolbarButtonPC from '../../layouts/ToolbarButtonPC/ToolbarButtonPC.vue';
 import CameraButton from '../Device/CameraButton/index.vue';
 import MicButton from '../Device/MicButton/index.vue';

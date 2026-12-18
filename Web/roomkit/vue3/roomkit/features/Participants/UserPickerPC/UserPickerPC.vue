@@ -28,6 +28,7 @@
 
         <div
           class="user-picker-pc-list"
+          :class="{ 'is-empty': !canAddTypedUserId && !visibleContacts.length }"
           role="listbox"
           aria-multiselectable="true"
           :aria-label="t('UserPicker.Title')"
@@ -65,29 +66,43 @@
           <template v-if="canAddTypedUserId">
             <div v-if="visibleContacts.length" class="user-picker-pc-uid-sep" />
             <p v-else class="user-picker-pc-uid-hint">
-              {{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}
+              <IconInfo :size="12" />
+              <span>{{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}</span>
             </p>
             <div
               class="user-picker-pc-row user-picker-pc-uid-action"
+              :class="{ 'is-disabled': isTypedUserIdJoined }"
               role="button"
-              tabindex="0"
+              :aria-disabled="isTypedUserIdJoined"
+              :tabindex="isTypedUserIdJoined ? -1 : 0"
               @click="addTypedUserId"
               @keydown.enter.prevent="addTypedUserId"
             >
               <span class="user-picker-pc-uid-icon"><IconUserPlus :size="18" /></span>
               <div class="user-picker-pc-meta">
                 <div class="user-picker-pc-name">
-                  {{ t('UserPicker.UserIdAddTitle') }}<code class="user-picker-pc-uid-code">{{ typedUserId }}</code>
+                  {{ t('UserPicker.UserIdAddTitle') }}<span class="user-picker-pc-uid-code">{{ typedUserId }}</span>
                 </div>
                 <div class="user-picker-pc-sub">
-                  {{ t('UserPicker.UserIdAddDesc') }}
+                  {{ t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoomDesc' : 'UserPicker.UserIdAddDesc') }}
                 </div>
               </div>
-              <span class="user-picker-pc-uid-btn">{{ t('UserPicker.UserIdAdd') }}</span>
+              <span class="user-picker-pc-uid-btn" :class="{ 'is-joined': isTypedUserIdJoined }">
+                <IconPlus v-if="!isTypedUserIdJoined" :size="10" />
+                {{ t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoom' : 'UserPicker.UserIdAdd') }}
+              </span>
             </div>
           </template>
           <div v-else-if="visibleContacts.length === 0" class="user-picker-pc-empty">
-            {{ emptyText }}
+            <!-- A lookup still running keeps its own line; it is not an empty result yet. -->
+            <p v-if="isUserIdChecking" class="user-picker-pc-empty-text">
+              {{ t('Schedule.AttendeeSearch') }}
+            </p>
+            <TUIEmptyState
+              v-else
+              :kind="emptyState.kind"
+              :title="emptyState.title"
+            />
           </div>
         </div>
       </div>
@@ -126,7 +141,10 @@
           </div>
         </div>
         <div v-if="!picked.length" class="user-picker-pc-side-empty">
-          {{ t('UserPicker.PickedEmpty') }}
+          <TUIEmptyState
+            kind="picked"
+            :title="t('UserPicker.PickedEmpty')"
+          />
         </div>
       </div>
     </div>
@@ -139,28 +157,35 @@ import {
   TUIAvatar,
   TUIButton,
   TUIDialog,
+  TUIEmptyState,
   TUIInput,
   TUIToast,
   IconCheck,
   IconClose,
+  IconInfo,
+  IconPlus,
   IconSearch,
   IconUserPlus,
   t,
 } from '../../../base';
-import { useContactPicker, useUserIdLookup } from '../contactData';
-import type { PickedContact, PickerContact } from '../contactData';
+import { listEmptyState, useContactPicker, useUserIdLookup } from '../contactData';
+import type { ContactLoader, PickedContact, PickerContact } from '../contactData';
 
 const props = withDefaults(defineProps<{
+  loadContactList?: ContactLoader;
   open: boolean;
   /** `meeting` invites into the room; `schedule` collects attendees and may confirm an empty pick. */
   mode?: 'meeting' | 'schedule';
   occupiedIds?: string[];
+  /** Accounts already in the room; typing one shows it as joined instead of addable. */
+  joinedIds?: string[];
   selectedIds?: string[];
   /** Lets the search add a real account that is not in the contacts, by its userId. */
   canAddByUserId?: boolean;
 }>(), {
   mode: 'meeting',
   occupiedIds: () => [],
+  joinedIds: () => [],
   selectedIds: () => [],
   canAddByUserId: false,
 });
@@ -177,14 +202,13 @@ const {
   searchKeyword,
   visibleContacts,
   picked,
-  emptyText: contactEmptyText,
   isPicked,
   toggle,
   addUserId,
   reset,
   clear,
   pickedContacts,
-} = useContactPicker(() => props.occupiedIds);
+} = useContactPicker(() => props.occupiedIds, props.loadContactList);
 
 const typedUserId = computed(() => searchKeyword.value.trim());
 const isTypedUserIdTaken = computed(() => isPicked(typedUserId.value)
@@ -192,17 +216,10 @@ const isTypedUserIdTaken = computed(() => isPicked(typedUserId.value)
 const userIdLookupStatus = useUserIdLookup(() => (
   props.canAddByUserId && !isTypedUserIdTaken.value ? typedUserId.value : ''
 ));
+const isTypedUserIdJoined = computed(() => props.joinedIds.includes(typedUserId.value));
 const canAddTypedUserId = computed(() => userIdLookupStatus.value === 'found');
-/* A missing userId falls through to the plain "not found" text. */
-const emptyText = computed(() => {
-  if (userIdLookupStatus.value === 'invalid') {
-    return t('UserPicker.UserIdInvalid');
-  }
-  if (userIdLookupStatus.value === 'checking') {
-    return t('Schedule.AttendeeSearch');
-  }
-  return contactEmptyText.value;
-});
+const isUserIdChecking = computed(() => userIdLookupStatus.value === 'checking');
+const emptyState = computed(() => listEmptyState(userIdLookupStatus.value, searchKeyword.value));
 
 const isMeeting = computed(() => props.mode === 'meeting');
 const confirmText = computed(() => {
@@ -238,7 +255,7 @@ function pick(contact: PickerContact) {
 }
 
 function addTypedUserId() {
-  if (!canAddTypedUserId.value) {
+  if (!canAddTypedUserId.value || isTypedUserIdJoined.value) {
     return;
   }
   const userId = typedUserId.value;

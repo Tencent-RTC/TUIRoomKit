@@ -6,6 +6,15 @@
 import { DeviceStatus, RoomParticipantRole } from 'tuikit-atomicx-vue3/room';
 import type { RoomParticipant } from 'tuikit-atomicx-vue3/room';
 
+/** RoomView templates owned by RoomKit-next (not AtomicX). */
+export enum RoomLayoutTemplate {
+  GridLayout = 'gridLayout',
+  CinemaLayout = 'cinemaLayout',
+  SidebarLayout = 'sidebarLayout',
+  /** One stream: share, then speaker, then self. Not offered by LayoutButton. */
+  SingleLayout = 'singleLayout',
+}
+
 /**
  * Display order of camera tiles. Earlier rules rank first; a participant matching a rule
  * goes before one that does not, and ties fall through to the next rule.

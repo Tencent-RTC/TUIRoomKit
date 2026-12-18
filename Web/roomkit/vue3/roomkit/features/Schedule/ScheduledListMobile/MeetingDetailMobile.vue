@@ -130,7 +130,7 @@
           </template>
         </TUIInput>
       </div>
-      <div class="meeting-detail-body">
+      <div class="meeting-detail-body" :class="{ 'is-empty': !filteredAttendees.length }">
         <ul v-if="filteredAttendees.length" class="meeting-detail-card">
           <li
             v-for="member in filteredAttendees"
@@ -142,9 +142,7 @@
             <span v-if="member.isHost" class="meeting-detail-tag">{{ t('RoomInfo.Host') }}</span>
           </li>
         </ul>
-        <div v-else class="meeting-detail-empty">
-          {{ t('Participants.SearchEmpty') }}
-        </div>
+        <TUIEmptyState v-else :title="t('Participants.SearchEmpty')" />
       </div>
     </section>
     <ScheduleCancelDialog
@@ -166,6 +164,7 @@ import {
   TUIButton,
   TUIDropdown,
   TUIDropdownItem,
+  TUIEmptyState,
   TUIInput,
   t,
 } from '../../../base';

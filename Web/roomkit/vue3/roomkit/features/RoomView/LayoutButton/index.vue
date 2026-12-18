@@ -33,7 +33,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { IconLayout, TUIDropdown, TUIDropdownItem, t } from '../../../base';
-import { RoomLayoutTemplate } from '../../../core/types';
+import { RoomLayoutTemplate } from '../layoutRules';
 import TopbarButton from '../../../layouts/TopbarButton.vue';
 
 defineProps<{

@@ -21,7 +21,7 @@
     </div>
 
     <template #content>
-      <EduRoomInfoCard />
+      <EduRoomInfoCard :share-link="shareLink" />
     </template>
   </TUIPopover>
 </template>
@@ -43,6 +43,8 @@ import EduRoomInfoCard from './EduRoomInfoCard.vue';
  * room id / room link) with hover copy buttons, per the design. The meeting
  * variant stays `CurrentRoomInfoPC`.
  */
+defineProps<{ shareLink: string }>();
+
 const isOpen = ref(false);
 const { roomId, displayRoomName } = useRoomIdentity();
 

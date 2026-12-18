@@ -9,7 +9,8 @@ import { onMounted, onUnmounted } from 'vue';
 import { TUIMessageBox, t } from '@tencentcloud/roomkit-web-vue3';
 import { LoginEvent, useLoginState } from 'tuikit-atomicx-vue3/room';
 import { useRoute, useRouter } from 'vue-router';
-import { suppressAutoLogin } from './features/Login/hooks/useLoginSession';
+import { endSession } from './features/Login';
+import type { SessionEndReason } from './features/Login';
 
 const EXIT_OVERLAY_TARGET = 'body';
 
@@ -17,9 +18,8 @@ const { subscribeEvent, unsubscribeEvent } = useLoginState();
 const router = useRouter();
 const route = useRoute();
 
-function goToLogin() {
-  sessionStorage.removeItem('tuiRoom-userInfo');
-  suppressAutoLogin();
+function goToLogin(reason: SessionEndReason) {
+  endSession(reason);
   if (route.path !== '/login') {
     router.replace({ path: '/login' });
   }
@@ -31,7 +31,7 @@ function onLoginExpired() {
     message: t('Login.ExpiredDescription'),
     appendTo: EXIT_OVERLAY_TARGET,
   });
-  goToLogin();
+  goToLogin('expired');
 }
 
 function onKickedOffline() {
@@ -40,7 +40,7 @@ function onKickedOffline() {
     message: t('Login.KickedOfflineDescription'),
     appendTo: EXIT_OVERLAY_TARGET,
   });
-  goToLogin();
+  goToLogin('kicked');
 }
 
 function bindEvent() {

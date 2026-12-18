@@ -27,7 +27,7 @@ import GridLayout from './GridLayout.vue';
 import SingleLayout from './SingleLayout.vue';
 import SpeakerLayout from './SpeakerLayout.vue';
 import ParticipantViewOverlay from '../ParticipantViewOverlayPC/ParticipantViewOverlayPC.vue';
-import { RoomLayoutTemplate } from '../../../core/types';
+import { RoomLayoutTemplate } from '../layoutRules';
 import type { StreamInfo } from '../useParticipantStreams';
 
 const props = defineProps<{

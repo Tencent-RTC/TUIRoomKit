@@ -1,15 +1,15 @@
 <template>
   <div class="transcript-list" :class="{ 'transcript-list-mobile': mobile }">
-    <div v-if="isSearchEmpty" class="transcript-empty is-middle">
-      {{ t('AITools.SearchNoResult', { keyword: keywordLabel }) }}
-    </div>
-    <div v-else-if="isIdleEmpty" class="transcript-empty is-middle">
-      <IconTranscriptEmpty
-        class="transcript-empty-icon"
-        :size="26"
-      />
-      <div>{{ t('AITools.TranscriptEmpty') }}</div>
-    </div>
+    <TUIEmptyState
+      v-if="isSearchEmpty"
+      kind="search"
+      :title="t('AITools.SearchNoResult', { keyword: keywordLabel })"
+    />
+    <TUIEmptyState
+      v-else-if="isIdleEmpty"
+      kind="transcript"
+      :title="t('AITools.TranscriptEmpty')"
+    />
     <div v-else class="transcript-scroll">
       <TUIList
         class="transcript-log"
@@ -63,7 +63,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useAITranscriberState } from 'tuikit-atomicx-vue3/room';
-import { IconTranscriptEmpty, TUIAvatar, TUIList, TUIListItem, t } from '../../../base';
+import { TUIAvatar, TUIEmptyState, TUIList, TUIListItem, t } from '../../../base';
 import { formatTimestampToTime } from '../../../utils/formatTimestamp';
 import {
   getDisplayAvatar,
@@ -195,32 +195,6 @@ defineExpose({ getLogSnapshot });
   align-items: flex-start;
   height: auto;
   padding: 10px 0 0;
-}
-
-.transcript-empty {
-  padding: 40px 12px;
-  font-size: var(--rk-fs-sm);
-  line-height: 1.7;
-  color: var(--rk-text-tertiary);
-  text-align: center;
-}
-
-.transcript-empty.is-middle {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-  padding: 12px;
-}
-
-.transcript-empty-icon {
-  display: block;
-  width: 26px;
-  height: 26px;
-  margin: 0 auto 10px;
-  opacity: 0.5;
 }
 
 .transcript-entry {

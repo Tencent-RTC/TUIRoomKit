@@ -6,6 +6,7 @@ export const DEFAULT_DURATION = 60;
 export type ScheduleFailure =
   | 'in-flight'
   | 'id-exhausted'
+  | 'id-occupied'
   | 'not-signed-in'
   | 'invalid-input'
   | 'failed';

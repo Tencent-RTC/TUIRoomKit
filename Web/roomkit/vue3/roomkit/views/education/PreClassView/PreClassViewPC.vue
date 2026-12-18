@@ -132,6 +132,7 @@
                   @join="enterClass"
                   @open="openDetail"
                   @more="onMore"
+                  @invite="emit('invite')"
                 >
                   <template #empty>
                     <div class="preclass-day-empty">
@@ -153,6 +154,7 @@
 
               <div v-if="pane === 'book'" class="preclass-pane">
                 <BookForm
+                  :load-contact-list="loadContactList"
                   :key="formKey"
                   :course="editingCourse"
                   :attendees="editingCourse ? attendeesOf(editingCourse.roomId) : undefined"
@@ -219,6 +221,7 @@
         :link="detailCourse ? shareLinkOf(detailCourse.roomId) : ''"
         :attendees="detailCourse ? attendeesOf(detailCourse.roomId) ?? [] : []"
         @join="enterClass"
+        @invite="emit('invite')"
       />
       <CourseCancelDialog v-model:open="cancelOpen" :busy="cancelling" @confirm="confirmCancel" />
     </div>
@@ -248,7 +251,9 @@ import BookForm from '../../../features/Schedule/ClassBookFormPC/ClassBookFormPC
 import CourseList from '../../../features/Schedule/ClassBoardPC/CourseList.vue';
 import CourseCancelDialog from '../../../features/Schedule/ClassCancelDialog/ClassCancelDialog.vue';
 import CourseDetailDialog from '../../../features/Schedule/ClassDetailDialog/ClassDetailDialog.vue';
-import { shareLinkOf, useClassSchedule } from '../../../features/Schedule/useClassSchedule';
+import { useRoomKitState } from '../../../core';
+import { useContactLoader, useShareLink } from '../../../features';
+import { useClassSchedule } from '../../../features/Schedule/useClassSchedule';
 import { addDays, dayStart, formatClock, sameDay, toDateKey } from '../../../features/Schedule/classScheduleTime';
 import type { BookInput, CourseMoreCommand } from '../../../features/Schedule/useClassSchedule';
 import type { ClassCourse, ClassRole } from '../../../features/Schedule/classTypes';
@@ -290,6 +295,10 @@ const emit = defineEmits<{
   logout: [];
   roleChange: [role: ClassRole];
   resumeDismiss: [];
+  /** A new class was booked; hosts track the booking step through it. */
+  booked: [];
+  /** An invite text or class link reached the clipboard. */
+  invite: [];
 }>();
 
 const { loginUserInfo } = useLoginState();
@@ -302,6 +311,9 @@ const roleOptions = computed(() => [
   { value: 'student', label: t('Preclass.RoleStudent') },
 ]);
 
+const { shareLink, contactList } = useRoomKitState();
+const shareLinkOf = useShareLink(shareLink);
+const loadContactList = useContactLoader(contactList);
 const { now, courses, isLoaded, fetchAttendees, book, update, cancel } = useClassSchedule();
 
 const today = computed(() => dayStart(new Date(now.value)));
@@ -463,6 +475,9 @@ async function submitBook(input: BookInput) {
       return;
     }
     TUIToast.success(t(editing ? 'Preclass.Updated' : 'Preclass.BookedToast'));
+    if (!editing) {
+      emit('booked');
+    }
     attendeeCache.value = { ...attendeeCache.value, [outcome.roomId]: input.attendees };
     showListPane();
     selectDay(new Date(input.start * 1000));
