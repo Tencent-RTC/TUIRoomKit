@@ -36,9 +36,12 @@
           class="rk-float sch-attendee-menu"
           :style="{ left: `${x}px`, top: `${y}px`, zIndex, width: `${menuWidth}px` }"
         >
-          <div v-if="!attendeeHits.length && !canAddTypedUserId" class="sch-attendee-empty">
-            {{ attendeeEmptyText }}
-          </div>
+          <template v-if="!attendeeHits.length && !canAddTypedUserId">
+            <div v-if="isUserIdChecking" class="sch-attendee-empty">
+              {{ attendeeEmptyText }}
+            </div>
+            <TUIEmptyState v-else compact :title="attendeeEmptyText" />
+          </template>
           <template v-else>
             <div
               v-for="hit in attendeeHits"
@@ -57,7 +60,8 @@
             <template v-if="canAddTypedUserId">
               <div v-if="attendeeHits.length" class="sch-attendee-uid-sep" />
               <p v-else class="sch-attendee-uid-hint">
-                {{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}
+                <IconInfo :size="12" />
+                <span>{{ t('UserPicker.UserIdNotInContacts', { id: typedUserId }) }}</span>
               </p>
               <div
                 class="sch-attendee-hit sch-attendee-uid-action"
@@ -73,7 +77,7 @@
                   </span>
                   <span class="sch-attendee-uid-desc">{{ t('UserPicker.UserIdAddDesc') }}</span>
                 </span>
-                <span class="sch-attendee-uid-btn">{{ t('UserPicker.UserIdAdd') }}</span>
+                <span class="sch-attendee-uid-btn"><IconPlus :size="10" />{{ t('UserPicker.UserIdAdd') }}</span>
               </div>
             </template>
           </template>
@@ -108,6 +112,7 @@
   </div>
   <UserPicker
     v-model:open="isContactsOpen"
+    :load-contact-list="loadContactList"
     mode="schedule"
     can-add-by-user-id
     :selected-ids="modelValue"
@@ -116,10 +121,15 @@
 </template>
 <script setup lang="ts">
 import { getCurrentInstance, ref, watch } from 'vue';
-import { IconClose, IconUserPlus, TUIAvatar, TUIButton, TUIInput, t, useFloating, useOverlay } from '../../../base';
+import {
+  IconClose, IconInfo, IconPlus, IconUserPlus, TUIAvatar, TUIButton, TUIEmptyState, TUIInput, t, useFloating, useOverlay,
+} from '../../../base';
 import UserPicker from '../../Participants/UserPickerPC/UserPickerPC.vue';
+import type { ContactLoader } from '../../Participants/contactData';
 import { useScheduleAttendees } from '../useScheduleAttendees';
+
 const props = withDefaults(defineProps<{
+  loadContactList?: ContactLoader;
   modelValue: string[];
   knownNames?: Record<string, string>;
 }>(), {
@@ -131,7 +141,7 @@ const emit = defineEmits<{
 const attendeeId = `meeting-participant-${getCurrentInstance()?.uid}`;
 const {
   searchKeyword, isAttendeeMenuOpen, attendeeHits, isContactsOpen, scheduleAttendees,
-  typedUserId, canAddTypedUserId, attendeeEmptyText, addTypedUserId,
+  typedUserId, canAddTypedUserId, isUserIdChecking, attendeeEmptyText, addTypedUserId,
   searchAttendees, openContacts, applyContacts, pickAttendee, removeAttendee, addAttendee, flushInput,
 } = useScheduleAttendees(props, emit);
 const fieldRef = ref<HTMLElement | null>(null);

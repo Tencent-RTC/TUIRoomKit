@@ -2,19 +2,19 @@
   <RoomKitProvider ref="hostRef" class="education-root" scene="education">
     <ElectronScreenSourcePicker v-model:open="pickerOpen" @confirm="confirmScreenShare" />
     <div class="education-view">
-      <template v-if="phase === 'idle'">
+      <template v-if="!isEnteringRoom">
         <header class="education-topbar">
           <div class="education-topbar-left">
-            <CurrentEduRoomInfoPC />
+            <CurrentEduRoomInfoPC :share-link="shareLink" />
             <LocalNetworkInfoPC />
           </div>
 
           <div class="education-topbar-right">
             <div class="education-topbar-group">
-              <MicButton v-if="uiConfig.widgetVisible.MicWidget !== false" :icon-size="16" caret-direction="down" />
-              <CameraButton v-if="uiConfig.widgetVisible.CameraWidget !== false" caret-direction="down" @open-setting="openSettings" />
+              <MicButton v-if="widgetVisible.MicWidget !== false" :icon-size="16" caret-direction="down" />
+              <CameraButton v-if="widgetVisible.CameraWidget !== false" caret-direction="down" @open-setting="openSettings" />
               <ToolbarButtonPC
-                v-if="isTeacher && uiConfig.widgetVisible.ScreenShareWidget !== false"
+                v-if="isTeacher && widgetVisible.ScreenShareWidget !== false"
                 :label="shareButton.label"
                 :icon="IconShare"
                 :active="shareButton.active"
@@ -33,12 +33,12 @@
             <span class="education-topbar-divider" />
             <div class="education-topbar-group">
               <ParticipantButtonPC
-                v-if="uiConfig.widgetVisible.MemberWidget !== false"
+                v-if="widgetVisible.MemberWidget !== false"
                 :label="t('Education.Roster.Title')"
                 :active="rosterOpen"
                 @click="rosterOpen = !rosterOpen"
               />
-              <SettingButtonPC v-if="uiConfig.widgetVisible.SettingsWidget !== false" :active="settingsOpen" @click="openSettings()" />
+              <SettingButtonPC v-if="widgetVisible.SettingsWidget !== false" :active="settingsOpen" @click="openSettings()" />
             </div>
             <span class="education-topbar-divider" />
             <div class="education-topbar-group">
@@ -49,7 +49,7 @@
               />
               <!-- Offset 8 drops the card onto the topbar's bottom edge (28px trigger in a 44px bar). -->
               <TUIPopover
-                v-if="uiConfig.widgetVisible.LeaveRoomWidget !== false"
+                v-if="widgetVisible.LeaveRoomWidget !== false"
                 :open="leaveMenuOpen"
                 placement="bottom-end"
                 :offset="8"
@@ -147,7 +147,7 @@
                   <IconShare :size="14" />
                   <span class="education-board-live-text">{{ t('RoomView.SharingScreen') }}</span>
                 </span>
-                <div v-if="isTeacher && isShareInMain && uiConfig.widgetVisible.AnnotationWidget !== false" class="education-board-actions">
+                <div v-if="isTeacher && isShareInMain && widgetVisible.AnnotationWidget !== false" class="education-board-actions">
                   <AnnotationButton
                     :participant="participantWithScreen"
                     :stream-type="VideoStreamType.Screen"
@@ -216,7 +216,7 @@
             </RoomParticipantView>
           </section>
 
-          <section v-if="!isSmall && uiConfig.widgetVisible.RoomChatWidget !== false" class="education-chat">
+          <section v-if="!isSmall && widgetVisible.RoomChatWidget !== false" class="education-chat">
             <RoomChat
               class="education-chat-body"
               is-hide-operator
@@ -245,7 +245,7 @@
         <!-- small: the class chat floats. The bar carries the title and mute-all;
              the notice card stays inside the chat panel. -->
         <button
-          v-if="isSmall && uiConfig.widgetVisible.RoomChatWidget !== false"
+          v-if="isSmall && widgetVisible.RoomChatWidget !== false"
           class="education-float-chat-fab"
           :class="{ 'is-open': chatOpen }"
           type="button"
@@ -257,7 +257,7 @@
           <em v-if="chatUnreadLabel" class="education-float-chat-badge">{{ chatUnreadLabel }}</em>
         </button>
         <TUIDragContainer
-          v-if="isSmall && uiConfig.widgetVisible.RoomChatWidget !== false"
+          v-if="isSmall && widgetVisible.RoomChatWidget !== false"
           v-show="chatOpen"
           v-model:position="chatPosition"
           v-model:width="chatWidth"
@@ -315,7 +315,7 @@
         <SettingsDialogPC
           :open="settingsOpen"
           :active-tab="settingsTab"
-          :hidden-items="isTeacher ? ['theme'] : ['theme', 'share']"
+          :hidden-items="isTeacher ? ['theme', 'qualityMonitor'] : ['theme', 'share', 'qualityMonitor']"
           @select="settingsTab = $event"
           @close="settingsOpen = false"
         />
@@ -331,11 +331,11 @@
         <Trophy />
       </template>
 
-      <div v-if="loadingKey" class="education-join-loading">
-        <TUILoading variant="card" size="lg" :tip="t(loadingKey)" />
+      <div v-if="loadingText" class="education-join-loading">
+        <TUILoading variant="card" size="lg" :tip="loadingText" />
       </div>
       <TUIDialog
-        :open="phase === 'password'"
+        :open="isPasswordRequired"
         :title="t('RoomEntry.PasswordTitle')"
         width="420px"
         :confirm-text="t('RoomEntry.Join')"
@@ -343,21 +343,20 @@
         :closable="false"
         :close-on-overlay="false"
         @confirm="submitPassword"
-        @close="roomEntry.cancelPassword()"
+        @close="cancelPassword"
       >
         <TUIInput
-          :model-value="password"
+          v-model="password"
           type="password"
           show-password
           :maxlength="6"
           text-align="center"
           auto-focus
-          :status="passwordErrorKey ? 'error' : 'default'"
-          @update:model-value="onPasswordInput"
+          :status="passwordError ? 'error' : 'default'"
           @enter="submitPassword"
         />
-        <p v-if="passwordErrorKey" class="education-join-error">
-          {{ t(passwordErrorKey) }}
+        <p v-if="passwordError" class="education-join-error">
+          {{ passwordError }}
         </p>
       </TUIDialog>
     </div>
@@ -388,13 +387,11 @@ import {
   TUIToast,
   TUITooltip,
   useFullscreen,
-  useUIConfig,
   t,
 } from '../../base';
 import type { DragContainerEdge, DragContainerPosition } from '../../base';
-import { roomEntry } from '../../core/session';
-import type { RoomEntryPhase } from '../../core/session';
-import type { CoursewareItem } from '../../core/types';
+import { useRoomKitState } from '../../core';
+import { useRoomEntry } from '../hooks/useRoomEntry';
 import {
   AnnotationButton,
   CameraButton,
@@ -408,6 +405,7 @@ import {
   SettingButtonPC,
   SettingsDialogPC,
   Trophy,
+  useShareLink,
   WhiteboardView,
 } from '../../features';
 import type { SettingsTab } from '../../features';
@@ -431,12 +429,17 @@ const emit = defineEmits<{
   leave: [];
 }>();
 
-const props = defineProps<{
-  coursewareList?: CoursewareItem[];
-}>();
-
-const { phase } = roomEntry;
-const { uiConfig } = useUIConfig();
+const {
+  isEnteringRoom,
+  loadingText,
+  isPasswordRequired,
+  password,
+  passwordError,
+  submitPassword,
+  cancelPassword,
+} = useRoomEntry('education');
+const { widgetVisible, shareLink: configuredLink, coursewareList } = useRoomKitState();
+const shareLinkOf = useShareLink(configuredLink);
 const hostRef = ref<ComponentPublicInstance | null>(null);
 const rootRef = computed<HTMLElement | null>(() => (hostRef.value?.$el as HTMLElement | null) ?? null);
 
@@ -446,38 +449,6 @@ const { participantWithScreen } = useRoomParticipantState();
 // Mounted before the join runs, so tips catch events a late joiner receives.
 useClassroomNotices(classroom, { onLeave: () => emit('leave') });
 useAutoPlayDialog();
-
-const LOADING_KEYS: Partial<Record<RoomEntryPhase, string>> = {
-  login: 'RoomEntry.LoggingIn',
-  profile: 'Education.Entry.Preparing',
-  joining: 'Education.Entry.Joining',
-};
-const loadingKey = computed(() => LOADING_KEYS[phase.value]);
-
-const password = ref('');
-const passwordErrorKey = ref('');
-
-// A wrong password sends the entry back to this phase with an `incorrect` challenge.
-watch(phase, (value) => {
-  if (value !== 'password') {
-    return;
-  }
-  password.value = '';
-  passwordErrorKey.value = roomEntry.isPasswordIncorrect.value ? 'RoomEntry.WrongPassword' : '';
-});
-
-function onPasswordInput(value: string | number | null) {
-  password.value = String(value ?? '').replace(/\D/g, '').slice(0, 6);
-  passwordErrorKey.value = '';
-}
-
-function submitPassword() {
-  if (!/^\d{6}$/.test(password.value)) {
-    passwordErrorKey.value = 'RoomEntry.InvalidPassword';
-    return;
-  }
-  roomEntry.submitPassword(password.value);
-}
 
 const { leaveRoom, endRoom } = useRoomExit();
 const leaveMenuOpen = ref(false);
@@ -524,6 +495,7 @@ async function onToggleSilenceAll() {
   TUIToast.success(t(next ? 'Education.Settings.ChatOffSelf' : 'Education.Settings.ChatOnSelf'));
 }
 const { currentRoom } = useRoomState();
+const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomId));
 const roomId = computed(() => currentRoom.value?.roomId || '');
 const isSmall = computed(() => classMode.value === ClassMode.Small);
 
@@ -534,7 +506,7 @@ function isTeacherMessage(message: { from?: { userID?: string } }) {
 const chatOpen = ref(false);
 const chatUnread = useChatChannel({
   channel: computed(() => (
-    isSmall.value && roomId.value && uiConfig.widgetVisible.RoomChatWidget !== false
+    isSmall.value && roomId.value && widgetVisible.value.RoomChatWidget !== false
       ? roomId.value
       : ''
   )),
@@ -579,14 +551,13 @@ const {
   shareButton,
   retry: retryBoard,
   toggleScreenShare,
-} = useClassroomBoard(classroom, () => rootRef.value);
+} = useClassroomBoard(classroom, () => rootRef.value, isEnteringRoom);
 const coursewareOpen = ref(false);
-const coursewareFiles = computed(() => props.coursewareList ?? []);
 const {
   rows: coursewareRows,
   open: openCourseware,
   addUploads,
-} = useCoursewareList(() => coursewareFiles.value);
+} = useCoursewareList(coursewareList);
 const { pickerOpen, confirmScreenShare } = useScreenShare();
 const { fullscreen, toggle: toggleFullscreen } = useFullscreen(rootRef);
 

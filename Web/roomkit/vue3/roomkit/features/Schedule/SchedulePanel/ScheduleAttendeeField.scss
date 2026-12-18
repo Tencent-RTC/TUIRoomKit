@@ -6,6 +6,11 @@
   line-height: 40px;
   color: var(--rk-text-primary);
 }
+/* Same 14px single-line scale as the dialog's other fields. */
+.sch-participant-input {
+  font-size: var(--rk-fs-md);
+  font-weight: 400;
+}
 .sch-attendee-field .sch-participant-input:focus-within {
   box-shadow: 0 0 0 1px var(--rk-brand);
 }
@@ -53,11 +58,18 @@
   background: var(--rk-bg-muted);
 }
 .sch-attendee-uid-hint {
-  @include mixins.ellipsis;
-  margin: 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
   padding: 6px 10px 4px;
+  margin: 0;
   font-size: var(--rk-fs-sm);
+  line-height: 18px;
   color: var(--rk-text-tertiary);
+}
+.sch-attendee-uid-hint > span {
+  @include mixins.ellipsis;
+  min-width: 0;
 }
 .sch-attendee-uid-sep {
   height: 1px;
@@ -86,11 +98,9 @@
   gap: 4px;
   min-width: 0;
 }
-.sch-attendee-uid-title,
-.sch-attendee-uid-desc {
-  @include mixins.ellipsis;
-}
 .sch-attendee-uid-title {
+  @include mixins.ellipsis;
+
   font-size: var(--rk-fs-md);
   line-height: 20px;
   color: var(--rk-text-secondary);
@@ -100,6 +110,7 @@
   font-weight: 500;
   color: var(--rk-text-primary);
 }
+/* The hint is a sentence; it wraps instead of losing its end. */
 .sch-attendee-uid-desc {
   font-size: var(--rk-fs-sm);
   line-height: 16px;
@@ -108,9 +119,10 @@
 .sch-attendee-uid-btn {
   display: inline-flex;
   flex: none;
+  gap: 4px;
   align-items: center;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 12px 0 10px;
   font-size: var(--rk-fs-sm);
   font-weight: 500;
   color: var(--rk-on-accent);

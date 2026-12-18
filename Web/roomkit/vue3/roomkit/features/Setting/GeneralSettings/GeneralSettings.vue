@@ -41,8 +41,7 @@ import { computed } from 'vue';
 import { TUIOption, TUISelect, useUIConfig, i18n, t, useI18n } from '../../../base';
 import type { Language } from '../../../base';
 
-/** 'share' hides the whole share tab on the PC settings dialog. */
-export type SettingsItem = 'theme' | 'language' | 'share';
+export type SettingsItem = 'theme' | 'language' | 'share' | 'qualityMonitor';
 
 withDefaults(defineProps<{
   hiddenItems?: SettingsItem[];

@@ -135,15 +135,15 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import {
+  IconCheckSm,
   TUICheckbox,
   TUIDialog,
   TUIButton,
   TUILoading,
   t,
 } from '../../../base';
-import { IconCheckSm } from '../../../base/icons';
-import { getScreenSourceProvider } from '../../../core/screenSourceProvider';
-import type { ScreenPermissionStatus, ScreenSource } from '../../../core/types';
+import { getElectronScreenShareBridge } from '../electronScreenSource';
+import type { ScreenPermissionStatus, ScreenSource } from '../electronScreenSource';
 import { shareSystemAudio } from '../useScreenShare';
 
 const props = defineProps<{
@@ -164,11 +164,6 @@ interface ScreenSourceAppGroup {
   sources: ScreenSource[];
 }
 
-/**
- * View state of the source picker. Sources load each time the picker opens so the
- * list reflects windows born or closed since; a provider is guaranteed because the
- * picker only ever opens after a share control found one registered.
- */
 const sources = shallowRef<ScreenSource[]>([]);
 const isLoading = ref(false);
 const loadFailed = ref(false);
@@ -189,16 +184,16 @@ watch(() => props.open, (isOpen) => {
 
 /** Loads the source list; also the retry button's action. */
 async function load() {
-  const provider = getScreenSourceProvider();
-  if (!provider) {
+  const bridge = getElectronScreenShareBridge();
+  if (!bridge) {
     return;
   }
   isLoading.value = true;
   loadFailed.value = false;
   try {
     const [list, status] = await Promise.all([
-      provider.getSources(),
-      provider.getPermissionStatus?.() ?? Promise.resolve<ScreenPermissionStatus>('granted'),
+      bridge.getSources(),
+      bridge.getPermissionStatus?.() ?? Promise.resolve<ScreenPermissionStatus>('granted'),
     ]);
     sources.value = list;
     permission.value = status;
@@ -214,7 +209,7 @@ async function load() {
 
 async function openPermissionSettings() {
   try {
-    await getScreenSourceProvider()?.openPermissionSettings?.();
+    await getElectronScreenShareBridge()?.openPermissionSettings?.();
   } catch (error) {
     console.warn('[ElectronScreenSourcePicker] Failed to open permission settings:', error);
   }

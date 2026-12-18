@@ -97,7 +97,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, toRef, watch } from 'vue';
 import {
   IconCheck,
   IconChevron,
@@ -111,7 +111,8 @@ import {
 } from '../../../base';
 import { useMeetingInfo, useRoomElapsed } from './useRoomInfo';
 
-defineProps<{
+const props = defineProps<{
+  shareLink: string;
   narrow?: boolean;
 }>();
 
@@ -126,7 +127,7 @@ const {
   isCopyFailed,
   copyField,
   copyInvitation,
-} = useMeetingInfo();
+} = useMeetingInfo(toRef(props, 'shareLink'));
 const elapsedTime = useRoomElapsed();
 
 watch(roomId, () => {

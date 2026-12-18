@@ -1,11 +1,33 @@
 import { computed, onScopeDispose, ref } from 'vue';
 import type { Ref } from 'vue';
 import { useLoginState, useRoomState } from 'tuikit-atomicx-vue3/room';
-import { resolveShareLink, t, useCopyFeedback } from '../../../base';
+import { t, useCopyFeedback } from '../../../base';
 import { formatCopyFields } from '../../../utils/clipboard';
 
 /** The invitation button holds its copied state longer than the field rows. */
 const INVITATION_COPY_RESET_MS = 2000;
+
+export function useShareLink(shareLink: Ref<string | ((roomId: string) => string) | undefined>) {
+  return (roomId?: string): string => {
+    if (!roomId) {
+      return '';
+    }
+    const link = shareLink.value;
+    if (typeof link !== 'function') {
+      return link ?? window.location.href;
+    }
+    try {
+      const url = link(roomId);
+      if (typeof url === 'string') {
+        return url;
+      }
+      console.error('[RoomKit.shareLink] The shareLink function must return a string. Falling back to the page URL.');
+    } catch (error) {
+      console.error('[RoomKit.shareLink] The shareLink function threw. Falling back to the page URL.', error);
+    }
+    return window.location.href;
+  };
+}
 
 /** Room ID with the 3-3-3 digit spacing both info cards print. */
 export function formatRoomId(roomId: string): string {
@@ -31,19 +53,16 @@ function useNow() {
 }
 
 /**
- * Room identity the info surfaces read: id, display name, and share link.
+ * Room identity the info surfaces read: id and display name.
  * `roomName` is the H5 fallback shown before the room record carries one.
  */
 export function useRoomIdentity(roomName?: Ref<string | undefined>) {
   const { currentRoom } = useRoomState();
   const roomId = computed(() => currentRoom.value?.roomId ?? '');
   const displayRoomName = computed(() =>
-    currentRoom.value?.roomName || roomName?.value || '',
+    currentRoom.value?.roomName || roomName?.value || roomId.value,
   );
-  const shareLink = computed(() =>
-    (roomId.value ? resolveShareLink(roomId.value) ?? window.location.href : ''),
-  );
-  return { roomId, displayRoomName, shareLink };
+  return { roomId, displayRoomName };
 }
 
 /** Meeting timer counting from the room's create time. */
@@ -82,10 +101,10 @@ export function useEduClassTimer() {
  * fields (room id / password / link), and the invitation copy.
  * `value` is the PC display form; `raw` is what gets copied.
  */
-export function useMeetingInfo(roomName?: Ref<string | undefined>) {
+export function useMeetingInfo(shareLink: Ref<string>, roomName?: Ref<string | undefined>) {
   const { currentRoom } = useRoomState();
   const { loginUserInfo } = useLoginState();
-  const { roomId, displayRoomName, shareLink } = useRoomIdentity(roomName);
+  const { roomId, displayRoomName } = useRoomIdentity(roomName);
   const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
 
   const owner = computed(() => currentRoom.value?.roomOwner);

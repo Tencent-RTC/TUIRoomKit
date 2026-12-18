@@ -48,7 +48,7 @@
           <TUIButton
             class="preclass-course-op"
             variant="secondary"
-            @click="copy('invite', inviteText(course, link))"
+            @click="copyInvite"
           >
             {{ copied === 'invite' ? t('Preclass.Copied') : t('Preclass.CopyInvite') }}
           </TUIButton>
@@ -87,9 +87,18 @@ const emit = defineEmits<{
   join: [roomId: string];
   open: [course: ClassCourse];
   more: [course: ClassCourse, command: CourseMoreCommand];
+  /** The invite text reached the clipboard; hosts track sharing through it. */
+  invite: [course: ClassCourse];
 }>();
 
 const { copied, copy } = useCopyFeedback();
+
+async function copyInvite() {
+  await copy('invite', inviteText(props.course, props.link));
+  if (copied.value === 'invite') {
+    emit('invite', props.course);
+  }
+}
 
 const live = computed(() => props.course.status === 'live');
 

@@ -2,7 +2,7 @@
   <div class="network-metric-list" :class="{ 'is-large': large }">
     <div
       v-for="metric in metrics"
-      :key="metric.id"
+      :key="metric.direction || metric.label"
       class="network-metric"
       :class="metric.tone ? `is-${metric.tone}` : undefined"
     >
@@ -16,7 +16,7 @@
         />
       </span>
       <span class="network-metric-value">
-        {{ metric.value }}<span class="network-metric-unit">{{ metric.unit }}</span>
+        {{ metric.value ?? '--' }}<span v-if="metric.value != null" class="network-metric-unit">{{ metric.unit }}</span>
       </span>
     </div>
   </div>
@@ -24,15 +24,14 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useDeviceState } from 'tuikit-atomicx-vue3/room';
 import { IconArrowRight, t } from '../../../base';
+import type { useLocalNetworkStatus } from '../useQualityMonitor';
 
-defineProps<{
+const props = defineProps<{
+  network: ReturnType<typeof useLocalNetworkStatus>['value'];
   /** H5 portrait sheet: larger type, the popup owns the side padding. */
   large?: boolean;
 }>();
-
-const { networkInfo } = useDeviceState();
 
 /**
  * Both loss figures share the one label the previous RoomKit used; the arrow tells the
@@ -40,41 +39,14 @@ const { networkInfo } = useDeviceState();
  */
 const metrics = computed(() => [
   {
-    id: 'delay',
     label: 'Network.Latency',
-    value: networkInfo.value?.delay ?? 0,
+    value: props.network.delay,
     unit: 'ms',
     direction: null,
-    tone: metricTone('latency', networkInfo.value?.delay ?? 0),
+    tone: props.network.delayTone,
   },
-  {
-    id: 'up',
-    label: 'Network.PacketLoss',
-    value: networkInfo.value?.upLoss ?? 0,
-    unit: '%',
-    direction: 'up',
-    tone: metricTone('loss', networkInfo.value?.upLoss ?? 0),
-  },
-  {
-    id: 'down',
-    label: 'Network.PacketLoss',
-    value: networkInfo.value?.downLoss ?? 0,
-    unit: '%',
-    direction: 'down',
-    tone: metricTone('loss', networkInfo.value?.downLoss ?? 0),
-  },
+  ...props.network.loss.map(item => ({ ...item, label: 'Network.PacketLoss', unit: '%' })),
 ]);
-
-function metricTone(kind: 'latency' | 'loss', value: number): 'warn' | 'bad' | '' {
-  if (kind === 'latency') {
-    if (value >= 200) return 'bad';
-    if (value >= 100) return 'warn';
-  } else {
-    if (value >= 8) return 'bad';
-    if (value >= 2) return 'warn';
-  }
-  return '';
-}
 </script>
 
 <style scoped lang="scss">

@@ -1,11 +1,11 @@
 import { computed, readonly, ref, watch } from 'vue';
+import type { ComputedRef } from 'vue';
 import { DeviceError, useDeviceState, useLoginState, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
 import { t, useUIConfig } from '../../../base';
-import { roomEntry } from '../../../core/session';
+import { useRoomKitState } from '../../../core';
 import { coursewareBoardConfig, coursewareToolbarApps } from '../../../features/EduTools/CoursewareList/useCoursewareList';
 import { useWhiteboardState } from '../../../features/Whiteboard/WhiteboardState';
 import { useScreenShare } from '../../../features/ScreenShare/useScreenShare';
-import { registerElectronScreenSourceProvider } from '../../../features/ScreenShare/electronScreenSource';
 import { toastRoomError } from '../../../utils/roomError';
 import type { Classroom } from './useClassroom';
 
@@ -19,15 +19,12 @@ function readBoardSurface(root: HTMLElement | null): string | undefined {
  * Teacher: the board opens on entry and comes back whenever a screen share ends. The board
  * and a screen share hold the same share slot, so sharing the screen closes the board first.
  */
-function useTeacherBoard(classroom: Classroom, root: () => HTMLElement | null, builtinToolbar: boolean) {
-  const { phase } = roomEntry;
+function useTeacherBoard(classroom: Classroom, root: () => HTMLElement | null, isEnteringRoom: ComputedRef<boolean>, builtinToolbar: boolean) {
   const { currentRoom } = useRoomState();
   const { isSessionActive, startWhiteboard } = useWhiteboardState();
   const { uiConfig } = useUIConfig();
-  const { holder, isBusy, startScreenShare, stopScreenShare } = useScreenShare();
-  // Electron routing point of this scene's own share control; the bridge provider, if the
-  // host installed one, takes over the share start with its source picker.
-  registerElectronScreenSourceProvider();
+  const { runInterceptors } = useRoomKitState();
+  const { holder, isBusy, startScreenShare, stopScreenShare } = useScreenShare(() => runInterceptors('startScreenShare'));
   const { screenLastError } = useDeviceState();
 
   const failed = ref(false);
@@ -50,7 +47,7 @@ function useTeacherBoard(classroom: Classroom, root: () => HTMLElement | null, b
     }
   }
 
-  watch(() => phase.value === 'idle'
+  watch(() => !isEnteringRoom.value
     && !!currentRoom.value?.roomId
     && classroom.isTeacher.value
     && holder.value === 'none'
@@ -160,6 +157,7 @@ function useStudentAnnotation(classroom: Classroom, builtinToolbar: boolean) {
 export function useClassroomBoard(
   classroom: Classroom,
   root: () => HTMLElement | null,
+  isEnteringRoom: ComputedRef<boolean>,
   /** False when a custom toolbar replaces the SDK's built-in one, e.g. the H5 classroom dock. */
   builtinToolbar = true,
 ) {
@@ -171,5 +169,5 @@ export function useClassroomBoard(
   }, { immediate: true });
 
   useStudentAnnotation(classroom, builtinToolbar);
-  return useTeacherBoard(classroom, root, builtinToolbar);
+  return useTeacherBoard(classroom, root, isEnteringRoom, builtinToolbar);
 }

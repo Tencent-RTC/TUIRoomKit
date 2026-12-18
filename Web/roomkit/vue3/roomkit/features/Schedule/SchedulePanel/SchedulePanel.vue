@@ -64,7 +64,7 @@
               <TUIOption v-for="zone in TIMEZONE_VALUES" :key="zone" :value="zone" :label="timezoneLabel(zone)" />
             </TUISelect>
           </div>
-          <ScheduleAttendeeField ref="attendeeField" v-model="scheduleAttendees" :known-names="knownAttendeeNames" />
+          <ScheduleAttendeeField ref="attendeeField" v-model="scheduleAttendees" :known-names="knownAttendeeNames" :load-contact-list="loadContactList" />
           <div v-if="!isEditing" class="sch-policy">
             <div class="sch-field sch-field-opts">
               <span class="sch-label">{{ t('Schedule.Security') }}</span>
@@ -118,10 +118,11 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, getCurrentInstance, ref } from 'vue';
+import { computed, getCurrentInstance, ref, watch } from 'vue';
 import type { RoomInfo } from 'tuikit-atomicx-vue3/room';
 import { IconCalendar, TUIButton, TUICheckbox, TUIDatePicker, TUIDialog, TUIInput, TUIOption, TUISelect, t } from '../../../base';
 import ScheduleShareDialog from '../ScheduledListPC/ScheduleShareDialog.vue';
+import type { ContactLoader } from '../../Participants/contactData';
 import { useScheduleForm } from '../useScheduleForm';
 import ScheduleAttendeeField from './ScheduleAttendeeField.vue';
 import { PASSWORD_LENGTH, TOPIC_MAX } from './scheduleForm';
@@ -131,16 +132,22 @@ import {
   formatScheduleDate, formatScheduleMonth, timeSlots, timezoneLabel,
 } from './scheduleUtils';
 import type { TimezoneValue } from './scheduleUtils';
+
 const props = defineProps<{
+  loadContactList?: ContactLoader;
   open: boolean;
   userName: string;
   meeting?: RoomInfo | null;
+  /** Prefills the topic of a new booking; ignored while editing `meeting`. */
+  defaultRoomName?: string;
   /** Replaces the built-in booking and update; omit it to let RoomKit call the engine. */
   schedule?: (input: ScheduleRoomInput) => Promise<ScheduleOutcome>;
 }>();
 const emit = defineEmits<{
   'update:open': [open: boolean];
   'scheduled': [roomId: string, input: ScheduleRoomInput];
+  /** The panel and its follow-up share dialog are both closed. */
+  'closed': [];
 }>();
 const topicId = `meeting-topic-${getCurrentInstance()?.uid}`;
 const attendeeField = ref<{ flushInput: () => void } | null>(null);
@@ -150,6 +157,11 @@ const {
   isSubmitting, isEditing, knownAttendeeNames, isShareOpen, shareMeeting,
   setPasswordProtected, setPassword, submit,
 } = useScheduleForm(props, emit, () => attendeeField.value?.flushInput());
+watch(() => props.open || isShareOpen.value, (isVisible, wasVisible) => {
+  if (wasVisible && !isVisible) {
+    emit('closed');
+  }
+});
 const slots = timeSlots();
 const weekdays = computed(() => WEEKDAY_SHORT_KEYS.map(key => t(key)));
 </script>

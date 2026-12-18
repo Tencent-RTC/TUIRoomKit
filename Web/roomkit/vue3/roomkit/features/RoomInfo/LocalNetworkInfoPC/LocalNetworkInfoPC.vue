@@ -14,7 +14,7 @@
             <IconClose :size="12" />
           </TUIIconButton>
         </header>
-        <NetworkMetricList />
+        <NetworkMetricList :network="networkStatus" />
       </div>
     </template>
   </TopbarButton>
@@ -26,7 +26,7 @@ import { IconClose, TUIIconButton, t } from '../../../base';
 import TopbarButton from '../../../layouts/TopbarButton.vue';
 import NetworkMetricList from './NetworkMetricList.vue';
 import NetworkSignalBars from './NetworkSignalBars.vue';
-import { STABLE_NETWORK_STATUS, useLocalNetworkStatus } from './useLocalNetworkStatus';
+import { STABLE_NETWORK_STATUS, useLocalNetworkStatus } from '../useQualityMonitor';
 
 const props = withDefaults(defineProps<{
   /**
@@ -42,7 +42,7 @@ const networkStatus = useLocalNetworkStatus();
 
 /** Unknown has nothing to report, so the PC chip stays out of the topbar until stats arrive */
 const displayStatus = computed(() =>
-  networkStatus.value ?? (props.showWhenUnknown ? STABLE_NETWORK_STATUS : null),
+  networkStatus.value.status ?? (props.showWhenUnknown ? STABLE_NETWORK_STATUS : null),
 );
 </script>
 

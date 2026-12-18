@@ -16,6 +16,10 @@ export interface IncomingInvitation {
   inviterAvatar: string;
   password?: string;
   roomType?: RoomType;
+  hostName?: string;
+  participantCount?: number;
+  scheduledStartTime?: number;
+  scheduledEndTime?: number;
 }
 
 export interface AcceptCallParams {
@@ -31,7 +35,7 @@ export interface UseRoomInvitationOptions {
 export function useRoomInvitation(options?: UseRoomInvitationOptions) {
   const incoming = ref<IncomingInvitation | null>(null);
   const countdown = ref(0);
-  const { currentRoom, subscribeEvent, unsubscribeEvent, acceptCall, rejectCall } = useRoomState();
+  const { currentRoom, subscribeEvent, unsubscribeEvent, acceptCall, rejectCall, getRoomInfo } = useRoomState();
   let countdownTimer: ReturnType<typeof setInterval> | undefined;
 
   function clearCountdown() {
@@ -109,7 +113,22 @@ export function useRoomInvitation(options?: UseRoomInvitationOptions) {
       inviterAvatar: call.caller.avatarUrl || '',
       password: roomInfo.password || undefined,
       roomType: roomInfo.roomType,
+      hostName: roomInfo.roomOwner?.userName || roomInfo.roomOwner?.userId || undefined,
+      participantCount: roomInfo.participantCount || undefined,
     });
+    loadSchedule(roomInfo.roomId);
+  }
+
+  async function loadSchedule(roomId: string) {
+    try {
+      const { scheduledStartTime, scheduledEndTime } = await getRoomInfo({ roomId });
+      if (!scheduledStartTime || !scheduledEndTime || incoming.value?.roomId !== roomId) {
+        return;
+      }
+      incoming.value = { ...incoming.value, scheduledStartTime, scheduledEndTime };
+    } catch (error) {
+      console.warn('[useRoomInvitation] Failed to load room schedule:', error);
+    }
   }
 
   function onCallHandledByOtherDevice() {

@@ -2,11 +2,12 @@ import { computed, onMounted, ref } from 'vue';
 import { useLoginState } from 'tuikit-atomicx-vue3/room';
 import { TUIToast, t } from '../../base';
 import { useResolvedContacts, useUserIdLookup } from '../Participants/contactData';
-import type { PickedContact } from '../Participants/contactData';
+import type { ContactLoader, PickedContact } from '../Participants/contactData';
 import { attendeeChipLabel, attendeeSearchHits, uniqueParticipantIds } from './SchedulePanel/scheduleForm';
 import type { AttendeeHit } from './SchedulePanel/scheduleForm';
+
 export function useScheduleAttendees(
-  props: { modelValue: string[]; knownNames: Record<string, string> },
+  props: { modelValue: string[]; knownNames: Record<string, string>; loadContactList?: ContactLoader },
   emit: (event: 'update:modelValue', userIds: string[]) => void,
 ) {
   const searchKeyword = ref('');
@@ -15,7 +16,7 @@ export function useScheduleAttendees(
   const attendeeNames = ref(new Map<string, string>());
   const { loginUserInfo } = useLoginState();
   const excludeIds = computed(() => loginUserInfo.value?.userId ? [loginUserInfo.value.userId] : []);
-  const { contacts, refreshContacts } = useResolvedContacts([], excludeIds);
+  const { contacts, refreshContacts } = useResolvedContacts([], excludeIds, props.loadContactList);
   const contactsById = computed(() => new Map(contacts.value.map(contact => [contact.userId, contact])));
   const attendeeHits = ref<AttendeeHit[]>([]);
   const typedUserId = computed(() => searchKeyword.value.trim());
@@ -23,6 +24,7 @@ export function useScheduleAttendees(
     || contactsById.value.has(typedUserId.value));
   const userIdLookupStatus = useUserIdLookup(() => (isTypedUserIdTaken.value ? '' : typedUserId.value));
   const canAddTypedUserId = computed(() => userIdLookupStatus.value === 'found');
+  const isUserIdChecking = computed(() => userIdLookupStatus.value === 'checking');
   const attendeeEmptyText = computed(() => {
     if (userIdLookupStatus.value === 'invalid') {
       return t('UserPicker.UserIdInvalid');
@@ -113,7 +115,7 @@ export function useScheduleAttendees(
   }
   return {
     searchKeyword, isAttendeeMenuOpen, attendeeHits, isContactsOpen, scheduleAttendees,
-    typedUserId, canAddTypedUserId, attendeeEmptyText, addTypedUserId,
+    typedUserId, canAddTypedUserId, isUserIdChecking, attendeeEmptyText, addTypedUserId,
     searchAttendees, openContacts, applyContacts, pickAttendee, removeAttendee, addAttendee, flushInput,
   };
 }

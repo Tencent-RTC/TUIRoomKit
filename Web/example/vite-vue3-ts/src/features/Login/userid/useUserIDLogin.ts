@@ -1,6 +1,5 @@
-import { onMounted, reactive, ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { TUIToast, useI18n } from '@tencentcloud/roomkit-web-vue3';
-import { useLoginSession } from '../hooks/useLoginSession';
 import type { LoginHandler } from '../types';
 
 const USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
@@ -12,21 +11,22 @@ export function useUserIDLogin(
   isAutoLoginEnabled: boolean,
 ) {
   const { t } = useI18n();
-  const { autoLoginRecord, login, forgetAutoLogin } = useLoginSession(SDKAppID, 'userID', onLogin);
 
   const form = reactive({ userID: '', checked: false, isAutoLoginChecked: false });
   const errors = reactive({ userID: '' });
   const agreementShakeCount = ref(0);
   const isSubmitting = ref(false);
 
-  async function loginAs(userID: string, isAutoLoginChecked: boolean): Promise<void> {
+  async function loginWithUserID(userID: string): Promise<void> {
     isSubmitting.value = true;
     try {
       const userSig = await generateUserSig(userID);
-      await login({ SDKAppID, userID, userSig: userSig || '' }, isAutoLoginChecked);
+      await onLogin(
+        { SDKAppID, userID, userSig: userSig || '' },
+        { loginModel: 'userID', remember: isAutoLoginEnabled && form.isAutoLoginChecked },
+      );
     } catch (error) {
       console.error('[UserIDLogin] generateUserSig failed:', error);
-      forgetAutoLogin();
       TUIToast.error({ message: (error as Error)?.message || t('Login.LoginFailed') });
     } finally {
       isSubmitting.value = false;
@@ -50,7 +50,7 @@ export function useUserIDLogin(
       return;
     }
     errors.userID = '';
-    await loginAs(form.userID, isAutoLoginEnabled && form.isAutoLoginChecked);
+    await loginWithUserID(form.userID);
   }
 
   function toggleAgreement(): void {
@@ -62,14 +62,6 @@ export function useUserIDLogin(
       errors.userID = '';
     }
   }
-
-  onMounted(() => {
-    const record = autoLoginRecord();
-    if (isAutoLoginEnabled && record) {
-      form.userID = record.userID;
-      loginAs(record.userID, true);
-    }
-  });
 
   return {
     form,

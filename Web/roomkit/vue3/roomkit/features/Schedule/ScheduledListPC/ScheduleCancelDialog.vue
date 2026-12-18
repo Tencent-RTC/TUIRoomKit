@@ -5,6 +5,7 @@
     :width="isMobile ? '320px' : '380px'"
     confirm-text=""
     cancel-text=""
+    :closable="false"
     :close-on-overlay="!busy"
     :close-on-esc="!busy"
     @update:open="$emit('update:open', $event)"

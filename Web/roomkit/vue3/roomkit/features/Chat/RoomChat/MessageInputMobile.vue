@@ -21,7 +21,7 @@
           @pointerdown="onEmojiPointerDown"
           @click.prevent.stop
         >
-          <IconSmileMobile :size="16" />
+          <IconSmile :size="16" />
         </button>
         <template #content>
           <div class="message-input-emoji">
@@ -112,7 +112,7 @@ import {
   IconImageMobile,
   IconPaperclip,
   IconSend,
-  IconSmileMobile,
+  IconSmile,
   TUIPopover,
   t,
 } from '../../../base';

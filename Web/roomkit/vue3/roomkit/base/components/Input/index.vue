@@ -55,7 +55,7 @@
       type="button"
       @click="clear"
     >
-      <IconClear />
+      <IconClose :size="14" />
     </button>
     <button
       v-if="showPassword && type === 'password' && !isTextarea"
@@ -74,7 +74,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
-import { IconClear, IconEye, IconEyeOff } from '../../icons';
+import { IconClose, IconEye, IconEyeOff } from '../../icons';
 import { useComposition } from './useComposition';
 
 defineOptions({ name: 'TUIInput' });

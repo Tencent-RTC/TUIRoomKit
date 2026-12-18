@@ -1,26 +1,27 @@
-import { getScreenSourceProvider, setScreenSourceProvider } from '../../core/screenSourceProvider';
+export interface ScreenSource {
+  id: string;
+  kind: 'screen' | 'window';
+  name: string;
+  thumbnail: string;
+  appIcon?: string;
+}
 
-/**
- * All renderer-side electron glue for screen sharing lives here; `electron/preload.cjs` is
- * the host-side half. The share control that runs inside an electron host calls this once
- * at mount (today the education classroom's own control in `useClassroomBoard`), which is
- * the web-or-electron routing point; everything downstream then only knows the generic
- * `ScreenSourceProvider`.
- */
-export function registerElectronScreenSourceProvider(): void {
-  if (typeof window === 'undefined') {
-    return;
+export type ScreenPermissionStatus = 'granted' | 'denied' | 'unknown';
+
+interface ElectronScreenShareBridge {
+  readonly platform: string;
+  getSources(): Promise<ScreenSource[]>;
+  selectSource(id: string): Promise<void>;
+  getPermissionStatus?(): Promise<ScreenPermissionStatus>;
+  openPermissionSettings?(): Promise<void>;
+}
+
+declare global {
+  interface Window {
+    __roomkitElectron__?: ElectronScreenShareBridge;
   }
-  const bridge = window.__roomkitElectron__;
-  // The bridge only exists when the host deliberately installed `electron/preload.cjs`, so its
-  // presence is an explicit opt-in; an already-registered provider wins.
-  if (!bridge || getScreenSourceProvider()) {
-    return;
-  }
-  setScreenSourceProvider({
-    getSources: () => bridge.getSources(),
-    selectSource: source => bridge.selectSource(source.id),
-    ...(bridge.getPermissionStatus ? { getPermissionStatus: () => bridge.getPermissionStatus() } : {}),
-    ...(bridge.openPermissionSettings ? { openPermissionSettings: () => bridge.openPermissionSettings() } : {}),
-  });
+}
+
+export function getElectronScreenShareBridge(): ElectronScreenShareBridge | undefined {
+  return typeof window === 'undefined' ? undefined : window.__roomkitElectron__;
 }

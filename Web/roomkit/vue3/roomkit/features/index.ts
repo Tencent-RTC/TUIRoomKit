@@ -29,7 +29,7 @@ export { default as Trophy } from './EduTools/Trophy/Trophy.vue';
 export { default as CoursewareList } from './EduTools/CoursewareList/CoursewareList.vue';
 export { default as EduRosterPC } from './EduRoster/EduRosterPC/EduRosterPC.vue';
 export { default as UserPickerPC } from './Participants/UserPickerPC/UserPickerPC.vue';
-export { useResolvedContacts, useUserIdLookup } from './Participants/contactData';
+export { useContactLoader, useResolvedContacts, useUserIdLookup } from './Participants/contactData';
 export type { PickedContact, PickerContact } from './Participants/contactData';
 
 export { default as CloudRecordingButtonPC } from './Recording/CloudRecordingButtonPC/CloudRecordingButtonPC.vue';
@@ -38,6 +38,7 @@ export { default as CloudRecordingStatusPC } from './Recording/CloudRecordingSta
 export { default as CloudRecordingStatusMobile } from './Recording/CloudRecordingStatusMobile/CloudRecordingStatusMobile.vue';
 
 export { default as CurrentRoomInfoPC } from './RoomInfo/CurrentRoomInfoPC/CurrentRoomInfoPC.vue';
+export { useShareLink } from './RoomInfo/CurrentRoomInfoPC/useRoomInfo';
 export { default as CurrentEduRoomInfoPC } from './RoomInfo/CurrentRoomInfoPC/CurrentEduRoomInfoPC.vue';
 export { default as CurrentRoomInfoMobile } from './RoomInfo/CurrentRoomInfoMobile/CurrentRoomInfoMobile.vue';
 export { default as CurrentEduRoomInfoMobile } from './RoomInfo/CurrentRoomInfoMobile/CurrentEduRoomInfoMobile.vue';

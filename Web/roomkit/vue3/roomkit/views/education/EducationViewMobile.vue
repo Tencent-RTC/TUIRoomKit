@@ -10,11 +10,11 @@
       :data-mode="classMode"
       :data-browser="isIOSChrome ? 'ios-chrome' : undefined"
     >
-      <template v-if="phase === 'idle'">
+      <template v-if="!isEnteringRoom">
         <header class="education-mobile-topbar">
           <div class="education-mobile-topbar-left">
             <TUIPopover
-              v-if="uiConfig.widgetVisible.LeaveRoomWidget !== false"
+              v-if="widgetVisible.LeaveRoomWidget !== false"
               :open="leaveMenuOpen"
               placement="bottom-start"
               :offset="8"
@@ -49,12 +49,12 @@
                 </section>
               </template>
             </TUIPopover>
-            <CurrentEduRoomInfoMobile :room-name="roomName" :orientation="orientation" />
+            <CurrentEduRoomInfoMobile :share-link="shareLink" :room-name="roomName" :orientation="orientation" />
             <LocalNetworkInfoMobile :orientation="orientation" />
           </div>
           <div class="education-mobile-topbar-right">
-            <MicButtonMobile v-if="uiConfig.widgetVisible.MicWidget !== false" :size="18" />
-            <CameraButtonMobile v-if="uiConfig.widgetVisible.CameraWidget !== false" />
+            <MicButtonMobile v-if="widgetVisible.MicWidget !== false" :size="18" />
+            <CameraButtonMobile v-if="widgetVisible.CameraWidget !== false" />
           </div>
         </header>
 
@@ -74,7 +74,7 @@
                     :lazy-load="{ enable: false }"
                   />
                   <WhiteboardView :participant="participantWithScreen" :stream-type="VideoStreamType.Screen" />
-                  <WhiteboardToolsMobile v-if="isShareInMain && (isTeacher || isSelfDrawingAllowed) && uiConfig.widgetVisible.AnnotationWidget !== false" />
+                  <WhiteboardToolsMobile v-if="isShareInMain && (isTeacher || isSelfDrawingAllowed) && widgetVisible.AnnotationWidget !== false" />
                 </template>
                 <div v-else class="education-mobile-board-empty">
                   <IconEduStageEmpty class="edu-stage-empty-art" />
@@ -85,7 +85,7 @@
           </div>
 
           <ChatBullet
-            v-if="roomId && uiConfig.widgetVisible.RoomChatWidget !== false"
+            v-if="roomId && widgetVisible.RoomChatWidget !== false"
             :key="roomId"
             class="education-mobile-barrage"
             :channel="roomId"
@@ -163,7 +163,7 @@
             </template>
           </RoomParticipantView>
 
-          <section v-if="uiConfig.widgetVisible.RoomChatWidget !== false" class="education-mobile-chat">
+          <section v-if="widgetVisible.RoomChatWidget !== false" class="education-mobile-chat">
             <RoomChat
               class="education-mobile-chat-body"
               mobile
@@ -187,11 +187,11 @@
         <Trophy />
       </template>
 
-      <div v-if="loadingKey" class="education-mobile-join-loading">
-        <TUILoading variant="card" size="lg" :tip="t(loadingKey)" />
+      <div v-if="loadingText" class="education-mobile-join-loading">
+        <TUILoading variant="card" size="lg" :tip="loadingText" />
       </div>
       <TUIDialog
-        :open="phase === 'password'"
+        :open="isPasswordRequired"
         :title="t('RoomEntry.PasswordTitle')"
         width="420px"
         :confirm-text="t('RoomEntry.Join')"
@@ -199,21 +199,20 @@
         :closable="false"
         :close-on-overlay="false"
         @confirm="submitPassword"
-        @close="roomEntry.cancelPassword()"
+        @close="cancelPassword"
       >
         <TUIInput
-          :model-value="password"
+          v-model="password"
           type="password"
           show-password
           :maxlength="6"
           text-align="center"
           auto-focus
-          :status="passwordErrorKey ? 'error' : 'default'"
-          @update:model-value="onPasswordInput"
+          :status="passwordError ? 'error' : 'default'"
           @enter="submitPassword"
         />
-        <p v-if="passwordErrorKey" class="education-mobile-join-error">
-          {{ t(passwordErrorKey) }}
+        <p v-if="passwordError" class="education-mobile-join-error">
+          {{ passwordError }}
         </p>
       </TUIDialog>
     </div>
@@ -221,7 +220,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
 import { FillMode, RoomParticipantView, VideoStreamType, useRoomParticipantState, useRoomState } from 'tuikit-atomicx-vue3/room';
 import {
@@ -236,11 +235,10 @@ import {
   t,
   useKeyboardAvoidance,
   useOrientation,
-  useUIConfig,
   Orientation,
 } from '../../base';
-import { roomEntry } from '../../core/session';
-import type { RoomEntryPhase } from '../../core/session';
+import { useRoomKitState } from '../../core';
+import { useRoomEntry } from '../hooks/useRoomEntry';
 import {
   CameraButtonMobile,
   ChatBullet,
@@ -249,6 +247,7 @@ import {
   MicButtonMobile,
   RoomChat,
   Trophy,
+  useShareLink,
   WhiteboardToolsMobile,
   WhiteboardView,
 } from '../../features';
@@ -268,45 +267,23 @@ const emit = defineEmits<{
   leave: [];
 }>();
 
-const { phase } = roomEntry;
-const { uiConfig } = useUIConfig();
+const {
+  isEnteringRoom,
+  loadingText,
+  isPasswordRequired,
+  password,
+  passwordError,
+  submitPassword,
+  cancelPassword,
+} = useRoomEntry('education');
+const { widgetVisible, shareLink: configuredLink } = useRoomKitState();
+const shareLinkOf = useShareLink(configuredLink);
 const classroom = useClassroom();
 const { teacher, students, isShareInMain, classMode, isTeacher, isSelfDrawingAllowed } = classroom;
 const { participantWithScreen } = useRoomParticipantState();
 useClassroomNotices(classroom, { onLeave: () => emit('leave') });
 useSelfEnterAnnouncer(EDU_CLASS_EVENT_ID);
 useAutoPlayDialog();
-
-const LOADING_KEYS: Partial<Record<RoomEntryPhase, string>> = {
-  login: 'RoomEntry.LoggingIn',
-  profile: 'Education.Entry.Preparing',
-  joining: 'Education.Entry.Joining',
-};
-const loadingKey = computed(() => LOADING_KEYS[phase.value]);
-
-const password = ref('');
-const passwordErrorKey = ref('');
-
-watch(phase, (value) => {
-  if (value !== 'password') {
-    return;
-  }
-  password.value = '';
-  passwordErrorKey.value = roomEntry.isPasswordIncorrect.value ? 'RoomEntry.WrongPassword' : '';
-});
-
-function onPasswordInput(value: string | number | null) {
-  password.value = String(value ?? '').replace(/\D/g, '').slice(0, 6);
-  passwordErrorKey.value = '';
-}
-
-function submitPassword() {
-  if (!/^\d{6}$/.test(password.value)) {
-    passwordErrorKey.value = 'RoomEntry.InvalidPassword';
-    return;
-  }
-  roomEntry.submitPassword(password.value);
-}
 
 const { leaveRoom } = useRoomExit();
 const leaveMenuOpen = ref(false);
@@ -329,6 +306,7 @@ const isIOSChrome = /CriOS/.test(navigator.userAgent) && (
 useKeyboardAvoidance(rootRef, { enabled: () => orientation.value === Orientation.Portrait });
 
 const { currentRoom } = useRoomState();
+const shareLink = computed(() => shareLinkOf(currentRoom.value?.roomId));
 
 const roomId = computed(() => currentRoom.value?.roomId || '');
 const isSmall = computed(() => classMode.value === ClassMode.Small);
@@ -344,7 +322,7 @@ const railStudents = computed(() => (
     : students.value
 ));
 
-useClassroomBoard(classroom, () => rootRef.value, false);
+useClassroomBoard(classroom, () => rootRef.value, isEnteringRoom, false);
 </script>
 
 <style scoped lang="scss">

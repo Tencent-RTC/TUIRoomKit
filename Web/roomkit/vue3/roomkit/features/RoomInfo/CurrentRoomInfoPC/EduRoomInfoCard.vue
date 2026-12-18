@@ -38,6 +38,7 @@ import { formatRoomId, useRoomIdentity } from './useRoomInfo';
  * dropdown, and the portrait sheet: title, time, length, room id, and room link.
  */
 const props = defineProps<{
+  shareLink: string;
   roomName?: string;
   /** H5 portrait sheet: larger rows and copy targets. The popup owns the surface. */
   plain?: boolean;
@@ -45,7 +46,7 @@ const props = defineProps<{
 
 const { currentRoom } = useRoomState();
 const { language } = useI18n();
-const { roomId, displayRoomName, shareLink } = useRoomIdentity(toRef(props, 'roomName'));
+const { roomId, displayRoomName } = useRoomIdentity(toRef(props, 'roomName'));
 const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
 
 const scheduledRange = computed(() => {
@@ -110,14 +111,14 @@ const rows = computed(() => [
       copiedLabel: t('Education.Info.RoomIdCopied'),
     },
   },
-  ...(shareLink.value
+  ...(props.shareLink
     ? [{
       key: 'link',
       label: t('Education.Info.RoomLink'),
-      value: shareLink.value,
-      title: shareLink.value,
+      value: props.shareLink,
+      title: props.shareLink,
       copyTarget: {
-        text: shareLink.value,
+        text: props.shareLink,
         label: t('Education.Info.CopyRoomLink'),
         copiedLabel: t('Education.Info.RoomLinkCopied'),
       },

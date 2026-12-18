@@ -17,6 +17,10 @@ import { IconCourseware as OfficialIconCourseware } from './official/IconCoursew
 import { IconCoursewareEmpty as OfficialIconCoursewareEmpty } from './official/IconCoursewareEmpty';
 import { IconCoursewareUpload as OfficialIconCoursewareUpload } from './official/IconCoursewareUpload';
 import { IconPipEmpty as OfficialIconPipEmpty } from './official/IconPipEmpty';
+import { IconNoResultEmpty as OfficialIconNoResultEmpty } from './official/IconNoResultEmpty';
+import { IconContactsEmpty as OfficialIconContactsEmpty } from './official/IconContactsEmpty';
+import { IconPickedEmpty as OfficialIconPickedEmpty } from './official/IconPickedEmpty';
+import { IconTranscriptListEmpty as OfficialIconTranscriptListEmpty } from './official/IconTranscriptListEmpty';
 import { IconChatOff as OfficialIconChatOff } from './official/IconChatOff';
 import { IconMembers as OfficialIconMembers } from './official/IconMembers';
 import { IconPhone as OfficialIconPhone } from './official/IconPhone';
@@ -203,6 +207,10 @@ export const IconCourseware = defineIcon('IconCourseware', 'courseware', Officia
 export const IconCoursewareEmpty = defineIcon('IconCoursewareEmpty', 'courseware-empty', OfficialIconCoursewareEmpty);
 export const IconCoursewareUpload = defineIcon('IconCoursewareUpload', 'courseware-upload', OfficialIconCoursewareUpload);
 export const IconPipEmpty = defineIcon('IconPipEmpty', 'pip-empty', OfficialIconPipEmpty);
+export const IconNoResultEmpty = defineIcon('IconNoResultEmpty', 'no-result-empty', OfficialIconNoResultEmpty);
+export const IconContactsEmpty = defineIcon('IconContactsEmpty', 'contacts-empty', OfficialIconContactsEmpty);
+export const IconPickedEmpty = defineIcon('IconPickedEmpty', 'picked-empty', OfficialIconPickedEmpty);
+export const IconTranscriptListEmpty = defineIcon('IconTranscriptListEmpty', 'transcript-list-empty', OfficialIconTranscriptListEmpty);
 export const IconChatOff = defineIcon('IconChatOff', 'chat-off', OfficialIconChatOff);
 export const IconMembers = defineIcon('IconMembers', 'members', OfficialIconMembers);
 export const IconPhone = defineIcon('IconPhone', 'phone', OfficialIconPhone);

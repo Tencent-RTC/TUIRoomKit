@@ -13,9 +13,8 @@ import {
   useRoomState,
 } from 'tuikit-atomicx-vue3/room';
 import { TUIMessageBox, TUIToast, t } from '../../base';
-import { hasInterceptor, runInterceptors } from '../../core/interceptors';
-import { getScreenSourceProvider } from '../../core/screenSourceProvider';
-import type { ScreenSource } from '../../core/types';
+import { getElectronScreenShareBridge } from './electronScreenSource';
+import type { ScreenSource } from './electronScreenSource';
 import { useDeviceFault } from '../Device/useDeviceFault';
 
 /** Webinar speaker-count ceiling from RoomEngine; kept named so it is not a magic number. */
@@ -98,7 +97,6 @@ function createScreenShare() {
     return sharerId && sharerId !== loginUserInfo.value?.userId ? 'remote' : 'none';
   });
 
-  /** Open state of the built-in source picker; only ever turned on with a provider registered. */
   const pickerOpen = ref(false);
 
   /**
@@ -160,17 +158,6 @@ function createScreenShare() {
     return true;
   }
 
-  function confirmStart(): Promise<boolean> {
-    return hasInterceptor('startScreenShare')
-      ? runInterceptors('startScreenShare')
-      : TUIMessageBox.confirm({
-        title: t('ScreenShare.StartTitle'),
-        message: t('ScreenShare.StartMessage'),
-        confirmText: t('ScreenShare.StartConfirm'),
-        cancelText: t('ScreenShare.Cancel'),
-      });
-  }
-
   /**
    * Shared tail of both start paths: point the share sub-stream at the encoder profile, then
    * start. Every failure raises its own UI, so callers just await it.
@@ -216,7 +203,7 @@ function createScreenShare() {
     }
   }
 
-  async function startScreenShare() {
+  async function startScreenShare(confirmStart: () => Promise<boolean>) {
     if (isBusy.value || holder.value === 'local-screen' || !ensureCanStart()) {
       return;
     }
@@ -225,11 +212,7 @@ function createScreenShare() {
       handleScreenShareError({ name: 'NotSupportedError' });
       return;
     }
-    if (getScreenSourceProvider()) {
-      // A registered provider means the host enumerates sources itself (electron via
-      // electronScreenSource.ts, or a web host on the public provider API). Choosing a
-      // source in its picker is stronger consent than a dialog's yes, so it replaces the
-      // confirmation; confirmScreenShare runs the guarded start.
+    if (getElectronScreenShareBridge()) {
       pickerOpen.value = true;
       return;
     }
@@ -264,12 +247,12 @@ function createScreenShare() {
    * then runs the same guarded start the confirm-dialog path runs.
    */
   async function confirmScreenShare(source: ScreenSource) {
-    const provider = getScreenSourceProvider();
-    if (!provider || isBusy.value) {
+    const bridge = getElectronScreenShareBridge();
+    if (!bridge || isBusy.value) {
       return;
     }
     try {
-      await provider.selectSource(source);
+      await bridge.selectSource(source.id);
     } catch (error) {
       console.error('[RoomKit.confirmScreenShare] Failed to select the source:', error);
       TUIToast.error(t('ScreenShare.Failure.failed'));
@@ -346,7 +329,16 @@ let screenShare: ReturnType<typeof createScreenShare> | null = null;
  * interceptor, confirm dialogs, the board handoff and failure toasts all handled here.
  * Detached so the ban rule outlives whichever component first asked for it.
  */
-export function useScreenShare() {
+export function useScreenShare(beforeStart?: () => Promise<boolean> | undefined) {
   screenShare ??= effectScope(true).run(createScreenShare)!;
-  return screenShare;
+  const { startScreenShare } = screenShare;
+  function confirmStart() {
+    return beforeStart?.() ?? TUIMessageBox.confirm({
+      title: t('ScreenShare.StartTitle'),
+      message: t('ScreenShare.StartMessage'),
+      confirmText: t('ScreenShare.StartConfirm'),
+      cancelText: t('ScreenShare.Cancel'),
+    });
+  }
+  return { ...screenShare, startScreenShare: () => startScreenShare(confirmStart) };
 }

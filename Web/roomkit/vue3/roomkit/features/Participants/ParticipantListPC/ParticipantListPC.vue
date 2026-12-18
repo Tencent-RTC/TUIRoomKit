@@ -25,7 +25,21 @@
       </TUIButton>
     </div>
 
-    <div ref="bodyRef" class="participant-panel-body">
+    <TUIEmptyState v-if="isSearchEmpty && !hasPending" :title="t('Participants.SearchEmpty')">
+      <template #desc>
+        {{ searchEmptyDesc.before }}<mark>{{ searchEmptyDesc.query }}</mark>{{ searchEmptyDesc.after }}
+      </template>
+      <div class="participant-panel-search-empty-actions">
+        <button type="button" class="participant-panel-search-empty-btn" @click="searchKeyword = ''">
+          {{ t('Participants.ClearSearch') }}
+        </button>
+        <button type="button" class="participant-panel-search-empty-btn is-primary" @click="openInvitePicker">
+          {{ t('Participants.Invite') }}
+        </button>
+      </div>
+    </TUIEmptyState>
+
+    <div v-else ref="bodyRef" class="participant-panel-body">
       <section
         ref="joinedSectionRef"
         class="participant-panel-section is-joined"
@@ -45,9 +59,7 @@
           </button>
         </header>
         <div v-if="joinedExpanded" class="participant-panel-rows">
-          <div v-if="joinedRows.length === 0" class="participant-panel-empty">
-            {{ t('Participants.Empty') }}
-          </div>
+          <TUIEmptyState v-if="joinedRows.length === 0" compact :title="t('Participants.Empty')" />
           <ParticipantRow v-for="row in joinedRows" :key="row.userId" :row="row" />
         </div>
       </section>
@@ -79,9 +91,7 @@
           </button>
         </header>
         <div v-if="pendingExpanded" class="participant-panel-rows">
-          <div v-if="pendingRows.length === 0" class="participant-panel-empty">
-            {{ t('Participants.Empty') }}
-          </div>
+          <TUIEmptyState v-if="pendingRows.length === 0" compact :title="t('Participants.Empty')" />
           <PendingRow v-for="row in pendingRows" :key="row.userId" :row="row" />
         </div>
       </section>
@@ -131,8 +141,10 @@
     </footer>
 
     <UserPickerPC
+      :load-contact-list="loadContactList"
       v-model:open="invitePickerOpen"
       :occupied-ids="occupiedIds"
+      :joined-ids="joinedIds"
       can-add-by-user-id
       @confirm="inviteContacts"
     />
@@ -145,6 +157,7 @@ import {
   TUIButton,
   TUIDropdown,
   TUIDropdownItem,
+  TUIEmptyState,
   TUIInput,
   IconChevron,
   IconSearch,
@@ -152,11 +165,14 @@ import {
   t,
 } from '../../../base';
 import { useParticipantCall, useRoomControlActions } from '../participantActions';
+import type { ContactLoader } from '../contactData';
 import { useParticipantAutoLoad, useParticipantList, useRoomControls } from '../participantData';
 import UserPickerPC from '../UserPickerPC/UserPickerPC.vue';
 import ParticipantRow from './ParticipantRow.vue';
 import PendingRow from './PendingRow.vue';
 import { useSectionFlex } from '../useSectionFlex';
+
+defineProps<{ loadContactList?: ContactLoader }>();
 
 const joinedExpanded = ref(true);
 const pendingExpanded = ref(true);
@@ -165,12 +181,15 @@ const moreMenuOpen = ref(false);
 useParticipantAutoLoad();
 const {
   searchKeyword,
+  isSearchEmpty,
+  searchEmptyDesc,
   joinedRows,
   pendingRows,
   joinedCount,
   pendingCount,
   hasPending,
   canCallAll,
+  joinedIds,
   occupiedIds,
 } = useParticipantList();
 const { canManageMembers, microphoneControl, cameraControl, screenShareControl } = useRoomControls();

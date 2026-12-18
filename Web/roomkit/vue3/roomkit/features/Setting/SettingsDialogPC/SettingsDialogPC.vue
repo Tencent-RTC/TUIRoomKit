@@ -81,6 +81,7 @@ import {
   IconClose,
   IconImage,
   IconMic,
+  IconNet,
   IconSettings,
   IconShare,
   useModality,
@@ -93,9 +94,10 @@ import VideoSettings from '../../Device/VideoSettings/index.vue';
 import ShareSettings from '../../ScreenShare/ShareSettings/ShareSettings.vue';
 import GeneralSettings from '../GeneralSettings/GeneralSettings.vue';
 import type { SettingsItem } from '../GeneralSettings/GeneralSettings.vue';
+import QualityMonitor from '../QualityMonitor/QualityMonitor.vue';
 import VideoEffectSettings from './VideoEffectSettings.vue';
 
-export type SettingsTab = 'audio' | 'video' | 'videoEffect' | 'share' | 'general';
+export type SettingsTab = 'audio' | 'video' | 'videoEffect' | 'share' | 'general' | 'qualityMonitor';
 
 interface SettingsTabConfig {
   id: SettingsTab;
@@ -112,6 +114,7 @@ const TABS: SettingsTabConfig[] = [
   { id: 'videoEffect', icon: IconImage, labelKey: 'Settings.TabVideoEffect', titleKey: 'Settings.VideoEffectTitle', component: VideoEffectSettings },
   { id: 'share', icon: IconShare, labelKey: 'Settings.TabShare', titleKey: 'Settings.ShareTitle', component: ShareSettings },
   { id: 'general', icon: IconSettings, labelKey: 'Settings.TabGeneral', titleKey: 'Settings.GeneralTitle', component: GeneralSettings },
+  { id: 'qualityMonitor', icon: IconNet, labelKey: 'Settings.TabQualityMonitor', titleKey: 'Settings.TabQualityMonitor', component: QualityMonitor },
 ];
 
 const props = withDefaults(defineProps<{
