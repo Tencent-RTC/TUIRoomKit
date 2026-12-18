@@ -1,0 +1,245 @@
+.preconference-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.pre-topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 24px;
+  background: var(--rk-bg-surface, #fff);
+  border-bottom: 1px solid var(--rk-border, #e8eaf0);
+}
+
+.pre-logo {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--rk-text-primary, #1f2329);
+}
+
+.pre-user {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--rk-text-primary, #1f2329);
+}
+
+.user-chip {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px 0 4px;
+  cursor: pointer;
+  border-radius: 10px;
+
+  &:hover,
+  &.is-open,
+  &:focus-visible {
+    background: var(--rk-bg-hover);
+    outline: none;
+  }
+}
+
+.user-chip-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 240px;
+  padding: 12px;
+}
+
+.profile-pop-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.profile-pop-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-pop-logout {
+  width: 100%;
+  height: 34px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rk-danger);
+  cursor: pointer;
+  background: color-mix(in srgb, var(--rk-danger) 12%, transparent);
+  border: none;
+  border-radius: 8px;
+
+  &:hover {
+    background: color-mix(in srgb, var(--rk-danger) 18%, transparent);
+  }
+}
+
+.pre-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  padding: 32px 40px;
+  overflow: hidden auto;
+  background: var(--rk-bg-page, #f5f4f5);
+}
+
+.pre-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  flex: 1;
+  gap: 24px;
+  align-items: stretch;
+  width: 100%;
+  max-width: 1100px;
+  min-height: 0;
+}
+
+.pre-preview {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pre-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.join-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--rk-bg-surface, #fff);
+  border: 1px solid var(--rk-border, #e8eaf0);
+  border-radius: 12px;
+}
+
+.join-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.join-actions button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  height: 56px;
+  padding: 10px 14px;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.join-action-title {
+  font-weight: 600;
+}
+
+.join-action-sub {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.join-create {
+  color: #fff;
+  background: var(--rk-brand, #0071e3);
+  border: 0;
+}
+
+.join-schedule {
+  color: var(--rk-text-primary, #1f2329);
+  background: var(--rk-bg-surface, #fff);
+  border: 1px solid var(--rk-border, #dcdfe6);
+}
+
+.join-divider {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--rk-text-secondary, #999);
+
+  &::before,
+  &::after {
+    flex: 1;
+    height: 1px;
+    content: '';
+    background: var(--rk-border, #e8eaf0);
+  }
+}
+
+.join-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+
+  input {
+    flex: 1;
+    height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
+    color: var(--rk-text-primary, #1f2329);
+    background: var(--rk-bg-surface, #fff);
+    border: 1px solid var(--rk-border, #dcdfe6);
+    border-radius: 8px;
+    outline: none;
+
+    &:focus {
+      border-color: var(--rk-brand, #0071e3);
+    }
+  }
+
+  button {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+    color: #fff;
+    cursor: pointer;
+    background: var(--rk-brand, #0071e3);
+    border: 0;
+    border-radius: 8px;
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+}
+
+/* Vue3 passes the flex class straight to ScheduledListPC, so the calendar
+   card itself is the flex item. React wraps it in a div; without a flex column
+   here the card's own flex:1 is ignored and it collapses to content height. */
+.pre-schedule {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}

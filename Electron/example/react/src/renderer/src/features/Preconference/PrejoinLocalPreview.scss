@@ -1,0 +1,173 @@
+.prejoin {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.prejoin-video {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  overflow: hidden;
+  background: var(--rk-bg-surface, #fff);
+  border: 1px solid var(--rk-border, #e8eaf0);
+  border-radius: 20px;
+}
+
+.prejoin-video-view {
+  position: absolute;
+  inset: 0;
+}
+
+.prejoin-placeholder {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+  pointer-events: none;
+}
+
+.prejoin-off-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+
+  strong {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--rk-text-primary, #1f2329);
+  }
+}
+
+.prejoin-off-hint {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: var(--rk-text-secondary, #999);
+  border: 1px solid var(--rk-border, #e8eaf0);
+  border-radius: 999px;
+}
+
+.prejoin-name-tag {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 8;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: #fff;
+  background: rgb(0 0 0 / 55%);
+  border-radius: 999px;
+}
+
+.prejoin-loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: var(--rk-bg-surface, #fff);
+}
+
+.prejoin-loading {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--rk-border, #e8eaf0);
+  border-top-color: var(--rk-brand, #0071e3);
+  border-radius: 50%;
+  animation: prejoin-spin 0.8s linear infinite;
+}
+
+@keyframes prejoin-spin {
+  to { transform: rotate(360deg); }
+}
+
+.prejoin-controls {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  justify-content: center;
+  padding: 4px;
+}
+
+.prejoin-control {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding-right: 6px;
+  background: rgba(70, 100, 150, 0.04);
+  border-radius: 999px;
+  transition: background 0.15s;
+
+  &:hover {
+    background: rgba(70, 100, 150, 0.075);
+  }
+}
+
+.prejoin-main-button,
+.prejoin-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0;
+  color: var(--rk-text-primary, #1f2329);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.prejoin-main-button {
+  width: 44px;
+  margin-left: 4px;
+}
+
+.prejoin-caret {
+  width: 32px;
+  color: var(--rk-text-secondary, #999);
+  transition: color 0.12s;
+
+  &:hover {
+    color: var(--rk-text-primary, #1f2329);
+  }
+
+  svg {
+    width: 10px;
+    height: 10px;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    transform-origin: center;
+  }
+}
+
+/* In-meeting ToolbarButtonPC parity: tint the caret and rotate its glyph
+   while the device menu is open. */
+.prejoin-control[data-menu-open='1'] .prejoin-caret {
+  color: var(--rk-info, #0071e3);
+}
+
+.prejoin-control[data-menu-open='1'] .prejoin-caret svg {
+  transform: rotate(180deg);
+}
+
+.prejoin-control-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--rk-border-strong, #dcdfe6);
+  opacity: 0.5;
+}

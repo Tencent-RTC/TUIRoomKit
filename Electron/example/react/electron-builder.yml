@@ -1,0 +1,46 @@
+appId: com.tencentcloud.tuiroomkit.react.access
+productName: TUIRoomKit-React
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+  # The macOS frameworks (build/mac-framework/<arch>, ~70MB each) stay out of
+  # the app; scripts/pack-mac.sh stages the matching arch into
+  # Contents/Frameworks, where the .node @rpath looks for them.
+  - "!node_modules/trtc-electron-sdk/build/mac-framework/**"
+# Native .node addon: shipped inside the package but unpacked from asar, then
+# loaded by the renderer through its Node require shim (nodeIntegration).
+asarUnpack:
+  - node_modules/trtc-electron-sdk/build/Release/**
+# startSpeakerDeviceTest only accepts a filesystem path; the packaged app reads
+# this file through process.resourcesPath (kit features/Device/speakerTestAudio.ts).
+extraResources:
+  - from: node_modules/@tencentcloud/roomkit-electron-react/roomkit/assets/TestSpeaker.mp3
+    to: TestSpeaker.mp3
+win:
+  target: nsis
+  # Artifact names must stay space-free for the archive pipeline.
+  artifactName: ${productName}-${version}-Setup-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: TUIRoomKit React
+mac:
+  category: public.app-category.business
+  # One arch per electron-builder run; scripts/pack-mac.sh swaps the matching
+  # trtc-electron-sdk native binary before each pass (arm64, then x64).
+  target: dmg
+  artifactName: ${productName}-${version}-${arch}.${ext}
+  extraFiles:
+    - from: node_modules/trtc-electron-sdk/build/mac-framework/current
+      to: Frameworks
+    # Localized usage descriptions; extendInfo below is the English fallback.
+    - from: packaging/lproj
+      to: Resources
+  extendInfo:
+    NSMicrophoneUsageDescription: Used for voice calls in meetings.
+    NSCameraUsageDescription: Used for video in meetings.
+  # Applied once the build is signed with a Developer ID; ad-hoc signing ignores it.
+  entitlements: packaging/entitlements.mac.plist
+  entitlementsInherit: packaging/entitlements.mac.plist

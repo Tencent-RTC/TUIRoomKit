@@ -1,11 +1,10 @@
-node_modules
+node_modules/
+out/
+release/
+*.log
 .DS_Store
-dist
-dist-ssr
-*.local
-.debug.env
-.idea
+dist/
 
-tmp
-**/.tmp
-release
+# Holds the local SDKSECRETKEY used to sign UserSig for debugging. Never commit it:
+# copy src/renderer/src/config/basic-info-config.example.ts to basic-info-config.ts instead.
+src/renderer/src/config/basic-info-config.ts
