@@ -122,6 +122,12 @@
   overscroll-behavior: contain;
 }
 
+.meeting-detail-body.is-empty {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 48px;
+}
+
 .meeting-detail-card {
   padding: 4px 16px;
   margin: 0 0 12px;
@@ -314,11 +320,4 @@ button.meeting-detail-row {
   color: var(--rk-brand);
   background: var(--rk-brand-soft);
   border-radius: var(--rk-radius-sm);
-}
-
-.meeting-detail-empty {
-  padding: 48px 0;
-  font-size: var(--rk-fs-md);
-  color: var(--rk-text-tertiary);
-  text-align: center;
 }

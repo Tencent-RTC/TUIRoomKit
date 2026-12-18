@@ -36,32 +36,6 @@
   padding: 10px 0 0;
 }
 
-.transcript-empty {
-  padding: 40px 12px;
-  font-size: var(--rk-fs-sm);
-  line-height: 1.7;
-  color: var(--rk-text-tertiary);
-  text-align: center;
-}
-
-.transcript-empty-icon {
-  display: block;
-  width: 26px;
-  height: 26px;
-  margin: 0 auto 10px;
-  opacity: 0.5;
-}
-
-.transcript-empty.is-middle {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-  padding: 12px;
-}
-
 .transcript-entry {
   display: flex;
   width: 100%;

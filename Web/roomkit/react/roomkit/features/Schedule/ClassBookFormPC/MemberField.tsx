@@ -1,3 +1,4 @@
+import type { ContactListProvider } from '../../../core';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useLoginState } from 'tuikit-atomicx-react/room';
 import { IconClose, IconUserPlus, TUIAvatar, TUIButton, TUIDialog, TUIInput, TUIPopover, TUIToast, useI18n } from '../../../base';
@@ -7,6 +8,7 @@ import type { PickedContact, PickerContact } from '../../Participants/contactDat
 import { CLASS_MODES } from '../classMode';
 
 interface MemberFieldProps {
+  contactList?: ContactListProvider;
   modelValue: PickedContact[];
   maxCount?: number;
   onUpdateModelValue: (users: PickedContact[]) => void;
@@ -16,12 +18,12 @@ export interface MemberFieldHandle {
 }
 const EMPTY_IDS: string[] = [];
 
-const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ modelValue, maxCount, onUpdateModelValue }, ref) => {
+const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ contactList, modelValue, maxCount, onUpdateModelValue }, ref) => {
   const { t } = useI18n();
   const { loginUserInfo } = useLoginState();
   const selfId = loginUserInfo?.userId;
   const excludeIds = useMemo(() => selfId ? [selfId] : [], [selfId]);
-  const { contacts, refreshContacts } = useResolvedContacts(EMPTY_IDS, excludeIds);
+  const { contacts, refreshContacts } = useResolvedContacts(EMPTY_IDS, excludeIds, contactList);
   const refreshContactsRef = useRef(refreshContacts);
   refreshContactsRef.current = refreshContacts;
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -165,7 +167,7 @@ const MemberField = forwardRef<MemberFieldHandle, MemberFieldProps>(({ modelValu
           <span className="preclass-member-count">{t('Schedule.AttendeeCount', { count: modelValue.length })}</span>
         </div>
       )}
-      <UserPickerPC open={isPickerOpen} onUpdateOpen={setPickerOpen} mode="schedule" canAddByUserId selectedIds={selectedIds} onConfirm={handlePicked} />
+      <UserPickerPC contactList={contactList} open={isPickerOpen} onUpdateOpen={setPickerOpen} mode="schedule" canAddByUserId selectedIds={selectedIds} onConfirm={handlePicked} />
       <TUIDialog open={isMemberLimitOpen} onUpdateOpen={setMemberLimitOpen} width="380px" title={t(isSmallLimit ? 'Preclass.SmallMemberTitle' : 'Preclass.OneMemberTitle')} confirmText={t('Preclass.GotIt')} cancelText="" onConfirm={() => setMemberLimitOpen(false)}>
         {t(isSmallLimit ? 'Preclass.SmallMember' : 'Preclass.OneMember')}
       </TUIDialog>

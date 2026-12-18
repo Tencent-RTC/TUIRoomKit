@@ -4,7 +4,10 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  font-size: var(--rk-fs-md);
+  line-height: 1.5;
   color: var(--rk-text-primary);
+  letter-spacing: normal;
   pointer-events: none;
   visibility: hidden;
   background: var(--rk-bg-page);
@@ -94,13 +97,13 @@
 }
 
 .settings-dialog-mobile-back-icon {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
 
 .settings-dialog-mobile-title {
   margin: 0;
   overflow: hidden;
-  font-size: 17px;
+  font-size: var(--rk-fs-xl);
   font-weight: 600;
   color: var(--rk-text-primary);
   text-overflow: ellipsis;
@@ -123,7 +126,7 @@
 .settings-dialog-mobile-group {
   padding: 0 16px;
   margin: 4px 0 8px;
-  font-size: 13px;
+  font-size: var(--rk-fs-sm);
   font-weight: 500;
   line-height: 1.4;
   color: var(--rk-text-tertiary);
@@ -152,7 +155,7 @@
   right: 0;
   left: 16px;
   content: '';
-  border-top: 0.5px solid var(--rk-border);
+  border-top: 0.5px solid color-mix(in srgb, var(--rk-text-primary) 8%, transparent);
 }
 
 .settings-dialog-mobile-row.is-pickable {
@@ -162,7 +165,7 @@
 }
 
 .settings-dialog-mobile-row.is-pickable:active {
-  background: var(--rk-bg-hover);
+  background: color-mix(in srgb, var(--rk-text-primary) 12%, transparent);
 }
 
 .settings-dialog-mobile-text {
@@ -178,13 +181,13 @@
 }
 
 .settings-dialog-mobile-label {
-  font-size: 16px;
+  font-size: var(--rk-fs-lg);
   line-height: 1.4;
   color: var(--rk-text-primary);
 }
 
 .settings-dialog-mobile-desc {
-  font-size: 13px;
+  font-size: var(--rk-fs-sm);
   line-height: 1.4;
   color: var(--rk-text-tertiary);
 }
@@ -193,7 +196,7 @@
   max-width: 50%;
   margin-left: auto;
   overflow: hidden;
-  font-size: 16px;
+  font-size: var(--rk-fs-lg);
   color: var(--rk-text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -202,7 +205,6 @@
 .settings-dialog-mobile-arrow {
   flex-shrink: 0;
   color: var(--rk-text-tertiary);
-  transform: rotate(-90deg);
 }
 
 .settings-dialog-mobile-check {

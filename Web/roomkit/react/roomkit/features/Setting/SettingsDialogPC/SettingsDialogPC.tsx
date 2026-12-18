@@ -7,6 +7,7 @@ import {
   IconClose,
   IconImage,
   IconMic,
+  IconNet,
   IconSettings,
   IconShare,
 } from '../../../base';
@@ -21,7 +22,7 @@ import type { SettingsItem } from '../GeneralSettings/GeneralSettings';
 import VideoEffectSettings from './VideoEffectSettings';
 import './SettingsDialogPC.scss';
 
-export type SettingsTab = 'audio' | 'video' | 'videoEffect' | 'share' | 'general';
+export type SettingsTab = 'audio' | 'video' | 'videoEffect' | 'share' | 'general' | 'qualityMonitor';
 
 interface SettingsTabConfig {
   id: SettingsTab;
@@ -43,6 +44,7 @@ const TABS: SettingsTabConfig[] = [
 export interface SettingsDialogPCProps {
   open: boolean;
   activeTab: SettingsTab;
+  qualityMonitor?: ComponentType;
   hiddenItems?: SettingsItem[];
   onClose?: () => void;
   onSelect?: (tab: SettingsTab) => void;
@@ -54,6 +56,7 @@ export function SettingsDialogPC(props: SettingsDialogPCProps) {
   const {
     open,
     activeTab,
+    qualityMonitor,
     hiddenItems = [],
     onClose,
     onSelect,
@@ -65,6 +68,15 @@ export function SettingsDialogPC(props: SettingsDialogPCProps) {
   const [compactNav, setCompactNav] = useState(false);
   const compactNavRef = useRef(false);
   const visibleTabs = TABS.filter(tab => !hiddenItems.includes(tab.id as SettingsItem));
+  if (qualityMonitor && !hiddenItems.includes('qualityMonitor')) {
+    visibleTabs.push({
+      id: 'qualityMonitor',
+      icon: IconNet,
+      labelKey: 'Settings.TabQualityMonitor',
+      titleKey: 'Settings.TabQualityMonitor',
+      component: qualityMonitor,
+    });
+  }
   const currentTab = visibleTabs.find(tab => tab.id === activeTab) ?? visibleTabs[0];
 
   const navCompactObserverRef = useRef<ResizeObserver | null>(null);

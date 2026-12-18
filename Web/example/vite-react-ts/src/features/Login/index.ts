@@ -1,3 +1,5 @@
 export { default as LoginPage } from './LoginPage';
 export { default as UserIDLoginForm } from './userid/UserIDLoginForm';
-export type { LoginHandler, LoginUserInfo } from './types';
+export { endSession, getSession, hasSession, startSession } from './session';
+export type { SessionEndReason } from './session';
+export type { LoginHandler, LoginModel, LoginUserInfo } from './types';

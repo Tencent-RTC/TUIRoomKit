@@ -6,7 +6,7 @@ import {
   IconImageMobile,
   IconPaperclip,
   IconSend,
-  IconSmileMobile,
+  IconSmile,
   TUIPopover,
 } from '../../../base';
 import { t, useI18n } from '../../../base/i18n';
@@ -152,7 +152,7 @@ export function MessageInput(props: MessageInputProps) {
             onPointerDown={onEmojiPointerDown}
             onClickCapture={onEmojiClickCapture}
           >
-            <IconSmileMobile size={16} />
+            <IconSmile size={16} />
           </button>
         </TUIPopover>
         <TUIPopover

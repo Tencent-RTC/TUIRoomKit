@@ -8,6 +8,7 @@ import {
   TUIButton,
   TUIDropdown,
   TUIDropdownItem,
+  TUIEmptyState,
   TUIInput,
 } from '../../../base';
 import { useI18n } from '../../../i18n';
@@ -140,7 +141,7 @@ export function MeetingDetailMobile(props: MeetingDetailMobileProps) {
             prefixSlot={<IconSearch className="meeting-detail-search-icon" size={14} />}
           />
         </div>
-        <div className="meeting-detail-body">
+        <div className={filteredAttendees.length > 0 ? 'meeting-detail-body' : 'meeting-detail-body is-empty'}>
           {filteredAttendees.length > 0
             ? (
               <ul className="meeting-detail-card">
@@ -153,7 +154,7 @@ export function MeetingDetailMobile(props: MeetingDetailMobileProps) {
                 ))}
               </ul>
             )
-            : <div className="meeting-detail-empty">{t('Participants.SearchEmpty')}</div>}
+            : <TUIEmptyState title={t('Participants.SearchEmpty')} />}
         </div>
       </section>
       <ScheduleCancelDialog open={isCancelOpen} onUpdateOpen={setIsCancelOpen} busy={isCancelling} isMobile onConfirm={() => void confirmCancel()} />

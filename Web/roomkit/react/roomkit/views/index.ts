@@ -1,11 +1,13 @@
 import { Suspense, createElement, lazy } from 'react';
 import { getPlatform } from '@tencentcloud/universal-api';
-import type { SceneViewProps, SceneViews } from '../core/mount';
-import { RoomScene } from '../core/types';
+import type { SceneViews } from '../core/roomkitManager/types';
+import { RoomKitScene } from '../core/roomkitManager/types';
 import type { PreClassViewProps } from '../features/Schedule/classTypes';
 import { ConferenceView } from './conference';
 // Import by file path: the `./education` barrel would pull the whole scene into the entry.
 import { EducationLoadingView } from './education/EducationLoadingView';
+
+export { default as SCHEDULE_VIEW } from './conference/preConference/ScheduleView';
 
 const LazyEducationView = lazy(() => import('./education').then(module => ({ default: module.EducationView })));
 
@@ -17,9 +19,9 @@ const LazyEducationView = lazy(() => import('./education').then(module => ({ def
  * Scene wording lives in the scene's i18n namespace in `i18n/locales/<language>/<scene>.ts`.
  */
 export const SCENE_VIEWS: SceneViews = {
-  [RoomScene.Conference]: ConferenceView,
+  [RoomKitScene.conference]: ConferenceView,
   // The inner boundary shows a loading card while the chunk downloads, so the host is never blank.
-  [RoomScene.Education]: (props: SceneViewProps) => createElement(
+  [RoomKitScene.education]: (props: { roomName?: string }) => createElement(
     Suspense,
     { fallback: createElement(EducationLoadingView) },
     createElement(LazyEducationView, props),

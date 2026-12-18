@@ -27,12 +27,10 @@
   background: var(--rk-bg-surface);
   border: 1px solid var(--rk-border);
   border-radius: var(--rk-radius-pill);
-  box-shadow: none;
 }
 
 .user-picker-pc-main .user-picker-pc-search:focus-within {
   border-color: var(--rk-border-strong);
-  box-shadow: none;
 }
 
 .user-picker-pc-search .rk-input-addon,
@@ -68,15 +66,10 @@
   min-width: 0;
   padding: 8px;
   border-radius: var(--rk-radius-md);
-  outline: none;
 }
 
 .user-picker-pc-row {
   cursor: pointer;
-}
-
-.user-picker-pc-row:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--rk-brand);
 }
 
 .user-picker-pc-row:hover:not(.is-disabled),
@@ -156,14 +149,30 @@
   border-color: var(--rk-brand);
 }
 
-.user-picker-pc-empty,
-.user-picker-pc-side-empty {
-  display: grid;
+/* An empty state takes the list over instead of sitting inside a scroll row. */
+.user-picker-pc-list.is-empty {
+  padding-bottom: 48px;
+}
+
+.user-picker-pc-empty {
+  display: flex;
   flex: 1;
-  place-items: center;
-  min-height: 160px;
+  flex-direction: column;
+}
+
+.user-picker-pc-side-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0 16px 48px;
+}
+
+.user-picker-pc-empty-text {
+  padding: 40px 12px;
+  margin: 0;
   font-size: var(--rk-fs-md);
   color: var(--rk-text-tertiary);
+  text-align: center;
 }
 
 .user-picker-pc-side {
@@ -226,14 +235,22 @@
 
 /* Adding by userId is an action, so it gets an icon instead of an avatar and no checkbox. */
 .user-picker-pc-uid-hint {
+  display: flex;
   flex: none;
+  gap: 6px;
+  align-items: center;
   padding: 6px 8px 4px;
   margin: 0;
-  overflow: hidden;
   font-size: var(--rk-fs-sm);
+  line-height: 18px;
   color: var(--rk-text-tertiary);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.user-picker-pc-uid-hint > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .user-picker-pc-uid-sep {
@@ -264,8 +281,13 @@
   color: var(--rk-text-secondary);
 }
 
+/* The add-by-id hint is a sentence; it wraps instead of losing its end. */
+.user-picker-pc-uid-action .user-picker-pc-sub {
+  line-height: 16px;
+  white-space: normal;
+}
+
 .user-picker-pc-uid-code {
-  font: inherit;
   font-weight: 500;
   color: var(--rk-text-primary);
 }
@@ -273,12 +295,17 @@
 .user-picker-pc-uid-btn {
   display: inline-flex;
   flex: none;
+  gap: 4px;
   align-items: center;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 12px 0 10px;
   font-size: var(--rk-fs-sm);
   font-weight: 500;
   color: var(--rk-on-accent);
   background: var(--rk-brand);
   border-radius: var(--rk-radius-sm);
+}
+
+.user-picker-pc-uid-btn.is-joined {
+  padding: 0 12px;
 }

@@ -1,4 +1,5 @@
-import { useId, useRef } from 'react';
+import type { ContactListProvider } from '../../../core';
+import { useEffect, useId, useRef } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import type { RoomInfo } from 'tuikit-atomicx-react/room';
 import { IconCalendar, TUIButton, TUICheckbox, TUIDatePicker, TUIDialog, TUIInput, TUIOption, TUISelect } from '../../../base';
@@ -17,8 +18,11 @@ import type { TimezoneValue } from './scheduleUtils';
 import './SchedulePanel.scss';
 
 export interface SchedulePanelProps {
+  contactList?: ContactListProvider;
   open: boolean;
   userName: string;
+  defaultRoomName?: string;
+  onClosed?: () => void;
   meeting?: RoomInfo | null;
   /** Replaces the built-in booking and update; omit it to let RoomKit call the engine. */
   schedule?: (input: ScheduleRoomInput) => Promise<ScheduleOutcome>;
@@ -40,6 +44,15 @@ export function SchedulePanel(props: SchedulePanelProps) {
     setPasswordProtected, setPassword, submit,
   } = useScheduleForm(props, () => attendeeField.current?.flushInput());
   const weekdays = WEEKDAY_SHORT_KEYS.map(key => t(key));
+
+  const visible = open || isShareOpen;
+  const wasVisible = useRef(visible);
+  useEffect(() => {
+    if (wasVisible.current && !visible) {
+      props.onClosed?.();
+    }
+    wasVisible.current = visible;
+  }, [visible, props.onClosed]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -130,6 +143,7 @@ export function SchedulePanel(props: SchedulePanelProps) {
               </TUISelect>
             </div>
             <ScheduleAttendeeField
+              contactList={props.contactList}
               ref={attendeeField}
               modelValue={form.scheduleAttendees}
               knownNames={knownAttendeeNames}

@@ -221,7 +221,6 @@ $user-picker-slide: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s
   min-height: 48px;
   padding: 8px 16px;
   cursor: pointer;
-  outline: none;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -280,11 +279,101 @@ $user-picker-slide: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s
   border-color: var(--rk-brand);
 }
 
+.user-picker-mobile-list.is-empty {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 48px;
+}
+
 .user-picker-mobile-empty {
-  padding: 40px 16px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.user-picker-mobile-empty-text {
   font-size: var(--rk-fs-md);
   color: var(--rk-text-tertiary);
-  text-align: center;
+}
+
+/* "Add by userId": the row reads as an action, with the looked-up id in place of a name. */
+.user-picker-mobile-uid-hint {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 16px 4px;
+  margin: 0;
+  font-size: var(--rk-fs-sm);
+  line-height: 18px;
+  color: var(--rk-text-tertiary);
+  white-space: nowrap;
+}
+
+.user-picker-mobile-uid-hint > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-picker-mobile-uid-sep {
+  height: 1px;
+  margin: 4px 16px;
+  background: var(--rk-border);
+}
+
+.user-picker-mobile-row.user-picker-mobile-uid-action {
+  gap: 12px;
+  padding: 10px 16px;
+}
+
+.user-picker-mobile-uid-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--rk-brand);
+  background: color-mix(in srgb, var(--rk-brand) 16%, transparent);
+  border-radius: var(--rk-radius-md);
+}
+
+.user-picker-mobile-uid-title {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--rk-fs-md);
+  line-height: 20px;
+  color: var(--rk-text-secondary);
+  white-space: nowrap;
+}
+
+.user-picker-mobile-uid-code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rk-text-primary);
+  text-overflow: ellipsis;
+}
+
+.user-picker-mobile-uid-btn {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  font-size: var(--rk-fs-sm);
+  font-weight: 500;
+  color: var(--rk-on-accent);
+  background: var(--rk-brand);
+  border-radius: var(--rk-radius-sm);
+}
+
+.user-picker-mobile-uid-btn.is-joined {
+  padding: 0 12px;
 }
 
 .user-picker-mobile-remove {

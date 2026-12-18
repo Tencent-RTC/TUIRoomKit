@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useRoomKitState } from '../../core/useRoomKitState';
+import { useRef, useState } from 'react';
 import { FillMode, RoomParticipantView, VideoStreamType, useRoomState } from 'tuikit-atomicx-react/room';
 import {
   IconChevronRightMobile,
@@ -12,12 +13,10 @@ import {
   useI18n,
   useKeyboardAvoidance,
   useOrientation,
-  useUIConfig,
 } from '../../base';
 import type { RoomKitProviderExpose } from '../../base';
 import type { ElementRef } from '../../base/headless/types';
-import { roomEntry } from '../../core/session';
-import type { RoomEntryPhase } from '../../core/session';
+import { useRoomEntry } from '../hooks/useRoomEntry';
 import {
   CameraButtonMobile,
   ChatBullet,
@@ -46,12 +45,6 @@ export interface EducationViewMobileProps {
   onLeave?: () => void;
 }
 
-const LOADING_KEYS: Partial<Record<RoomEntryPhase, string>> = {
-  login: 'RoomEntry.LoggingIn',
-  profile: 'Education.Entry.Preparing',
-  joining: 'Education.Entry.Joining',
-};
-
 /* Chrome on iOS carries the CriOS token (all iOS browsers are WebKit shells).
    In landscape the browser already keeps the page inside the notch gutters,
    so the env() side insets it reports would double with our own padding; the
@@ -65,9 +58,11 @@ const isIOSChrome = /CriOS/.test(navigator.userAgent) && (
 export function EducationViewMobile(props: EducationViewMobileProps) {
   const { roomName = '', onLeave } = props;
   const { t } = useI18n();
-  const { uiConfig } = useUIConfig();
+  const uiConfig = useRoomKitState();
 
-  const { phase } = useSyncExternalStore(roomEntry.subscribe, roomEntry.getSnapshot, roomEntry.getSnapshot);
+  const {
+    isEnteringRoom, isPasswordRequired, loadingKey, password, passwordErrorKey, onPasswordInput, submitPassword, cancelPassword,
+  } = useRoomEntry('education');
   // The class-wide swap rides the teacher's metaData; the board and the teacher trade seats.
   const classroom = useClassroom();
   const { teacher, students, sharer, isShareInMain, classMode, isTeacher, isSelfDrawingAllowed } = classroom;
@@ -75,33 +70,6 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
   useClassroomNotices(classroom, { onLeave: () => onLeave?.() });
   useAutoPlayDialog();
   useMemberNoticeSender(EDU_CLASS_EVENT_ID);
-
-  const loadingKey = LOADING_KEYS[phase];
-
-  const [password, setPassword] = useState('');
-  const [passwordErrorKey, setPasswordErrorKey] = useState('');
-
-  // A wrong password sends the entry back to this phase with an `incorrect` challenge.
-  useEffect(() => {
-    if (phase !== 'password') {
-      return;
-    }
-    setPassword('');
-    setPasswordErrorKey(roomEntry.isPasswordIncorrect ? 'RoomEntry.WrongPassword' : '');
-  }, [phase]);
-
-  function onPasswordInput(value: string | number | null) {
-    setPassword(String(value ?? '').replace(/\D/g, '').slice(0, 6));
-    setPasswordErrorKey('');
-  }
-
-  function submitPassword() {
-    if (!/^\d{6}$/.test(password)) {
-      setPasswordErrorKey('RoomEntry.InvalidPassword');
-      return;
-    }
-    roomEntry.submitPassword(password);
-  }
 
   // H5 is student-only in this phase, so leaving is the only exit and the card
   // always carries the student copy.
@@ -143,7 +111,7 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
     return Boolean(message.from?.userID) && message.from?.userID === currentRoom?.roomOwner?.userId;
   }
   // The classroom dock replaces the plugin bar on H5, so the session starts without it.
-  useClassroomBoard(classroom, rootRef, false);
+  useClassroomBoard(classroom, rootRef, isEnteringRoom, false);
 
   return (
     <RoomKitProvider ref={hostRef} className="education-mobile-root" scene="education">
@@ -153,7 +121,7 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
         data-mode={isSmall ? ClassMode.Small : ClassMode.OneToOne}
         data-browser={isIOSChrome ? 'ios-chrome' : undefined}
       >
-        {phase === 'idle' && (
+        {!isEnteringRoom && (
           <>
             <header className="education-mobile-topbar">
               <div className="education-mobile-topbar-left">
@@ -195,7 +163,7 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
                     </button>
                   </TUIPopover>
                 )}
-                <CurrentEduRoomInfoMobile roomName={roomName} orientation={orientation} />
+                <CurrentEduRoomInfoMobile shareLink={uiConfig.shareLink} roomName={roomName} orientation={orientation} />
                 <LocalNetworkInfoMobile orientation={orientation} />
               </div>
               <div className="education-mobile-topbar-right">
@@ -334,7 +302,7 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
           </div>
         )}
         <TUIDialog
-          open={phase === 'password'}
+          open={isPasswordRequired}
           title={t('RoomEntry.PasswordTitle')}
           width="420px"
           confirmText={t('RoomEntry.Join')}
@@ -342,10 +310,10 @@ export function EducationViewMobile(props: EducationViewMobileProps) {
           closable={false}
           closeOnOverlay={false}
           onConfirm={submitPassword}
-          onCancel={() => roomEntry.cancelPassword()}
+          onCancel={cancelPassword}
           onUpdateOpen={(open) => {
-            if (!open && phase === 'password') {
-              roomEntry.cancelPassword();
+            if (!open && isPasswordRequired) {
+              cancelPassword();
             }
           }}
         >

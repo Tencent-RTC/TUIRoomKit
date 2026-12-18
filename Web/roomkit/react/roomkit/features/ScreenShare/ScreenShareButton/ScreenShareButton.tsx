@@ -7,9 +7,11 @@ import type { OverflowBehavior } from '../../../layouts/OverflowToolbarPC/overfl
 import ToolbarButtonPC from '../../../layouts/ToolbarButtonPC/ToolbarButtonPC';
 import { SCREEN_SHARE_ENTRY_KEY, useScreenShare } from '../useScreenShare';
 import type { ScreenShareEntry, ScreenShareEntryRegistry } from '../useScreenShare';
+import ElectronScreenSourcePicker from '../ElectronScreenSourcePicker';
 import './ScreenShareButton.scss';
 
 export interface ScreenShareButtonProps {
+  beforeStart?: () => Promise<boolean> | undefined;
   /** Renderless entries that register through `SCREEN_SHARE_ENTRY_KEY`; any entry turns the control into a menu. */
   children?: ReactNode;
 }
@@ -36,8 +38,9 @@ export function ScreenShareButton(props: ScreenShareButtonProps) {
     canShare,
     ensureCanStart,
     startScreenShare,
+    pickerProps,
     stopScreenShare,
-  } = useScreenShare();
+  } = useScreenShare(props.beforeStart);
   const { screenLastError } = useDeviceState();
 
   const hasScreenFault = screenLastError !== DeviceError.NoError;
@@ -160,6 +163,7 @@ export function ScreenShareButton(props: ScreenShareButtonProps) {
           overflowBehavior={overflowBehavior}
         />
       </TUIDropdown>
+      {pickerProps && <ElectronScreenSourcePicker {...pickerProps} />}
       {children}
     </SCREEN_SHARE_ENTRY_KEY.Provider>
   );

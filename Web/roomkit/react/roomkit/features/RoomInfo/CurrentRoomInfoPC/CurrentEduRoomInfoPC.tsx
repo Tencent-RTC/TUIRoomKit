@@ -1,3 +1,4 @@
+import type { ShareLink } from '../../../core';
 import { useEffect, useState } from 'react';
 import { IconChevron, IconInfo, TUIPopover } from '../../../base';
 import { useI18n } from '../../../i18n';
@@ -11,7 +12,7 @@ import './CurrentEduRoomInfoPC.scss';
  * room id / room link) with hover copy buttons, per the design. The meeting
  * variant stays `CurrentRoomInfoPC`.
  */
-export function CurrentEduRoomInfoPC() {
+export function CurrentEduRoomInfoPC(props: { shareLink?: ShareLink }) {
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const { roomId, displayRoomName } = useRoomIdentity();
@@ -33,7 +34,7 @@ export function CurrentEduRoomInfoPC() {
       offset={5}
       unstyled
       onUpdateOpen={setIsOpen}
-      contentSlot={<EduRoomInfoCard />}
+      contentSlot={<EduRoomInfoCard shareLink={props.shareLink} />}
     >
       <div
         className={['edu-room-info', isOpen ? 'is-open' : ''].filter(Boolean).join(' ')}

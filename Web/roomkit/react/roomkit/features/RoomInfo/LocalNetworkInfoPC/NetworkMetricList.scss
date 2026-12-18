@@ -1,16 +1,22 @@
 .network-metric-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px;
+  gap: 6px;
+  padding: 10px 10px 12px;
+
+  --network-metric-tile: color-mix(in srgb, var(--rk-brand) 1.6%, #f8f7f9);
+}
+
+.rk-root[data-rk-theme='dark'] .network-metric-list {
+  --network-metric-tile: color-mix(in srgb, var(--rk-brand) 4%, var(--rk-bg-page));
 }
 
 .network-metric {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px;
-  background: var(--rk-bg-muted);
+  gap: 1px;
+  padding: 5px 7px;
+  background: var(--network-metric-tile);
   border-radius: 8px;
 }
 
@@ -19,13 +25,10 @@
   gap: 2px;
   align-items: center;
   font-size: var(--rk-fs-xs);
-  font-weight: 500;
   line-height: 13px;
   color: var(--rk-text-tertiary);
 }
 
-/* One shafted arrow rotated both ways, coloured as the previous RoomKit did: the two
-   loss cards carry the same label, so the arrow is the only thing telling them apart. */
 .network-metric-arrow {
   flex-shrink: 0;
 }
@@ -41,6 +44,7 @@
 }
 
 .network-metric-value {
+  margin-top: auto;
   font-size: var(--rk-fs-sm);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -51,8 +55,8 @@
 .network-metric-unit {
   margin-left: 2px;
   font-size: var(--rk-fs-xs);
-  font-weight: 400;
-  color: var(--rk-text-tertiary);
+  font-weight: 500;
+  color: var(--rk-text-secondary);
 }
 
 .network-metric-list.is-large {
@@ -76,4 +80,235 @@
 
 .is-large .network-metric-unit {
   font-size: var(--rk-fs-sm);
+}
+
+.network-metric.is-warn .network-metric-value {
+  color: var(--rk-warning);
+}
+
+.network-metric.is-bad .network-metric-value {
+  color: var(--rk-danger);
+}
+
+.quality-monitor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  container-type: inline-size;
+  font-size: var(--rk-fs-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  color: var(--rk-text-primary);
+
+  section {
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .stats-heading {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 24px;
+    margin-bottom: 10px;
+    font-size: var(--rk-fs-md);
+    font-weight: 600;
+  }
+
+  .stats-heading > .rk-icon {
+    color: var(--rk-text-secondary);
+  }
+
+  .stats-status {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    margin-left: auto;
+    font-size: var(--rk-fs-sm);
+    line-height: 1;
+    color: var(--rk-success);
+    white-space: nowrap;
+    background: color-mix(in srgb, currentcolor 14%, transparent);
+    border-radius: var(--rk-radius-pill);
+  }
+
+  .stats-status::before {
+    width: 6px;
+    height: 6px;
+    content: '';
+    background: currentcolor;
+    border-radius: 50%;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .stats-audio,
+  &.is-mobile .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stats-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    color: var(--rk-text-tertiary);
+    white-space: nowrap;
+    background: var(--rk-bg-inset);
+    border-radius: var(--rk-radius-md);
+  }
+
+  .stats-value {
+    font-size: var(--rk-fs-xl);
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--rk-text-primary);
+  }
+
+  .stats-value small {
+    margin-left: 2px;
+    font-size: var(--rk-fs-sm);
+    font-weight: 400;
+    color: var(--rk-text-tertiary);
+  }
+
+  .stats-loss {
+    display: flex;
+    gap: 10px;
+    font-size: var(--rk-fs-md);
+    line-height: 1.6;
+  }
+
+  .up, .down {
+    margin-right: 2px;
+    font-weight: 600;
+  }
+
+  .up {
+    color: var(--rk-brand);
+  }
+
+  .down {
+    color: var(--rk-warning);
+  }
+
+  table {
+    width: 100%;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    color: var(--rk-text-primary);
+    white-space: nowrap;
+    border-spacing: 0;
+    border-collapse: separate;
+    background: var(--rk-bg-inset);
+    border-radius: var(--rk-radius-md);
+  }
+
+  th {
+    padding: 10px 4px 4px;
+    font-weight: 400;
+    color: var(--rk-text-tertiary);
+    text-align: center;
+  }
+
+  td {
+    padding: 7px 4px;
+    text-align: center;
+  }
+
+  @container (min-width: 370px) {
+    &.is-mobile th,
+    &.is-mobile td {
+      padding-inline: 10px;
+    }
+  }
+
+  th:first-child, td:first-child {
+    padding-left: 14px;
+    color: var(--rk-text-secondary);
+    text-align: left;
+  }
+
+  &:not(.is-mobile) :is(th, td):first-child {
+    width: 30%;
+  }
+
+  tbody tr:last-child td {
+    padding-bottom: 12px;
+  }
+
+  .muted {
+    color: var(--rk-text-tertiary);
+  }
+
+  .warn, .fluctuation {
+    color: var(--rk-warning);
+  }
+
+  .bad, .lag, .disconnected {
+    color: var(--rk-danger);
+  }
+
+  &.is-mobile {
+    gap: 22px;
+    line-height: 1.5;
+  }
+
+  &.is-mobile .stats-heading {
+    padding: 0 4px;
+  }
+
+  &.is-mobile .stats-tile,
+  &.is-mobile table {
+    background: var(--rk-bg-surface);
+  }
+
+  &.is-mobile :is(th, td):last-child {
+    padding-right: 14px;
+  }
+
+  @container (490px < width <= 520px) {
+    .stats-tile {
+      padding-inline: 10px;
+    }
+  }
+
+  @container (max-width: 490px) {
+    .stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @container (max-width: 340px) {
+    .stats-tile {
+      padding-inline: 8px;
+    }
+
+    .stats-loss {
+      gap: 4px;
+      font-size: var(--rk-fs-sm);
+    }
+
+    table {
+      font-size: var(--rk-fs-xs);
+    }
+
+    th, td {
+      padding-inline: 2px;
+    }
+
+    th:first-child, td:first-child {
+      padding-left: 6px;
+    }
+
+    &.is-mobile :is(th, td):last-child {
+      padding-right: 6px;
+    }
+  }
 }

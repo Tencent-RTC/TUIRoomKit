@@ -4,6 +4,25 @@
 
 ---
 
+## [7.3.0] - 2026-12-18
+
+### 新增
+
+- 新增与各平台接口对齐的 `RoomKitManager`，支持进退房、按指定房间号预约、界面配置、联系人、课件、退出事件和屏幕共享拦截。原有 `RoomKit` 仍可使用，两者共用账号和房间会话。
+- 设置 `theme: 'auto'` 可跟随系统主题。
+- PC 和 H5 会议新增「质量监测」面板，可查看网络延迟、丢包率、上下行带宽以及音视频和屏幕共享的实时统计。
+
+### 变更
+
+- `RoomKitManager.setCoursewareList()` 和 `RoomKit.setCoursewareList()` 现在会实时更新当前课堂的课件列表。传入 `[]` 只清空预设课件，不影响本地上传的文件。
+- 会议和课堂自动识别 Electron 宿主的 `window.__roomkitElectron__` 共享桥接。
+- 优化成员搜索和邀请流程，已入会成员不可重复邀请；结束会议和退出登录前增加二次确认。
+- 升级 `tuikit-atomicx-react` 至 6.5.2，`@tencentcloud/tuiroom-engine-js` 至 4.3.8（`trtc-cloud-js-sdk` 2.16.2）。
+
+### 升级说明
+
+- `RoomKit.join(options)` 的调用方式不变。若在 TypeScript 中显式使用 `RoomKitJoinOptions` 标注其参数，请改用 `LegacyRoomKitJoinOptions`。`RoomKitJoinOptions` 现用于 `RoomKitManager.join(roomId, options)`。
+
 ## [7.2.0] - 2026-12-11
 
 ### 新增

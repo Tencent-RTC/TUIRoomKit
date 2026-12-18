@@ -20,7 +20,7 @@ export function LocalNetworkInfoPC(props: LocalNetworkInfoPCProps) {
   const networkStatus = useLocalNetworkStatus();
 
   /** Unknown has nothing to report, so the PC chip stays out of the topbar until stats arrive */
-  const displayStatus = networkStatus ?? (showWhenUnknown ? STABLE_NETWORK_STATUS : null);
+  const displayStatus = networkStatus.status ?? (showWhenUnknown ? STABLE_NETWORK_STATUS : null);
 
   if (!displayStatus) {
     return null;
@@ -36,7 +36,7 @@ export function LocalNetworkInfoPC(props: LocalNetworkInfoPCProps) {
               <IconClose size={12} />
             </TUIIconButton>
           </header>
-          <NetworkMetricList />
+          <NetworkMetricList network={networkStatus} />
         </div>
       )}
     >

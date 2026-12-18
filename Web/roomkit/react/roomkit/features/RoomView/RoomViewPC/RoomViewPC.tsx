@@ -3,7 +3,7 @@ import GridLayout from './GridLayout';
 import SingleLayout from './SingleLayout';
 import SpeakerLayout from './SpeakerLayout';
 import ParticipantViewOverlay from '../ParticipantViewOverlayPC/ParticipantViewOverlayPC';
-import { RoomLayoutTemplate } from '../../../core/types';
+import { RoomLayoutTemplate } from '../layoutRules';
 import type { StreamInfo, TileSlotScope } from '../useParticipantStreams';
 import './RoomViewPC.scss';
 

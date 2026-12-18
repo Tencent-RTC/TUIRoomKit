@@ -1,17 +1,12 @@
 export { default as RoomKitProvider } from './components/RoomKitProvider/index';
 export type { RoomKitProviderExpose, RoomKitProviderProps } from './components/RoomKitProvider/index';
-export { loadContactList, resolveShareLink, RoomWidget, setUIConfig, useUIConfig } from './uiConfig';
+export { stopFollowingSystemTheme, setUIConfig, useUIConfig } from './uiConfig';
 export type {
-  ContactListProvider,
-  ParticipantViewUIComponent,
-  RoomKitContact,
-  ShareLink,
   ThemeColors,
   ThemeName,
   ThemeOptions,
   UIConfig,
   UILanguage,
-  WidgetVisible,
 } from './uiConfig';
 export { default as TUIAvatar } from './components/Avatar/index';
 export { default as TUIButton } from './components/Button/index';
@@ -20,6 +15,8 @@ export { default as TUIIcon } from './components/Icon/index';
 export { default as TUIIconButton } from './components/IconButton/index';
 export { default as TUILoading } from './components/Loading/index';
 export { default as TUIBadge } from './components/Badge/index';
+export { default as TUIEmptyState } from './components/EmptyState/index';
+export type { EmptyStateKind } from './components/EmptyState/index';
 export { default as TUIInput } from './components/Input/index';
 export { default as TUISwitch } from './components/Switch/index';
 export { default as TUISegmented } from './components/Segmented/index';

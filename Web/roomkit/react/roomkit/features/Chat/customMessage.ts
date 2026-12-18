@@ -6,7 +6,7 @@ import {
   useRoomParticipantState,
   useRoomState,
 } from 'tuikit-atomicx-react/room';
-import { atomicState } from '../../core/mount';
+import { atomicState } from '../../core/atomicState';
 
 // --- Registered protocols ----------------------------------------------------
 

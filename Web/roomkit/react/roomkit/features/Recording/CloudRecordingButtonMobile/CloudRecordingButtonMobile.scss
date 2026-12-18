@@ -1,0 +1,6 @@
+/* A running recording marks its toolbar entry, so the state is visible without opening it.
+   Three classes so it also beats the toolbar's own `.toolbar-button-mobile.is-active` fill. */
+.toolbar-button-mobile.cloud-recording-button-mobile.is-recording {
+  color: var(--rk-danger);
+  background: color-mix(in srgb, var(--rk-danger) 14%, transparent);
+}

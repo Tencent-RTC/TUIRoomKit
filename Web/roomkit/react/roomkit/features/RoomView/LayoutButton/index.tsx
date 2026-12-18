@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { IconLayout, TUIDropdown, TUIDropdownItem } from '../../../base';
 import { useI18n } from '../../../i18n';
-import { RoomLayoutTemplate } from '../../../core/types';
+import { RoomLayoutTemplate } from '../layoutRules';
 import TopbarButton from '../../../layouts/TopbarButton';
 import './index.scss';
 

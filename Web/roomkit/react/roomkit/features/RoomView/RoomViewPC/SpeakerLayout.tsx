@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   FillMode,
   RoomParticipantView,
   VideoStreamType,
 } from 'tuikit-atomicx-react/room';
-import { RoomLayoutTemplate } from '../../../core/types';
+import { IconCollapse } from '../../../base';
+import { RoomLayoutTemplate } from '../layoutRules';
 import { useParticipantStreams } from '../useParticipantStreams';
 import type { StreamInfo, TileSlotScope } from '../useParticipantStreams';
 import './SpeakerLayout.scss';
@@ -35,14 +37,21 @@ export function SpeakerLayout({
   style,
 }: SpeakerLayoutProps) {
   const { cameraStreamList, screenStream, participantStreamList } = useParticipantStreams();
+  /** Collapsing the member strip is this layout's own display state. */
+  const [stripCollapsed, setStripCollapsed] = useState(false);
 
   const mainStream = stageStream ?? participantStreamList[0] ?? null;
+  const isSidebar = layoutTemplate !== RoomLayoutTemplate.CinemaLayout;
 
   /** The share sits in the strip unless it holds the stage; every camera tile stays in the
       strip, matching AtomicX SpeakerLayout. */
   const stripStreamList = screenStream && mainStream?.streamType !== VideoStreamType.Screen
     ? [screenStream, ...cameraStreamList]
     : cameraStreamList;
+
+  function toggleStrip() {
+    setStripCollapsed(previous => !previous);
+  }
 
   function handleStripDoubleClick(streamInfo: StreamInfo, event: ReactMouseEvent) {
     // Capture runs before a covering whiteboard can stop the click. The more chip
@@ -57,7 +66,8 @@ export function SpeakerLayout({
     <div
       className={[
         'speaker-layout',
-        layoutTemplate === RoomLayoutTemplate.CinemaLayout ? 'is-cinema' : 'is-sidebar',
+        isSidebar ? 'is-sidebar' : 'is-cinema',
+        isSidebar && stripCollapsed ? 'is-strip-collapsed' : '',
         className,
       ].filter(Boolean).join(' ')}
       style={style}
@@ -78,6 +88,14 @@ export function SpeakerLayout({
                 })}
               />
             </div>
+            {/* Only the right-column strip can be collapsed, and only when it holds tiles. */}
+            {isSidebar && stripStreamList.length > 0 && (
+              <button type="button" className="speaker-strip-rail" onClick={toggleStrip}>
+                <span className="speaker-strip-rail-knob">
+                  <IconCollapse className="speaker-strip-rail-icon" size={16} />
+                </span>
+              </button>
+            )}
           </div>
         </div>
       )}

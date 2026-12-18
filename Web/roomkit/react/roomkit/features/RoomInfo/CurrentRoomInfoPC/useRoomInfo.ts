@@ -1,10 +1,28 @@
 import { useEffect, useState } from 'react';
 import { useLoginState, useRoomState } from 'tuikit-atomicx-react/room';
-import { resolveShareLink, t, useCopyFeedback } from '../../../base';
+import { t, useCopyFeedback } from '../../../base';
+import type { ShareLink } from '../../../core';
 import { formatCopyFields } from '../../../utils/clipboard';
 
 /** The invitation button holds its copied state longer than the field rows. */
 const INVITATION_COPY_RESET_MS = 2000;
+
+export function resolveShareLink(roomId: string, shareLink?: ShareLink): string {
+  if (!roomId) return '';
+  if (typeof shareLink !== 'function') {
+    return shareLink ?? window.location.href;
+  }
+  try {
+    const link = shareLink(roomId);
+    if (typeof link === 'string') {
+      return link;
+    }
+    console.error('[RoomKit.shareLink] The shareLink function must return a string. Falling back to the page URL.');
+  } catch (error) {
+    console.error('[RoomKit.shareLink] The shareLink function threw. Falling back to the page URL.', error);
+  }
+  return window.location.href;
+}
 
 /** Room ID with the 3-3-3 digit spacing both info cards print. */
 export function formatRoomId(roomId: string): string {
@@ -38,9 +56,8 @@ function useNow(): number {
 export function useRoomIdentity(roomName?: string) {
   const { currentRoom } = useRoomState();
   const roomId = currentRoom?.roomId ?? '';
-  const displayRoomName = currentRoom?.roomName || roomName || '';
-  const shareLink = roomId ? resolveShareLink(roomId) ?? window.location.href : '';
-  return { roomId, displayRoomName, shareLink };
+  const displayRoomName = currentRoom?.roomName || roomName || roomId;
+  return { roomId, displayRoomName };
 }
 
 /** Meeting timer counting from the room's create time. */
@@ -75,10 +92,11 @@ export function useEduClassTimer(): string {
  * fields (room id / password / link), and the invitation copy.
  * `value` is the PC display form; `raw` is what gets copied.
  */
-export function useMeetingInfo(roomName?: string) {
+export function useMeetingInfo(roomName?: string, link?: ShareLink) {
   const { currentRoom } = useRoomState();
   const { loginUserInfo } = useLoginState();
-  const { roomId, displayRoomName, shareLink } = useRoomIdentity(roomName);
+  const { roomId, displayRoomName } = useRoomIdentity(roomName);
+  const shareLink = resolveShareLink(roomId, link);
   const { copiedKeys, isCopyFailed, copy } = useCopyFeedback(roomId);
 
   const owner = currentRoom?.roomOwner;

@@ -1,18 +1,22 @@
+import type { ContactListProvider } from '../../../core';
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import {
   TUIAvatar,
   TUIButton,
   TUIDialog,
+  TUIEmptyState,
   TUIInput,
   TUIToast,
   IconCheck,
   IconClose,
+  IconInfo,
+  IconPlus,
   IconSearch,
   IconUserPlus,
 } from '../../../base';
 import { useI18n } from '../../../i18n';
-import { useContactPicker, useUserIdLookup } from '../contactData';
+import { listEmptyState, useContactPicker, useUserIdLookup } from '../contactData';
 import type { PickedContact, PickerContact } from '../contactData';
 import './UserPickerPC.scss';
 // The dialog shell is teleported, so its panel chrome has to be matched from outside the component.
@@ -21,11 +25,14 @@ import './UserPickerPC.global.scss';
 const EMPTY_IDS: string[] = [];
 
 export interface UserPickerPCProps {
+  contactList?: ContactListProvider;
   open: boolean;
   /** Schedule collects attendees and permits an empty confirmation. */
   mode?: 'meeting' | 'schedule';
   /** Ids already in the room or being called; shown checked and locked. Pass a memoised array. */
   occupiedIds?: string[];
+  /** Accounts already in the room; typing one shows it as joined instead of addable. */
+  joinedIds?: string[];
   /** Ids preselected every time the picker opens. */
   selectedIds?: string[];
   /** Lets the search add a real account that is not in the contacts, by its userId. */
@@ -40,6 +47,7 @@ export function UserPickerPC(props: UserPickerPCProps) {
   const {
     open,
     occupiedIds = EMPTY_IDS,
+    joinedIds = EMPTY_IDS,
     selectedIds = EMPTY_IDS,
     canAddByUserId = false,
     onUpdateOpen,
@@ -56,26 +64,21 @@ export function UserPickerPC(props: UserPickerPCProps) {
     setSearchKeyword,
     visibleContacts,
     picked,
-    emptyText: contactEmptyText,
     isPicked,
     toggle,
     addUserId,
     reset,
     clear,
     pickedContacts,
-  } = useContactPicker(occupiedIds);
+  } = useContactPicker(occupiedIds, props.contactList);
 
   const typedUserId = searchKeyword.trim();
   const isTypedUserIdTaken = isPicked(typedUserId) || contacts.some(contact => contact.userId === typedUserId);
   const userIdLookupStatus = useUserIdLookup(canAddByUserId && !isTypedUserIdTaken ? typedUserId : '');
+  const isTypedUserIdJoined = joinedIds.includes(typedUserId);
   const canAddTypedUserId = userIdLookupStatus === 'found';
-  /* A missing userId falls through to the plain "not found" text. */
-  let emptyText = contactEmptyText;
-  if (userIdLookupStatus === 'invalid') {
-    emptyText = t('UserPicker.UserIdInvalid');
-  } else if (userIdLookupStatus === 'checking') {
-    emptyText = t('Schedule.AttendeeSearch');
-  }
+  const isUserIdChecking = userIdLookupStatus === 'checking';
+  const emptyState = listEmptyState(userIdLookupStatus, searchKeyword);
 
   const isMeeting = props.mode !== 'schedule';
   let confirmText = t('Participants.Confirm');
@@ -109,7 +112,7 @@ export function UserPickerPC(props: UserPickerPCProps) {
   }
 
   function addTypedUserId() {
-    if (!canAddTypedUserId) return;
+    if (!canAddTypedUserId || isTypedUserIdJoined) return;
     addUserId(typedUserId);
     TUIToast.success(t('UserPicker.UserIdAdded', { name: typedUserId }));
     setSearchKeyword('');
@@ -151,7 +154,7 @@ export function UserPickerPC(props: UserPickerPCProps) {
               onEnter={addTypedUserId}
             />
             <div
-              className="user-picker-pc-list"
+              className={['user-picker-pc-list', !canAddTypedUserId && !visibleContacts.length ? 'is-empty' : ''].filter(Boolean).join(' ')}
               role="listbox"
               aria-multiselectable="true"
               aria-label={t('UserPicker.Title')}
@@ -190,11 +193,21 @@ export function UserPickerPC(props: UserPickerPCProps) {
                 <>
                   {visibleContacts.length
                     ? <div className="user-picker-pc-uid-sep" />
-                    : <p className="user-picker-pc-uid-hint">{t('UserPicker.UserIdNotInContacts', { id: typedUserId })}</p>}
+                    : (
+                      <p className="user-picker-pc-uid-hint">
+                        <IconInfo size={12} />
+                        <span>{t('UserPicker.UserIdNotInContacts', { id: typedUserId })}</span>
+                      </p>
+                    )}
                   <div
-                    className="user-picker-pc-row user-picker-pc-uid-action"
+                    className={[
+                      'user-picker-pc-row',
+                      'user-picker-pc-uid-action',
+                      isTypedUserIdJoined ? 'is-disabled' : '',
+                    ].filter(Boolean).join(' ')}
                     role="button"
-                    tabIndex={0}
+                    aria-disabled={isTypedUserIdJoined || undefined}
+                    tabIndex={isTypedUserIdJoined ? -1 : 0}
                     onClick={addTypedUserId}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') {
@@ -207,15 +220,27 @@ export function UserPickerPC(props: UserPickerPCProps) {
                     <div className="user-picker-pc-meta">
                       <div className="user-picker-pc-name">
                         {t('UserPicker.UserIdAddTitle')}
-                        <code className="user-picker-pc-uid-code">{typedUserId}</code>
+                        <span className="user-picker-pc-uid-code">{typedUserId}</span>
                       </div>
-                      <div className="user-picker-pc-sub">{t('UserPicker.UserIdAddDesc')}</div>
+                      <div className="user-picker-pc-sub">
+                        {t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoomDesc' : 'UserPicker.UserIdAddDesc')}
+                      </div>
                     </div>
-                    <span className="user-picker-pc-uid-btn">{t('UserPicker.UserIdAdd')}</span>
+                    <span className={['user-picker-pc-uid-btn', isTypedUserIdJoined ? 'is-joined' : ''].filter(Boolean).join(' ')}>
+                      {!isTypedUserIdJoined && <IconPlus size={10} />}
+                      {t(isTypedUserIdJoined ? 'UserPicker.UserIdInRoom' : 'UserPicker.UserIdAdd')}
+                    </span>
                   </div>
                 </>
               )}
-              {!canAddTypedUserId && !visibleContacts.length && <div className="user-picker-pc-empty">{emptyText}</div>}
+              {!canAddTypedUserId && !visibleContacts.length && (
+                <div className="user-picker-pc-empty">
+                  {/* A lookup still running keeps its own line; it is not an empty result yet. */}
+                  {isUserIdChecking
+                    ? <p className="user-picker-pc-empty-text">{t('Schedule.AttendeeSearch')}</p>
+                    : <TUIEmptyState kind={emptyState.kind} title={emptyState.title} />}
+                </div>
+              )}
             </div>
           </div>
           <div className="user-picker-pc-side">
@@ -242,7 +267,11 @@ export function UserPickerPC(props: UserPickerPCProps) {
                 </div>
               ))}
             </div>
-            {!picked.length && <div className="user-picker-pc-side-empty">{t('UserPicker.PickedEmpty')}</div>}
+            {!picked.length && (
+              <div className="user-picker-pc-side-empty">
+                <TUIEmptyState kind="picked" title={t('UserPicker.PickedEmpty')} />
+              </div>
+            )}
           </div>
         </div>
       </TUIDialog>

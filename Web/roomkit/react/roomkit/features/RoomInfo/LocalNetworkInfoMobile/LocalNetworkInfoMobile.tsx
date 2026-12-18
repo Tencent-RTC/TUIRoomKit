@@ -22,7 +22,7 @@ export function LocalNetworkInfoMobile(props: LocalNetworkInfoMobileProps) {
    * state with mic and camera off. The mobile topbar keeps the bars in place, so with
    * no report there is no sign of trouble to show.
    */
-  const displayStatus = networkStatus ?? STABLE_NETWORK_STATUS;
+  const displayStatus = networkStatus.status ?? STABLE_NETWORK_STATUS;
 
   const [isOpen, setIsOpen] = useState(false);
 
@@ -61,7 +61,7 @@ export function LocalNetworkInfoMobile(props: LocalNetworkInfoMobileProps) {
         title={t(displayStatus.label)}
         onUpdateOpen={setIsOpen}
       >
-        <NetworkMetricList large />
+        <NetworkMetricList network={networkStatus} large />
       </TUIPopup>
     </>
   );

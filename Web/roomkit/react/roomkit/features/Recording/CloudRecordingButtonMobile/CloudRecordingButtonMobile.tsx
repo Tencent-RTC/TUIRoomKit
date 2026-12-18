@@ -10,6 +10,7 @@ import { IconRecord, IconRecording, TUIMessageBox, TUIToast } from '../../../bas
 import { useI18n } from '../../../i18n';
 import { getRoomErrorKey } from '../../../utils/roomError';
 import ToolbarButtonMobile from '../../../layouts/ToolbarButtonMobile/ToolbarButtonMobile';
+import './CloudRecordingButtonMobile.scss';
 
 /** Cloud recording is enabled per SDKAppID in the console; the engine reports that gap with this code. */
 const ERROR_RECORDING_NOT_ENABLED = 101072;
@@ -120,6 +121,7 @@ export function CloudRecordingButtonMobile({ onClick }: CloudRecordingButtonMobi
   return (
     <ToolbarButtonMobile
       label={label}
+      className={['cloud-recording-button-mobile', isRecording ? 'is-recording' : ''].filter(Boolean).join(' ')}
       disabled={isBusy}
       onClick={() => {
         void handleClick();

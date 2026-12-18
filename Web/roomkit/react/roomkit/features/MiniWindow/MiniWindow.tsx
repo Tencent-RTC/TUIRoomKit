@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { DeviceStatus, useDeviceState } from 'tuikit-atomicx-react/room';
 import { IconRestore, OVERLAY_CONTEXT_KEY, TUIToast, useUIConfig } from '../../base';
 import { useI18n } from '../../i18n';
-import { RoomLayoutTemplate } from '../../core/types';
+import { RoomLayoutTemplate } from '../RoomView/layoutRules';
 import ToolbarButtonPC from '../../layouts/ToolbarButtonPC/ToolbarButtonPC';
 import CameraButton from '../Device/CameraButton/index';
 import MicButton from '../Device/MicButton/index';

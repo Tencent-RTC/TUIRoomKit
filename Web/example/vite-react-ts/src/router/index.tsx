@@ -1,26 +1,14 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes, createSearchParams, useLocation } from 'react-router-dom';
 import Login from '@/views/login/LoginView';
+import { hasSession } from '../features/Login';
 
 const HomeView = lazy(() => import('@/views/home/HomeView'));
 
-function LoginGuard({ children }: { children: ReactNode }) {
-  const location = useLocation();
-  if (!sessionStorage.getItem('tuiRoom-userInfo')) {
-    const fullPath = `${location.pathname}${location.search}${location.hash}`;
-    return (
-      <Navigate
-        to={{ pathname: '/login', search: `?${createSearchParams({ redirect: fullPath })}` }}
-        replace
-      />
-    );
-  }
-  return children;
-}
-
-function LoginRoute() {
-  return sessionStorage.getItem('tuiRoom-userInfo') ? <Navigate to="/home" replace /> : <Login />;
+export interface RouterViewProps {
+  autoLogin?: () => Promise<boolean>;
+  isTestEnv?: () => boolean;
 }
 
 function RootRedirect() {
@@ -29,20 +17,47 @@ function RootRedirect() {
   return <Navigate to={{ pathname: '/home', search: location.search, hash: location.hash }} replace />;
 }
 
-export function RouterView() {
+export function RouterView({ autoLogin, isTestEnv }: RouterViewProps) {
+  const location = useLocation();
+  const [checkedPath, setCheckedPath] = useState<string>();
+  const isLoggedIn = hasSession();
+  const { pathname } = location;
+  const checking = autoLogin && !isLoggedIn && pathname !== '/' && checkedPath !== pathname;
+  const fullPath = `${location.pathname}${location.search}${location.hash}`;
+
+  // Wait for automatic sign-in before rendering either page or redirecting an invite.
+  useEffect(() => {
+    if (!checking) {
+      return undefined;
+    }
+    let cancelled = false;
+    autoLogin().then(() => {
+      if (!cancelled) {
+        setCheckedPath(pathname);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [autoLogin, checking, pathname]);
+
+  if (checking) {
+    return null;
+  }
+
   return (
     <Routes>
       <Route path="/" element={<RootRedirect />} />
-      <Route path="/login" element={<LoginRoute />} />
+      <Route path="/login" element={isLoggedIn ? <Navigate to="/home" replace /> : <Login />} />
       <Route
         path="/home"
-        element={(
-          <LoginGuard>
+        element={isLoggedIn
+          ? (
             <Suspense fallback={null}>
-              <HomeView />
+              <HomeView testEnv={isTestEnv?.()} />
             </Suspense>
-          </LoginGuard>
-        )}
+          )
+          : <Navigate to={{ pathname: '/login', search: `?${createSearchParams({ redirect: fullPath })}` }} replace />}
       />
     </Routes>
   );
